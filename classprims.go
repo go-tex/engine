@@ -273,7 +273,29 @@ const LaTeX2eClassLead = `
 % unobeyed. That is a signature change and wants its own witness.
 \def\@gxhead#1#2#3{\@tempskipa#3\relax
   \ifdim\@tempskipa<\z@
-    \noindent{#1#2}\hskip-\@tempskipa
+% ⛔ A RUN-IN HEADING WAITS FOR THE NEXT PARAGRAPH, as \@xsect's negative branch
+% (ltsect.dtx:495-509) has it: \@noskipsec is set and \everypar takes the indent box
+% back and sets the heading in its place, then -#3 of space. Setting it at once, here,
+% ended the heading's paragraph at the blank line that follows a heading in nearly
+% every source, so "RBF Interpolation" stood on a line of its own with its text
+% below: one line lost per run-in heading, +1 page on 2403.10748 against tectonic.
+    \@nobreakfalse
+    \global\@noskipsectrue
+    \def\@svsechd{#1#2}%
+    \everypar{%
+      \if@noskipsec
+        \global\@noskipsecfalse
+        {\setbox\z@\lastbox}%
+        \clubpenalty\@M
+        \begingroup \@svsechd \endgroup
+        \unskip
+        \@tempskipa #3\relax
+        \hskip -\@tempskipa
+      \else
+        \clubpenalty \@clubpenalty
+        \everypar{}%
+      \fi}%
+    \ignorespaces
   \else
 % ⛔ \nobreak BETWEEN THE HEADING'S \par AND ITS AFTERSKIP. ltsect.dtx:483-493,
 % \@xsect's display-heading branch, verbatim:
