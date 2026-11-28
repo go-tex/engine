@@ -408,6 +408,22 @@ format and image type, with its status, plus every remaining gap — lives at
   **258 → 219**, exact pagination **29 → 42** papers (38 moved: 32 toward the
   reference, 5 away, 1 sideways). 13 references are left out as unusable (a
   pdfTeX-driver leak or a junk first page).
+- **Tables and front matter (v0.301.0–v0.303.0).** `tabularray`'s `tblr`,
+  `longtblr` and `talltblr` are environments (#955): outer `[..]`, inner spec
+  (`colspec`, `width`, `hlines`, `vlines`, `rowhead`, `rowfoot`, or a bare
+  colspec; a key=value spec with a bare colspec keeps its cells), tabularray's row
+  padding, `caption=` and `label=` (the `table` counter steps). A table taller
+  than a page is split row by row (`longtable` too); a `longtblr` repeats its
+  `rowhead` rows on every page and ends all but the last page with the
+  right-aligned "Continued on next page" foot. `\SetCell`, `\SetTblrInner` and
+  the other styling commands are read and dropped; `caption-lot`, `entry=` and
+  the booktabs themes are not modelled. `titlesec`'s `explicit` option makes the
+  `\titleformat` before-code take the title as `#1`, so `{\MakeUppercase{#1}}`
+  works (#954). `elsarticle`'s `\cormark`, `\corref` and `\cortext` print `$\ast$`
+  (#951), `\textsuperscript` follows the current size (`\sf@size`, #951), and
+  `5p` is two columns under a title block that spans both (#953).
+- **Corpus, v0.302.0 → v0.303.0:** Σ|page deviation| **245 → 239**; one witness,
+  2407.19892, goes 28 → 31 pages (reference 34).
 - **Not yet:** TikZ/pgf drawing (gated behind `GOTEX_PGF`, in bring-up), full
   float pagination (`GOTEX_FLOATS`), two-column reprint layouts
   (`GOTEX_TWOCOLUMN`), EPS graphics (an `.eps` is *measured* from its
