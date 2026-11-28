@@ -301,3 +301,36 @@ func TestLongtblrKeepsCentering(t *testing.T) {
 		}
 	}
 }
+
+// 2406.08646's table: a known key (width=) first, then a bare |Q[m]|… that
+// tabularray drops as an unknown key (tabularray.sty:3054-3068), so the columns come
+// from the rows. The table was lost altogether.
+func TestTblrWidthThenBareColspecKeepsTheTable(t *testing.T) {
+	src := `\documentclass{article}
+\usepackage{tabularray}
+\begin{document}
+\begin{table*}
+\centering
+\begin{tblr}{width=\textwidth,|Q[m]|Q[m]|Q[m]|}
+\hline
+Machine & Summit & Perl\\ \hline
+GPUs & {4x AMD\\(2 GCDs)} & 4x$^a$ \\ \hline
+\end{tblr}
+\end{table*}
+\end{document}`
+	e := New()
+	e.LoadLaTeX()
+	e.SetFont(spMock{})
+	if _, err := e.Run(src); err != nil {
+		t.Fatal(err)
+	}
+	txt := pageText(e)
+	for _, w := range []string{"Machine", "Summit", "Perl", "GCDs"} {
+		if !strings.Contains(txt, w) {
+			t.Errorf("%q missing from the page: %q", w, txt)
+		}
+	}
+	if strings.Contains(txt, "Q[m]") {
+		t.Errorf("colspec leaked onto the page: %q", txt)
+	}
+}

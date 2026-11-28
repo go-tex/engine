@@ -326,6 +326,18 @@ func (e *Engine) doTblr(env string) {
 		}
 	}
 	items := e.collectTabularBody(env)
+	if len(aligns) == 0 {
+		// No colspec= key. A first key that is a known one (width=…) makes the whole
+		// specification keys, and a bare |Q[m]|… after it is an unknown key that
+		// \__tblr_table_special_key:nn drops (tabularray.sty:3054-3068, 3038-3050), so
+		// the columns are the ones the rows have, each left-aligned.
+		n := 0
+		for _, it := range items {
+			n = max(n, len(it.cells))
+		}
+		e.push(tokenizeTeX("{" + strings.Repeat("l", n) + "}"))
+		aligns, pwidths, vrules = e.scanColSpec()
+	}
 	if sp.hlines {
 		items = tblrHlines(items)
 	}
