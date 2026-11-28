@@ -33,7 +33,10 @@ import (
 // .2, \floatpagefraction .5; \topnumber 2, \bottomnumber 1, \totalnumber 3; \floatsep
 // 12pt, \textfloatsep 20pt, \intextsep 12pt. This increment covers the standard figure/
 // table environments (single column); figure*/table* keep the two-column band path
-// (twocolumn.go) and [h]/[H] floats stay inline (LaTeX keeps them roughly where written).
+// (twocolumn.go). An [h] float is tried at its anchor first and, when the page being
+// built has no room left, deferred as `ht` to the top of the next page (ltoutput.dtx
+// \@addtocurcol 4125-4232, \@resethfps 5900-5914; a float is never split); only
+// float.sty's [H] stays truly inline.
 
 // floatsEnabled reports whether the real float placer (this file) is active. It is the
 // default; GOTEX_FLOATS=0 opts back out to the inline path.
@@ -98,21 +101,28 @@ func (e *Engine) doFloatBegin() {
 	// runs a \begin{subfigure} that follows immediately, which reassigns
 	// \@currenvir and sends this float down the inline path with no \@captype —
 	// see scanOptBracketToksNoExpand for the whole shape.
+	forceHere := false // [H] (float.sty): truly inline, never floated
 	if toks, ok := e.scanOptBracketToksNoExpand(); ok {
+		for _, t := range toks {
+			if !t.cs_ && t.ch == 'H' {
+				forceHere = true
+			}
+		}
 		if s := placementBits(toks); s != "" {
-			place = s
+			place = floatSpecifier(s)
 		}
 	}
 	// Capture is only safe when \@float is the body of a STANDARD float environment
 	// (\@currenvir is figure/table/figure*/table*): then \end{\@currenvir} bounds the
 	// body. A class that calls \@float itself for a non-standard box (neurips's
 	// \@float{noticebox}) leaves \@currenvir as the enclosing environment, so capturing
-	// would collect to the wrong \end and swallow the document. Such calls, floats asking
-	// for h/H (here) placement, and everything in a two-column region stay INLINE — LaTeX
-	// keeps an [h]/[ht]/[H] float roughly where written, so floating it would misplace it
-	// against the reference. Only a standard-env t/b/p float is captured.
+	// would collect to the wrong \end and swallow the document. Such calls, [H] floats
+	// and everything in a two-column region stay INLINE. An h float is captured like
+	// any other: the placer sets it at its anchor when it fits and defers it otherwise.
+	// A float type declared by \newfloat (algorithm, program, …) is its own environment,
+	// so env == kind bounds its body just as figure/table do.
 	env := e.currentEnvName()
-	if e.inTwoColumnRegion() || strings.ContainsAny(place, "hH") || !isStandardFloatEnv(env) {
+	if e.inTwoColumnRegion() || forceHere || !(isStandardFloatEnv(env) || env == kind) {
 		// The [placement] was consumed above, so the inline helper just typesets the body.
 		e.push(append([]tok{csTok("gotex@inlinefloat")}, braceNameToks(kind)...))
 		return
@@ -135,6 +145,22 @@ func (e *Engine) doFloatBegin() {
 	box.width = e.hsize
 	e.contribute(&floatNode{box: box, place: place, kind: kind})
 }
+
+// floatSpecifier applies \@resethfps (ltoutput.dtx:5900-5914): a float asked for with
+// `h` alone, or `!h` alone, is changed to `ht` / `!ht` ("`h' float specifier changed to
+// `ht'"), so that one which does not fit where it was written goes to the top of the
+// next page instead of waiting for a float page it never asked for.
+func floatSpecifier(bits string) string {
+	if strings.TrimPrefix(bits, "!") == "h" {
+		return bits + "t"
+	}
+	return bits
+}
+
+// canGoHere reports whether a float's specifier lets it be tried at its anchor first:
+// \@addtocurcol (ltoutput.dtx:4218-4227) puts the float in the running column when
+// `\ifodd\count\@currbox` (the `h` bit) and \@colroom > \@reqcolroom + \intextsep.
+func canGoHere(place string) bool { return strings.ContainsRune(place, 'h') }
 
 // inTwoColumnRegion reports whether the material being set right now belongs to a
 // two-column region — the single-column placer must leave those to the column pager.
@@ -573,6 +599,41 @@ func (e *Engine) pagesWithFloats() []*boxNode {
 			fi++
 			// \@bitor\@currtype\@deferlist: a float may not overtake an earlier one
 			// of its own type that is still waiting.
+			// `h`: \@addtocurcol tries the running column FIRST (ltoutput.dtx:4218-4227,
+			// \ifodd\count\@currbox) and sets the float there, between two \intextsep,
+			// only when the page being built still has the room. The float is spliced
+			// into the text at its anchor and the real page breaker asked where the
+			// page now ends: if the break falls AFTER the float's box it fits; if not,
+			// the float is not set here (a float is never split) and falls through to
+			// the top-of-page test below, `h` having become `ht` (floatSpecifier).
+			if canGoHere(af.f.place) && !kindDeferred(deferred, af.f.kind) && af.at >= start && af.at <= len(text) {
+				sep := glueNode{spec: glueSpec{width: e.namedSkip("intextsep").width}}
+				at := af.at
+				trial := make([]node, 0, len(text)+3)
+				trial = append(trial, text[:at]...)
+				trial = append(trial, sep, af.f.box, sep)
+				trial = append(trial, text[at:]...)
+				e.vsize = pageVsize
+				trialEnd := e.findPageBreak(trial, start)
+				e.vsize = savedVsize
+				if trialEnd > at+1 {
+					flTrace("Success: here (h) at %d, page now ends at %d", at, trialEnd)
+					text, end = trial, trialEnd
+					for k := fi; k < len(floats); k++ {
+						floats[k].at += 3
+					}
+					continue
+				}
+				flTrace("Fail---no room here (h) at %d, break %d", at, trialEnd)
+			}
+			if canGoHere(af.f.place) {
+				// No room here. The top of THIS page has no more: \@addtocurcol's
+				// \@reqcolroom is everything already set on the page plus the float
+				// (ltoutput.dtx:4150-4169), the same sum the trial just refused. So the
+				// float waits, as `ht`, for the top of the next page.
+				deferred = append(deferred, af)
+				continue
+			}
 			if len(top) < 2 && af.c.allowTop && !kindDeferred(deferred, af.f.kind) {
 				need := fh(af)
 				if len(top) > 0 {
