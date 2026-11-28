@@ -81,8 +81,8 @@ func TestFloatFlagOnCaptures(t *testing.T) {
 	}
 }
 
-// A float that asks for [h] (here) placement stays inline even with the placer on:
-// LaTeX keeps an [h] float roughly where written, so floating it would misplace it.
+// float.sty's [H] is the one specifier that stays truly inline even with the placer on;
+// an [h] float goes through the placer (see floathere_test.go).
 func TestFloatHereStaysInline(t *testing.T) {
 	t.Setenv("GOTEX_FLOATS", "1")
 	e := New()
@@ -91,14 +91,14 @@ func TestFloatHereStaysInline(t *testing.T) {
 	}
 	e.SetFont(spMock{})
 	if _, err := e.Run(`\documentclass{article}\begin{document}` +
-		`\begin{figure}[h]\caption{Here}\end{figure}Body.`); err != nil {
+		`\begin{figure}[H]\caption{Here}\end{figure}Body.`); err != nil {
 		t.Fatal(err)
 	}
 	if e.mvlHasFloats() {
-		t.Error("[h] float should stay inline, but it was captured for floating")
+		t.Error("[H] float should stay inline, but it was captured for floating")
 	}
 	if txt := mvlText(e.mvl); !strings.Contains(txt, "Figure1:Here") {
-		t.Errorf("[h] float caption missing from inline output: %q", txt)
+		t.Errorf("[H] float caption missing from inline output: %q", txt)
 	}
 }
 

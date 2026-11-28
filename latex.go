@@ -664,8 +664,8 @@ const MiniLaTeXKernel = `
   \expandafter\def\csname the#1\endcsname{\expandafter\the\csname c@#1\endcsname}%
   \@ifundefined{#1name}{\@namedef{#1name}{#1}}{}%
   \expandafter\def\csname fnum@#1\endcsname{\csname #1name\endcsname\space\csname the#1\endcsname}%
-  \expandafter\long\expandafter\def\csname #1\endcsname{\par\bigskip\begingroup\centering\def\@captype{#1}\@discardopt}%
-  \expandafter\long\expandafter\def\csname end#1\endcsname{\par\endgroup\bigskip}%
+  \expandafter\long\expandafter\def\csname #1\endcsname{\@float{#1}}%
+  \expandafter\def\csname end#1\endcsname{\end@float}
 }
 % \floatname sets the caption label of an already-declared type; the others are
 % styling/listing directives with no effect on inline float rendering.
@@ -695,10 +695,14 @@ const MiniLaTeXKernel = `
 \newcount\c@algorithm
 \long\def\thealgorithm{\the\c@algorithm}
 \def\fnum@algorithm{Algorithm \thealgorithm}
-\long\def\algorithm{\par\bigskip\begingroup\def\@captype{algorithm}\@discardopt}
-\long\def\endalgorithm{\par\endgroup\bigskip}
-\expandafter\let\csname algorithm*\endcsname\algorithm
-\expandafter\let\csname endalgorithm*\endcsname\endalgorithm
+\long\def\gotex@algorithminline{\par\bigskip\begingroup\def\@captype{algorithm}\@discardopt}
+\long\def\gotex@endalgorithminline{\par\endgroup\bigskip}
+\expandafter\let\csname algorithm*\endcsname\gotex@algorithminline
+\expandafter\let\csname endalgorithm*\endcsname\gotex@endalgorithminline
+% algorithm.sty makes it a float (\newfloat{algorithm}): it goes through \@float so the
+% placer sets an [h] one at its anchor when it fits and defers it whole otherwise.
+\long\def\algorithm{\@float{algorithm}}
+\long\def\endalgorithm{\end@float}
 \def\@algkw#1{\textbf{#1}}
 \newcount\@alglevel
 % \leftskip for the CURRENT nesting level, set right AFTER a line's \par so it
