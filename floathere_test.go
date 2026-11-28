@@ -96,6 +96,18 @@ func TestFloatHereTooTallLandsWholeOnTheNextPage(t *testing.T) {
 	}
 }
 
+// \@resethfps (ltoutput.dtx:5900-5914): a lone h / !h becomes ht / !ht; anything else
+// is left alone.
+func TestFloatSpecifierResetsALoneH(t *testing.T) {
+	for in, want := range map[string]string{
+		"h": "ht", "!h": "!ht", "ht": "ht", "!ht": "!ht", "hb": "hb", "tbp": "tbp", "!t": "!t", "p": "p",
+	} {
+		if got := floatSpecifier(in); got != want {
+			t.Errorf("floatSpecifier(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
 // \newfloat types (float.sty) are floats too, so an [h] one of them defers whole.
 func TestFloatHereNewfloatTypeGoesThroughTheFloat(t *testing.T) {
 	src := `\newfloat{program}{tbp}{lop}` + hereBefore +
