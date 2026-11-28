@@ -54,7 +54,11 @@ func TestAlignRightColumnRelationIsSpacedBothSides(t *testing.T) {
 		t.Errorf("&\\sim is %d wide, &{}\\sim is %d: the relation is not spaced as in amsmath", wb, wc)
 	}
 	// And that width is the one a relation has between two atoms in a plain formula.
-	if wb != wf {
+	// The cells and the flat formula are set separately, and go-tex/math keeps each
+	// glue and kern unrounded (v0.54.0), so their sums differ by the sp each side
+	// rounds to when it is converted: 1sp here (1566675 against 1566674). A missing
+	// relation space is 2.2pt = 144179sp, five orders of magnitude away.
+	if d := wb - wf; d > 2 || d < -2 {
 		t.Errorf("align cells total %d, the unbroken x \\sim y is %d", wb, wf)
 	}
 }
