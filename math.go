@@ -278,6 +278,12 @@ func (e *Engine) makeMath(src string, display bool) mathNode {
 		return mathNode{}
 	}
 	size := e.mathSize()
+	// \scriptspace (tex.web §247) is read at typesetting time, so a group-local
+	// \scriptspace=0pt applies to the formulas inside it. WithScriptSpace shares
+	// the glyph cache, so the copy is free.
+	if ss, ok := e.namedDimen("scriptspace"); ok {
+		r = r.WithScriptSpace(spToPt(ss))
+	}
 	svg, m, drawn, err := e.renderMathResolvingMacros(r, src, display, size)
 	if drawn != "" {
 		src = drawn // what was DRAWN, not what was typed: this is the text layer's sentence
