@@ -299,7 +299,27 @@ func CompileToPDF(src []byte, opt Options, w io.Writer) (int, error) {
 	if err := e.RenderPDF(w, e.renderMargin(opt.margin())); err != nil {
 		return 0, err
 	}
+	if err := e.assemblyErr(); err != nil {
+		return 0, err
+	}
 	return len(e.Pages()), nil
+}
+
+// assemblyErr is the error a page's ASSEMBLY raised, or nil.
+//
+// Run is over before the pages exist: Pages() breaks the main vertical list and
+// typesets each page's running head and foot afterwards, out of the macros the
+// document left (fancyhdr's fields, beamer's headline and footline). An error
+// raised there — an undefined command in a head, in a strict run — lands in
+// e.err like any other, and nothing read it: the PDF was written, the exit
+// status was 0, and the head that raised it was simply blank
+// (go-tex/engine#974). Every Compile* entry point asks here after rendering, so
+// such an error fails the compile exactly as the same error in the body does.
+func (e *Engine) assemblyErr() error {
+	if e.err == nil {
+		return nil
+	}
+	return fmt.Errorf("%w (raised while the pages were assembled: in a running head, foot or output routine)", e.err)
 }
 
 // CompileToSVGPages processes TeX source and returns one SVG string per page —
@@ -309,7 +329,11 @@ func CompileToSVGPages(src []byte, opt Options) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	return e.RenderPages(e.renderMargin(opt.margin())), nil
+	pages := e.RenderPages(e.renderMargin(opt.margin()))
+	if err := e.assemblyErr(); err != nil {
+		return nil, err
+	}
+	return pages, nil
 }
 
 // CompileToSVGPagesReport is CompileToSVGPages that also returns the tally of
@@ -324,7 +348,11 @@ func CompileToSVGPagesReport(src []byte, opt Options) ([]string, map[string]int,
 	if err != nil {
 		return nil, nil, err
 	}
-	return e.RenderPages(e.renderMargin(opt.margin())), e.SkippedCommands(), nil
+	pages := e.RenderPages(e.renderMargin(opt.margin()))
+	if err := e.assemblyErr(); err != nil {
+		return nil, e.SkippedCommands(), err
+	}
+	return pages, e.SkippedCommands(), nil
 }
 
 // CompileToSVGPagesDiag is CompileToSVGPages that also returns the compile's
@@ -335,7 +363,11 @@ func CompileToSVGPagesDiag(src []byte, opt Options) ([]string, Diagnostics, erro
 	if err != nil {
 		return nil, Diagnostics{}, err
 	}
-	return e.RenderPages(e.renderMargin(opt.margin())), e.Diagnostics(), nil
+	pages := e.RenderPages(e.renderMargin(opt.margin()))
+	if err := e.assemblyErr(); err != nil {
+		return nil, e.Diagnostics(), err
+	}
+	return pages, e.Diagnostics(), nil
 }
 
 // CompileToPDFDiag is CompileToPDF that also returns the compile's Diagnostics.
@@ -345,6 +377,9 @@ func CompileToPDFDiag(src []byte, opt Options, w io.Writer) (int, Diagnostics, e
 		return 0, Diagnostics{}, err
 	}
 	if err := e.RenderPDF(w, e.renderMargin(opt.margin())); err != nil {
+		return 0, e.Diagnostics(), err
+	}
+	if err := e.assemblyErr(); err != nil {
 		return 0, e.Diagnostics(), err
 	}
 	return len(e.Pages()), e.Diagnostics(), nil
@@ -358,6 +393,9 @@ func CompileToPDFReport(src []byte, opt Options, w io.Writer) (int, map[string]i
 		return 0, nil, err
 	}
 	if err := e.RenderPDF(w, e.renderMargin(opt.margin())); err != nil {
+		return 0, e.SkippedCommands(), err
+	}
+	if err := e.assemblyErr(); err != nil {
 		return 0, e.SkippedCommands(), err
 	}
 	return len(e.Pages()), e.SkippedCommands(), nil
