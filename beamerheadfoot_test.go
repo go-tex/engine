@@ -269,6 +269,68 @@ A\newpage B\newpage C
 	}
 }
 
+// A fancyhdr style that sets only head fields keeps fancyhdr's (empty) foot:
+// pageFoot falls back to \@oddfoot only when no fancy field is set at all.
+func TestAFancyHeadOnlyStyleDrawsNoOddfoot(t *testing.T) {
+	e, err := compile([]byte(`\documentclass{article}
+\usepackage{fancyhdr}
+\makeatletter\def\ps@fancy{}\def\@oddfoot{FOOTX\hfil}\makeatother
+\pagestyle{fancy}
+\fancyhf{}\fancyhead[L]{HX}
+\begin{document}
+Text.
+\end{document}`), Options{})
+	if err != nil {
+		t.Fatalf("compile: %v", err)
+	}
+	pages := e.Pages()
+	if len(pages) != 1 {
+		t.Fatalf("%d pages, want 1", len(pages))
+	}
+	got := treeChars(pages[0].list)
+	if !strings.Contains(got, "HX") || strings.Contains(got, "FOOTX") {
+		t.Errorf("page reads %q, want the fancy head HX and no \\@oddfoot", got)
+	}
+}
+
+// A page style with no \ps@ macro has no foot to read: a page with a running head
+// draws none, rather than the engine's stand-in folio.
+func TestAHeadUnderAnUndefinedStyleDrawsNoFolio(t *testing.T) {
+	e, err := compile([]byte(`\documentclass{article}
+\makeatletter\def\@oddhead{HD\hfil}\makeatother
+\pagestyle{zzz}
+\begin{document}
+Text.
+\end{document}`), Options{Lenient: true})
+	if err != nil {
+		t.Fatalf("compile: %v", err)
+	}
+	pages := e.Pages()
+	if len(pages) != 1 {
+		t.Fatalf("%d pages, want 1", len(pages))
+	}
+	if got := treeChars(pages[0].list); !strings.HasPrefix(got, "HD") || strings.Contains(got, "1") {
+		t.Errorf("page reads %q, want the head HD and no folio", got)
+	}
+}
+
+// currentSaved cannot express an \sfcode the table never stored: restoring it
+// would write an explicit 0 where the default applied.
+func TestCurrentSavedRefusesAnAbsentSfcode(t *testing.T) {
+	e := New()
+	if e.sfcode == nil {
+		e.sfcode = map[rune]int{}
+	}
+	delete(e.sfcode, 'Q')
+	if _, ok := e.currentSaved(saveItem{kind: saveSfcode, idx: 'Q'}); ok {
+		t.Error("an absent \\sfcode was read as a value")
+	}
+	e.sfcode['Q'] = 999
+	if c, ok := e.currentSaved(saveItem{kind: saveSfcode, idx: 'Q'}); !ok || c.oldi != 999 {
+		t.Errorf("a stored \\sfcode read as %d, %v; want 999, true", c.oldi, ok)
+	}
+}
+
 // \Acrobatmenu{<action>}{<text>} typesets its text and nothing else
 // (hyperref.sty:2087).
 func TestAcrobatmenuTypesetsItsText(t *testing.T) {

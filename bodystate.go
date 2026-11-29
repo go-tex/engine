@@ -247,10 +247,6 @@ func (e *Engine) useBodyVsize() (restore func()) {
 // there before. A document that never reached \end{document}, or that assigned
 // nothing locally, has no body state and f runs as it is.
 func (e *Engine) withBodyState(f func()) {
-	if len(e.bodyState) == 0 {
-		f()
-		return
-	}
 	// A value is reinstated only when the present one can be put back: otherwise
 	// it would outlive the page assembly it was reinstated for.
 	undo := make([]saveItem, 0, len(e.bodyState))
