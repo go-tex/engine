@@ -102,6 +102,9 @@ type Engine struct {
 	// the document group (see recordShipBands). Pages are assembled after the run,
 	// once that group has restored whatever the body assigned locally.
 	shipBands map[string]int
+	// bodyState is every value the body had assigned locally, as \end{document}
+	// found it: the running heads and feet are typeset in it (bodystate.go).
+	bodyState []saveItem
 	// gobbleRec, when set, receives every token gobbleEnvBody reads, so a picture
 	// whose size follows from its body can be measured (pgfbbox.go).
 	gobbleRec *[]tok
@@ -1593,70 +1596,7 @@ func (e *Engine) endGroup() {
 	for len(e.save) > mark {
 		s := e.save[len(e.save)-1]
 		e.save = e.save[:len(e.save)-1]
-		switch s.kind {
-		case 0:
-			if s.old == nil {
-				delete(e.eq, s.name)
-			} else {
-				e.eq[s.name] = s.old
-			}
-		case 1:
-			e.count[s.idx] = s.oldi
-		case 2:
-			if s.idx >= 256 {
-				e.setHighCat(rune(s.idx), s.oldc)
-			} else {
-				e.catcode[rune(s.idx)] = s.oldc
-			}
-		case 3:
-			e.dimen[s.idx] = s.oldd
-		case 4:
-			e.skip[s.idx] = s.oldg
-		case 5:
-			e.curFont = s.oldf
-		case 6:
-			e.leftskip = s.oldg
-		case 7:
-			e.rightskip = s.oldg
-		case 8:
-			e.curColor = uint32(s.oldi)
-		case 9:
-			e.everypar = s.oldtoks
-		case 10:
-			e.box[s.idx] = s.oldbox
-		case saveSfcode:
-			e.sfcode[rune(s.idx)] = s.oldi
-		case saveSpaceFactor:
-			e.spaceFactor = s.oldi
-		case saveHsize:
-			e.hsize = s.oldd
-		case saveVsize:
-			e.vsize = s.oldd
-		case saveParindent:
-			e.parindent = s.oldd
-		case saveBaselineskip:
-			e.baselineskip = s.oldd
-		case saveBaseBaselineskip:
-			e.baseBaselineskip = s.oldd
-		case saveLineskiplimit:
-			e.lineskiplimit = s.oldd
-		case saveLineskip:
-			e.lineskip = s.oldd
-		case saveTextWidth:
-			e.textWidth = s.oldd
-		case saveColumnWidth:
-			e.columnWidth = s.oldd
-		case saveParShape:
-			e.parShape = s.oldshp
-		case saveLineWidth:
-			e.lineWidth = s.oldd
-		case saveColorName:
-			if s.oldd == 0 {
-				delete(e.colors, s.name)
-			} else {
-				e.colors[s.name] = uint32(s.oldi)
-			}
-		}
+		e.restoreSaved(s)
 	}
 	// \aftergroup's tokens are put back once the group is closed and its values
 	// restored, so they act outside it — which is what makes them useful: a
