@@ -20,6 +20,7 @@ import (
 // \textsl{f} needs the CONTROL box (GlyphControlBox): read from the flattened
 // outline it was 4.64pt. Not here: \textsf{f} is set in the roman, which is the
 // missing sans family, not the correction.
+// gotex:reference tectonic -- line widths of testdata/parity/italcorr.tex (go-tex/engine#677)
 func TestParityItalicCorrection(t *testing.T) {
 	src, err := os.ReadFile(filepath.Join("testdata", "parity", "italcorr.tex"))
 	if err != nil {

@@ -22,6 +22,7 @@ import (
 //	folio x0, bp        304.02            303.52
 //
 // so the folio starts 177.35bp from the margin (126.67) and is set at 7pt.
+// gotex:reference tectonic -- folio face LMRoman7 @6.97, x0 304.02bp (go-tex/engine#677)
 func TestParityAmsartFolioIsTheStylesFoot(t *testing.T) {
 	got := bodyLineIndents(t, "amsfolio")
 	if len(got) != 2 {
@@ -96,6 +97,7 @@ func TestAStyleWithAnEmptyFootFieldDrawsNoFoot(t *testing.T) {
 // 55.79bp below its head where tectonic sets it 23.91bp below (126.01 − 102.10),
 // and each page held 3 to 4 lines fewer. 2406.10437 ran 38 pages where it now
 // runs 36.
+// gotex:reference tectonic -- page 2 first line 23.91bp below its head (126.01 - 102.10) (go-tex/engine#677)
 func TestParityTheTitlePagesTopskipEndsWithTheTitlePage(t *testing.T) {
 	src, err := os.ReadFile(filepath.Join("testdata", "parity", "amspage2.tex"))
 	if err != nil {

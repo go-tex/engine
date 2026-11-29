@@ -54,6 +54,7 @@ func bodyPrevDepth(t *testing.T, class string) int {
 //
 // A change that makes BOTH read 0 has not ported anything; it has hard-coded
 // the answer to one of them.
+// gotex:reference tectonic 0.17.0 -- \prevdepth -1000.0pt (minimal) and 0.0pt (article) (go-tex/engine#677)
 func TestPrevDepthAtBodyStartMatchesTheReferenceForBothClasses(t *testing.T) {
 	if got := bodyPrevDepth(t, "article"); got != 0 {
 		t.Errorf("article: \\prevdepth = %d sp, want 0 — article.cls:640 runs \\onecolumn, "+

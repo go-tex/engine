@@ -79,6 +79,7 @@ func TestParityUrlPathAfterTikz(t *testing.T) {
 // embeds LMRoman10-Regular, -Bold, -Italic and LMMono10-Regular. Before this the
 // engine set STIX Two Math, a maths face whose space is 2.00pt. The decision is the
 // owner's, 2026-11-09: conform to tectonic.
+// gotex:reference tectonic 0.17.0 -- page text of lmface.tex, \lastskip 3.33pt plus 1.665pt minus 1.11pt (go-tex/engine#677)
 func TestParityDefaultFaceIsLatinModern(t *testing.T) {
 	_, got, want := parityPair(t, "lmface")
 	if got != want {
@@ -88,6 +89,7 @@ func TestParityDefaultFaceIsLatinModern(t *testing.T) {
 
 // BaseFont names, as `pdffonts` reports them for tectonic's PDF with the subset tag
 // and the Identity-H suffix removed.
+// gotex:reference tectonic -- BaseFont names of its PDF (go-tex/engine#677)
 func TestParityDefaultFaceBaseFonts(t *testing.T) {
 	src, err := os.ReadFile(filepath.Join("testdata", "parity", "lmface.tex"))
 	if err != nil {
@@ -116,6 +118,7 @@ func TestParityDefaultFaceBaseFonts(t *testing.T) {
 // set. Still missing, and said so: the optical sizes (lmroman12/8/7/6, lmmono8,
 // lmmonolt10-bold) and the Computer Modern maths faces (the maths face is a later
 // step of the same issue).
+// gotex:reference tectonic 0.17.0 -- set of font families in the PDF (go-tex/engine#677)
 func TestParityFontspecFamilySet(t *testing.T) {
 	src, err := os.ReadFile(filepath.Join("testdata", "parity", "fontspecfamilies.tex"))
 	if err != nil {
@@ -152,6 +155,7 @@ func TestParityFontspecFamilySet(t *testing.T) {
 // branch is the sum, and two negatives leave the first. Witness testdata/parity/
 // addvspace.tex prints \lastskip after each; tectonic's are recorded. On a contents
 // page it is the 9.9pt between the heading and the first entry that the engine added.
+// gotex:reference tectonic -- \lastskip after each \addvspace (latex.ltx:6513-6539) (go-tex/engine#677)
 func TestParityAddvspaceTakesTheMaximum(t *testing.T) {
 	_, got, want := parityPair(t, "addvspace")
 	if got != want {
@@ -163,6 +167,7 @@ func TestParityAddvspaceTakesTheMaximum(t *testing.T) {
 // \section*{…}\addcontentsline{toc}{section}{…}: tectonic lists it, flush with the
 // numbers above it (an entry with no \numberline has no number box). The engine
 // recorded only \part and \chapter, so the entry was missing from the list.
+// gotex:reference tectonic -- page text of the contents with a hand-added unnumbered entry (go-tex/engine#677)
 func TestParityUnnumberedSectionInContents(t *testing.T) {
 	_, got, want := parityPair(t, "tocunnumbered")
 	if got != want {

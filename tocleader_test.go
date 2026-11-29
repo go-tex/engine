@@ -43,6 +43,7 @@ func TestDotLeaderTilesSitOnTheEnclosingBoxGrid(t *testing.T) {
 // Witness testdata/parity/tocleader.tex: tectonic 0.17.0 sets 31 and 33 dots on the
 // two subsection lines (gotex-linediff: leader=31 and leader=33, pitch 7.75pt); the
 // engine set 32 and 34.
+// gotex:reference tectonic 0.17.0 -- 31 and 33 leader dots (go-tex/engine#677)
 func TestParityTocLeaderDotCounts(t *testing.T) {
 	src, err := os.ReadFile(filepath.Join("testdata", "parity", "tocleader.tex"))
 	if err != nil {

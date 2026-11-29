@@ -56,6 +56,8 @@ func TestFontnameSaysTheSlantedShapeIsLatinModernsOwn(t *testing.T) {
 //	\textsl{…}       10pt     LMRomanSlant10           179.69     177.31
 //	\footnotesize    8pt      LMRomanSlant8            152.61     152.25
 //	\Large           14.4pt   LMRomanSlant12           148.29     146.91
+//
+// gotex:reference tectonic 0.17.0 -- line ends and faces on testdata/parity/slanted.tex (go-tex/engine#677)
 func TestParitySlantedMatchesTheReference(t *testing.T) {
 	src, err := os.ReadFile(filepath.Join("testdata", "parity", "slanted.tex"))
 	if err != nil {

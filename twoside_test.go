@@ -27,6 +27,7 @@ import (
 //
 // amsart's even and odd margins are equal (amsart.cls:1883 \evensidemargin
 // \oddsidemargin), so only its head differs; book's differ by bk10.clo:147-182.
+// gotex:reference tectonic -- head and body x0 on even and odd pages (go-tex/engine#677)
 func TestTwoSidedPageModelMatchesTheReference(t *testing.T) {
 	const bp = 72.27 / 72
 	cases := []struct {
