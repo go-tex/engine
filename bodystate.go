@@ -182,9 +182,21 @@ type saveKey struct {
 // \normalsfcodes and \normalcolor. The body's value of one of these never
 // reaches a running head; carried there, a body left in \sffamily set the page
 // number in sans.
+//
+// \normalsize sets \baselineskip, and \@parboxrestore runs
+// \@arrayparboxrestore, which resets \parindent, \lineskip, \lineskiplimit and
+// \linewidth (ltboxes.dtx): a body that began with \small must not set a
+// multi-line headline on its leading.
+//
+// \hsize is left out too: \@outputpage packs the head and foot to \textwidth
+// (\hb@xt@\textwidth), never to \hsize, and a body \hsize is a paragraph's
+// measure. Carried to the page, a body \setlength{\hsize}{200pt} pulled an
+// article's folio 152pt left of where LaTeX puts it.
 func resetByOutput(kind int) bool {
 	switch kind {
-	case 5, 6, 7, 8, 9, saveParShape, saveSpaceFactor, saveSfcode:
+	case 5, 6, 7, 8, 9, saveParShape, saveSpaceFactor, saveSfcode, saveHsize,
+		saveBaselineskip, saveBaseBaselineskip, saveParindent, saveLineskip,
+		saveLineskiplimit, saveLineWidth:
 		return true
 	}
 	return false
@@ -242,16 +254,41 @@ func (e *Engine) withBodyState(f func()) {
 	// A value is reinstated only when the present one can be put back: otherwise
 	// it would outlive the page assembly it was reinstated for.
 	undo := make([]saveItem, 0, len(e.bodyState))
-	for _, s := range e.bodyState {
+	installed := make([]saveItem, 0, len(e.bodyState))
+	from := make([]int, 0, len(e.bodyState)) // undo[i] is for bodyState[from[i]]
+	for j, s := range e.bodyState {
 		if c, ok := e.currentSaved(s); ok {
 			undo = append(undo, c)
+			from = append(from, j)
 			e.restoreSaved(s)
+			// Read back, not s itself: what the table holds after the restore is
+			// what a later read compares against (a color name stores a flag).
+			now, _ := e.currentSaved(s)
+			installed = append(installed, now)
 		}
 	}
 	defer func() {
-		for _, s := range undo {
+		for i, s := range undo {
+			// A key the page assembly itself changed keeps that change. No group is
+			// open here, so an assignment that outlived f is a \global one (a head
+			// that counts its pages with \global\advance), and TeX keeps it: undone,
+			// every page started again from the body's value.
+			// \global writes every level, the body's included, so the next page
+			// must start from it too.
+			if now, ok := e.currentSaved(s); ok && !sameSavedValue(now, installed[i]) {
+				e.bodyState[from[i]] = now
+				continue
+			}
 			e.restoreSaved(s)
 		}
 	}()
 	f()
+}
+
+// sameSavedValue reports whether two items for the same key hold the same value.
+// A macro and a box compare by identity: a reassignment makes a new one. The
+// kinds resetByOutput excludes (font, \everypar, \parshape) are never compared.
+func sameSavedValue(a, b saveItem) bool {
+	return a.old == b.old && a.oldi == b.oldi && a.oldc == b.oldc && a.oldd == b.oldd &&
+		a.oldg == b.oldg && a.oldbox == b.oldbox
 }

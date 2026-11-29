@@ -206,6 +206,69 @@ Text.
 	}
 }
 
+// \@outputpage packs the head to \textwidth, so a body \hsize, a paragraph's
+// measure, does not reach it: the body's state is reinstated for the heads, its
+// \hsize is not.
+func TestBodyHsizeDoesNotNarrowTheHead(t *testing.T) {
+	e, err := compile([]byte(`\documentclass{article}
+\pagestyle{headings}
+\begin{document}
+\section{Alfa}
+\setlength{\hsize}{200pt}
+Text.
+\end{document}`), Options{})
+	if err != nil {
+		t.Fatalf("compile: %v", err)
+	}
+	pages := e.Pages()
+	if len(pages) != 1 {
+		t.Fatalf("%d pages, want 1", len(pages))
+	}
+	var head *boxNode
+	for _, n := range pages[0].list {
+		if b, ok := n.(*boxNode); ok {
+			head = b
+			break
+		}
+	}
+	if head == nil || head.width != e.hsize {
+		w := 0
+		if head != nil {
+			w = head.width
+		}
+		t.Errorf("the head is %.2fpt wide, want the text width %.2fpt", spToPt(w), spToPt(e.hsize))
+	}
+}
+
+// A \global assignment a head makes outlives the head, as in TeX: reinstating the
+// body's state around each head must not undo it afterwards. The body's \hc=0 is
+// local, so \hc is a key the body state carries.
+func TestAGlobalAssignmentInAHeadPersists(t *testing.T) {
+	e, err := compile([]byte(`\documentclass{article}
+\newcount\hc
+\makeatletter
+\def\ps@mine{\def\@oddhead{\global\advance\hc1 H\the\hc\hfil}\let\@oddfoot\@empty}
+\makeatother
+\pagestyle{mine}
+\begin{document}
+\hc=0
+A\newpage B\newpage C
+\end{document}`), Options{})
+	if err != nil {
+		t.Fatalf("compile: %v", err)
+	}
+	pages := e.Pages()
+	if len(pages) != 3 {
+		t.Fatalf("%d pages, want 3", len(pages))
+	}
+	for i, p := range pages {
+		want := "H" + string(rune('1'+i))
+		if got := treeChars(p.list); !strings.HasPrefix(got, want) {
+			t.Errorf("page %d reads %q, want %s first", i+1, got, want)
+		}
+	}
+}
+
 // \Acrobatmenu{<action>}{<text>} typesets its text and nothing else
 // (hyperref.sty:2087).
 func TestAcrobatmenuTypesetsItsText(t *testing.T) {
