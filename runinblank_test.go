@@ -40,3 +40,68 @@ Beta without a blank line.
 		}
 	}
 }
+
+// A run-in heading still pending when the NEXT heading begins is set as a paragraph of
+// its own: \@startsection opens with \if@noskipsec \leavevmode \fi (ltsect.dtx), so the
+// pending heading is typeset (its \everypar fires) and ended by the \par that follows.
+// Without that guard the second heading overwrote \@svsechd and the first one's words
+// vanished from the page (2407.16940, two consecutive \paragraph with a blank line).
+func TestPendingRunInHeadingIsSetBeforeTheNextHeading(t *testing.T) {
+	src := []byte(`\documentclass{article}
+\begin{document}
+\section{A}
+Intro.
+
+\paragraph{FirstHeadingAlone}
+
+\paragraph{SecondHeading} Beta runs in after the second.
+\end{document}
+`)
+	pages, err := CompileToSVGPages(src, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, ok1 := wordY(pages[0], "FirstHeadingAlone")
+	s, ok2 := wordY(pages[0], "SecondHeading")
+	b, ok3 := wordY(pages[0], "Beta")
+	if !ok1 || !ok2 || !ok3 {
+		t.Fatalf("first heading found %v, second %v, text %v: content lost", ok1, ok2, ok3)
+	}
+	if f == s {
+		t.Errorf("the first heading shares baseline %.2f with the second: it must stand alone at its paragraph start", f)
+	}
+	if s != b {
+		t.Errorf("second heading on baseline %.2f, its text on %.2f: not run in", s, b)
+	}
+}
+
+// \@item and \@trivlist both open with \if@noskipsec \leavevmode \fi (ltlists.dtx:596,
+// 940): a run-in heading directly followed by a list keeps its text.
+func TestRunInHeadingBeforeAListKeepsItsText(t *testing.T) {
+	for name, body := range map[string]string{
+		"itemize":   `\begin{itemize}\item ItemWord\end{itemize}`,
+		"enumerate": `\begin{enumerate}\item ItemWord\end{enumerate}`,
+	} {
+		src := []byte(`\documentclass{article}
+\begin{document}
+\section{A}
+Intro.
+
+\paragraph{HeadingBeforeList}
+` + body + `
+\end{document}
+`)
+		pages, err := CompileToSVGPages(src, Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		h, ok1 := wordY(pages[0], "HeadingBeforeList")
+		i, ok2 := wordY(pages[0], "ItemWord")
+		if !ok1 || !ok2 {
+			t.Fatalf("%s: heading found %v, item %v: content lost", name, ok1, ok2)
+		}
+		if h == i {
+			t.Errorf("%s: heading and item share baseline %.2f", name, h)
+		}
+	}
+}
