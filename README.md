@@ -236,7 +236,13 @@ format and image type, with its status, plus every remaining gap — lives at
 [go-tex.github.io/docs](https://go-tex.github.io/docs/). In short:
 
 - **Classes (real embedded):** `article`, `report`, `book`, `amsart`. `beamer`
-  runs its real class when resolvable. `revtex4-x`, `acmart`, `IEEEtran`,
+  runs its real class when resolvable, and its headline and footline (like any
+  `fancyhdr`/class running head or foot) now carry their text — section names,
+  author, title, frame numbers — typeset in the body's local state at shipout
+  (v0.306.0); still open: per-page counters in heads (see #973), errors in a
+  head swallowed in strict mode (see #974), navigation symbols and mini-frame
+  dots not drawn (see #975), head text about 1.2× wider than tectonic (see
+  #976). `revtex4-x`, `acmart`, `IEEEtran`,
   `elsarticle` and the `aastex6x` family fall back to content-preserving
   emulation. Any other resolvable `.cls` is loaded and run as real TeX.
 - **Packages with native handling:** `amsmath` (equation/align/gather/multline/…),
