@@ -197,6 +197,7 @@ func vHeightDepth(n node) (int, int, vKind) {
 const maxPages = 5000
 
 func (e *Engine) Pages() []*boxNode {
+	defer e.useBodyVsize()()
 	e.resetShipPics()
 	// Every pagination starts from the document's own numbering: page 1, arabic, until
 	// a pageCounterSetNode on the list says otherwise.

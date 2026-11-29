@@ -210,7 +210,8 @@ func (e *Engine) pageFooter(num int, style string) *boxNode {
 	if style != e.pageStyle {
 		toks = []tok{chTok('{', catBegin), csTok("ps@" + style), csTok(foot), chTok('}', catEnd)}
 	}
-	list := e.typesetFieldToList(toks)
+	var list []node
+	e.withBodyState(func() { list = e.typesetFieldAt(toks, e.hsize) })
 	if len(list) == 0 {
 		return nil
 	}

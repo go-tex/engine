@@ -2021,6 +2021,14 @@ const MiniLaTeXKernel = `
 \def\defaultbibliographystyle#1{}
 % \phantomsection — hyperref's anchor, no arguments and nothing to draw.
 \def\phantomsection{}
+% \Acrobatmenu{<viewer menu action>}{<text>} — hyperref's link to a menu action of
+% the viewer, in the form hyperref.sty:2087 gives it when it draws no link:
+% the text, in horizontal mode. beamer's navigation symbols are four of them
+% (beamerbasenavigationsymbols.tex:36, 245-247), set in every frame's foot.
+% Undefined, the whole running head that carries them was abandoned in a strict
+% run, and a lenient one printed "GoToPage GoBack Find GoForward" under every
+% slide (go-tex/engine#934).
+\def\Acrobatmenu#1#2{\leavevmode#2}
 % titletoc's partial tables of contents. Each takes an optional list NAME
 % (titletoc.sty:455, 465, 472, 497), and \printcontents takes three more groups —
 % prefix, start level, and the toc code. Undefined, 2406.13839's
