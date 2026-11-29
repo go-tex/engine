@@ -21,6 +21,7 @@ import (
 // operators' widths differ because go-tex/math builds those from its own constants
 // rather than TeX's \fontdimen rules. 3pt of width and 1.6pt of height or depth are the
 // bounds; STIX's \sum is 5.4pt narrower than the reference's and fails the first.
+// gotex:reference tectonic -- box dimensions of testdata/parity/mathmetrics.tex (tolerance 3pt / 1.6pt) (go-tex/engine#677)
 func TestParityMathFaceMetrics(t *testing.T) {
 	_, got, want := parityPair(t, "mathmetrics")
 	re := regexp.MustCompile(`([a-z]+)(-?[0-9.]+)pt/(-?[0-9.]+)pt/(-?[0-9.]+)pt`)

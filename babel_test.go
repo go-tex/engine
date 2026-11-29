@@ -8,6 +8,7 @@ import "testing"
 // \usepackage[french]{babel}: the captions. Witness testdata/parity/babelfrench.tex,
 // compiled by tectonic 0.17.0 with 0 errors; the engine printed "Abstract",
 // "Contents", "List of Figures" and "List of Tables" for it.
+// gotex:reference tectonic 0.17.0 -- page text of babelfrench.tex (go-tex/engine#677)
 func TestParityBabelFrenchCaptions(t *testing.T) {
 	_, got, want := parityPair(t, "babelfrench")
 	if got != want {

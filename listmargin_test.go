@@ -30,6 +30,8 @@ import (
 //	                \itemindent -\leftmargin: label at the margin, text hanging
 //	Alfa, India     the measure around the lists is untouched (\linewidth's own
 //	                register: \advance\linewidth used to shrink \hsize itself)
+//
+// gotex:reference tectonic 0.17.0 -- list margins x0 of each line (go-tex/engine#677)
 func TestParityListMarginsMatchTheReference(t *testing.T) {
 	ref, err := os.ReadFile(filepath.Join("testdata", "parity", "listmargin.tectonic.indents.txt"))
 	if err != nil {
@@ -62,6 +64,7 @@ func TestParityListMarginsMatchTheReference(t *testing.T) {
 // in pt below. ⚠ Our \@trivlist empties \@itemlabel (LaTeX's \trivlist does, its
 // \@trivlist does not), and \list sets it again afterwards — without that line
 // every entry lost its [N], which is the label this test reads first.
+// gotex:reference tectonic 0.17.0 -- bibliography line starts and entry labels (go-tex/engine#677)
 func TestParityBibliographyMatchesTheReference(t *testing.T) {
 	got := bodyLineIndents(t, "biblist")
 	want := []string{"14.94", "0.00", "4.98", "20.48", "4.98", "4.98", "20.48"}
@@ -101,6 +104,7 @@ func TestParityBibliographyMatchesTheReference(t *testing.T) {
 // \parskip\parsep (as it must, ltlists.dtx:567) and the item still adding \parsep
 // itself, every list started 4pt low and the error grew by one \parsep per list —
 // India 15.9bp below the reference's — while every x0 above was already exact.
+// gotex:reference tectonic 0.17.0 -- baseline gaps of the lists (PDF baselines in bp) (go-tex/engine#677)
 func TestParityListSpacingMatchesTheReference(t *testing.T) {
 	src, err := os.ReadFile(filepath.Join("testdata", "parity", "listmargin.tex"))
 	if err != nil {

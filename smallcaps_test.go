@@ -40,6 +40,7 @@ func TestATruncatedSmallCapsFaceRefusesTheDefaultFamily(t *testing.T) {
 //
 // The caps face is the one tulmr.fd names for every size ("<-> ec-lmcsc10"), and
 // the PDF's BaseFont reads LMRomanCaps10-Regular on both engines.
+// gotex:reference tectonic 0.17.0 -- line ends 172.85 / 164.35 and caps face (go-tex/engine#677)
 func TestParitySmallCapsMatchTheReference(t *testing.T) {
 	src, err := os.ReadFile(filepath.Join("testdata", "parity", "smallcaps.tex"))
 	if err != nil {

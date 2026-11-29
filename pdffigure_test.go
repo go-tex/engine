@@ -153,6 +153,7 @@ func TestPDFSVGFallbacks(t *testing.T) {
 // /BBox [0 0 200 50] drawn at one scale of .29887 (60 TeX pt over 200 units), and
 // stops with "image inclusion failed for fig2.pdf (page=3)" for a page past the end
 // (witness3.tex). Those are the values asserted here.
+// gotex:reference tectonic -- page=2 Form XObject /BBox [0 0 200 50] at scale .29887, error for page=3 (go-tex/engine#677)
 func TestPDFFigurePageN(t *testing.T) {
 	pdf := renderWitness(t, `\noindent\includegraphics[page=2,width=60pt]{testdata/pdffig/fig2.pdf}\par`)
 	bb := regexp.MustCompile(`/BBox\s*\[\s*0\s+0\s+(\d+)\s+(\d+)\s*\]`).FindAllSubmatch(pdf, -1)

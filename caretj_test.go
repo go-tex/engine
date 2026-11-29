@@ -20,6 +20,7 @@ import (
 //
 // and the same probe says 5 for ^^M and 10 for ^^I on both sides, so this is the
 // one entry that differed.
+// gotex:reference tectonic -- \catcode of ^^J is 12 (go-tex/engine#677)
 func TestCaretJIsAnOrdinaryCharacter(t *testing.T) {
 	e := New()
 	if err := e.LoadLaTeX(); err != nil {

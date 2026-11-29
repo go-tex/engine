@@ -13,6 +13,7 @@ import "testing"
 // \lineskip=1pt): ht0/dp0 = 20.0pt/2.0pt, ht1/dp1 = 8.0pt/14.0pt. (With
 // \baselineskip=0pt — INITEX, no format — the same boxes give 18pt/2pt and 8pt/12pt,
 // which is what this test used to assert.)
+// gotex:reference real TeX -- \vbox 20pt/2pt and \vtop 8pt/14pt with \baselineskip=12pt \lineskip=1pt (go-tex/engine#677)
 func TestVtopReferencePoint(t *testing.T) {
 	body := `{\hbox{\vrule width3pt height8pt depth2pt}\hbox{\vrule width3pt height8pt depth2pt}}`
 	e := New()

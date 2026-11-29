@@ -45,6 +45,7 @@ func lineGlyphSizes(t *testing.T, src string) []float64 {
 // springer's sn-jnl (arxiv.cls:465) states its title as exactly this. The parser
 // refused every unit but pt, so the size was thrown away and the title came out in
 // body size; tectonic sets the witness at 17.00bp.
+// gotex:reference tectonic 0.17.0 -- \fontsize{17bp} sets the witness at 17.00bp (latex.ltx:8533-8548, tex.web §458) (go-tex/engine#677)
 func TestFontsizeReadsBigPoints(t *testing.T) {
 	sizes := lineGlyphSizes(t, `\documentclass{article}
 \begin{document}

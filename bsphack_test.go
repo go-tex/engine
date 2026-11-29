@@ -43,6 +43,7 @@ func TestLastSkipSeesTheBoxBeingBuilt(t *testing.T) {
 // two. Witness against tectonic: all three \hbox widths are equal on the
 // reference (46.17pt); ours was 2.00pt — one interword space — wider on the
 // spaced form. go-tex/engine#385.
+// gotex:reference tectonic -- three equal \hbox widths (46.17pt) (go-tex/engine#677)
 func TestLabelEatsTheSpaceTheReferenceEats(t *testing.T) {
 	e, err := compile([]byte(`\documentclass{article}\begin{document}`+
 		`\setbox0\hbox{word word}\setbox1\hbox{word \label{x} word}`+
