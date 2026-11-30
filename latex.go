@@ -466,7 +466,10 @@ const MiniLaTeXKernel = `
 % branch, which removes the glue before the \par. \@trivlist omits it here too,
 % so this macro keeps the engine's existing behaviour rather than mixing a
 % second change into a measured one.
-\def\gotex@listtopspace{\@topsepadd\topsep
+% ⛔ \if@noskipsec \leavevmode \fi FIRST, as \@trivlist opens (ltlists.dtx:596): a
+% run-in heading still pending is set as its own paragraph before the list begins,
+% else \begin{itemize} directly after \paragraph{…} loses the heading's text.
+\def\gotex@listtopspace{\if@noskipsec \leavevmode \fi \@topsepadd\topsep
   \ifvmode\advance\@topsepadd\partopsep\else\par\fi
   \addvspace\@topsepadd}
 \def\itemize{\gotex@listtopspace\begingroup\@listfirsttrue\advance\leftskip by24pt\advance\c@itemdepth by1\relax\ifcase\c@itemdepth\or\def\item{\par\@iteminterspace\@ifnextbracket{\@itemopt}{\@bulletitem\labelitemi}}\or\def\item{\par\@iteminterspace\@ifnextbracket{\@itemopt}{\@bulletitem\labelitemii}}\or\def\item{\par\@iteminterspace\@ifnextbracket{\@itemopt}{\@bulletitem\labelitemiii}}\else\def\item{\par\@iteminterspace\@ifnextbracket{\@itemopt}{\@bulletitem\labelitemiv}}\fi\@enumitemopt{itemize}}
