@@ -46,6 +46,12 @@ func TestAlgorithmicRenders(t *testing.T) {
 			}
 			var b strings.Builder
 			collectChars(e.mvl, &b)
+			// \begin{algorithm} is a float now (#964), captured as a floatNode.
+			for _, n := range e.mvl {
+				if fn, ok := n.(*floatNode); ok {
+					collectChars([]node{fn.box}, &b)
+				}
+			}
 			got := b.String()
 			for _, w := range tc.want {
 				if !strings.Contains(got, w) {
