@@ -430,10 +430,11 @@ format and image type, with its status, plus every remaining gap — lives at
   `5p` is two columns under a title block that spans both (#953).
 - **Corpus, v0.302.0 → v0.303.0:** Σ|page deviation| **245 → 239**; one witness,
   2407.19892, goes 28 → 31 pages (reference 34).
-- **Command coverage (v0.305.0).** How many TeX primitives, `latex.ltx` kernel
+- **Command coverage (v0.307.0).** How many TeX primitives, `latex.ltx` kernel
   commands and package commands the engine accepts, tests, and holds to the
-  reference engine, raw and weighted by corpus usage, with the definition and
-  limits of each state: [go-tex.github.io/docs/main/coverage](https://go-tex.github.io/docs/main/coverage/).
+  reference engine, raw and weighted by corpus usage (the package scope counts
+  only the names a package's own files define; kernel names stay in the kernel
+  scope), with the definition and limits of each state: [go-tex.github.io/docs/main/coverage](https://go-tex.github.io/docs/main/coverage/).
 - **Not yet:** TikZ/pgf drawing (gated behind `GOTEX_PGF`, in bring-up), full
   float pagination (`GOTEX_FLOATS`), two-column reprint layouts
   (`GOTEX_TWOCOLUMN`), EPS graphics (an `.eps` is *measured* from its
