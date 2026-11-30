@@ -596,6 +596,7 @@ func (e *Engine) pagesWithFloats() []*boxNode {
 		// at the top of THAT page. Taking only the floats anchored before the page
 		// began pushed every one of them a page later, and at the end of the document
 		// onto float pages of their own.
+		hereN, hereTfh := 0, 0 // floats set in this column and their \@textfloatsheight
 		for fi < len(floats) && floats[fi].at < end {
 			af := floats[fi]
 			fi++
@@ -608,17 +609,77 @@ func (e *Engine) pagesWithFloats() []*boxNode {
 			// page now ends: if the break falls AFTER the float's box it fits; if not,
 			// the float is not set here (a float is never split) and falls through to
 			// the top-of-page test below, `h` having become `ht` (floatSpecifier).
+			//
+			// ⛔⛔ THE FIRST TEST OF \@addtocurcol IS FOR EVERY FLOAT, NOT ONLY `h` ONES:
+			//
+			//	\@flsettextmin \advance\@textmin\@textfloatsheight
+			//	\@reqcolroom\@pageht \ifdim\@textmin>\@reqcolroom \@reqcolroom\@textmin\fi
+			//	\advance\@reqcolroom\ht\@currbox
+			//	\ifdim\@colroom>\@reqcolroom \@flsetnum\@colnum \ifnum\@colnum>\z@ …
+			//
+			// (latex.ltx, `\show\@addtocurcol` under tectonic). \@pageht is what the
+			// page already holds up to the float's anchor — the [h] floats set earlier in
+			// the column included. A float that fails goes to the deferred list; it never
+			// takes the top of THIS page. Without this, a top float anchored below an [h]
+			// float took the top of the page, the reserve shrank the text area, and the
+			// page breaker pushed the [h] float's box (already spliced in) onto the next
+			// page: the pages around it packed differently and a page was lost (#966).
+			baseOK, reqBase := false, 0
+			if af.at >= start && af.at <= len(text) && totalMax-len(top)-len(bottom)-hereN > 0 {
+				pg := pageSoFar{total: e.topskipHeightAt(text, start)}
+				for k := start; k < af.at && k < len(text); k++ {
+					pg.add(text[k], e.pageMaxDepth())
+				}
+				tm := int(int64(textMin) * int64(pageVsize) / int64(vsize))
+				if af.c.urgent {
+					tm = 0 // \@flsettextmin: "!" sets \@textmin to zero (latex.ltx:15929)
+				}
+				tm += hereTfh
+				reqBase = pg.total
+				if tm > reqBase {
+					reqBase = tm
+				}
+				reqBase += fh(af)
+				baseOK = pageVsize > reqBase
+				flTrace("addtocurcol: pageht = %s, textmin+tfh = %s, reqcolroom = %s, colroom = %s, ok = %v",
+					spToStr(pg.total), spToStr(tm), spToStr(reqBase), spToStr(pageVsize), baseOK)
+			}
 			if canGoHere(af.f.place) && !kindDeferred(deferred, af.f.kind) && af.at >= start && af.at <= len(text) {
 				sep := glueNode{spec: glueSpec{width: e.namedSkip("intextsep").width}}
 				at := af.at
-				trial := make([]node, 0, len(text)+3)
-				trial = append(trial, text[:at]...)
-				trial = append(trial, sep, af.f.box, sep)
-				trial = append(trial, text[at:]...)
-				e.vsize = pageVsize
-				trialEnd := e.findPageBreak(trial, start)
-				e.vsize = savedVsize
-				if trialEnd > at+1 {
+				// ⛔⛔ \@addtocurcol's OWN ARITHMETIC COMES FIRST, in NATURAL sizes
+				// (latex.ltx, `\show\@addtocurcol` under tectonic):
+				//
+				//	\@flsettextmin \advance\@textmin\@textfloatsheight
+				//	\@reqcolroom\@pageht \ifdim\@textmin>\@reqcolroom \@reqcolroom\@textmin\fi
+				//	\advance\@reqcolroom\ht\@currbox
+				//	\ifdim\@colroom>\@reqcolroom \@flsetnum\@colnum \ifnum\@colnum>\z@ …
+				//	  \ifodd\count\@currbox \advance\@reqcolroom\intextsep
+				//	  \ifdim\@colroom>\@reqcolroom   % then \@textfloatsheight += ht + 2\intextsep
+				//
+				// The page breaker below is TeX's and lets a page overflow by its glue's
+				// SHRINK, and it has no \textfraction floor: a float near the top of a
+				// column fit it although LaTeX, which keeps \textfraction of the column
+				// for text (and the height of the floats already set in it), refused. So
+				// every [h] float that LaTeX defers was set here and the paper lost the
+				// page that float's deferral costs (#966: 9 papers one page short).
+				roomOK := baseOK && pageVsize > reqBase+e.namedSkip("intextsep").width
+				flTrace("here (h): reqcolroom = %s + intextsep, colroom = %s, ok = %v",
+					spToStr(reqBase), spToStr(pageVsize), roomOK)
+				trialEnd := -1
+				var trial []node
+				if roomOK {
+					trial = make([]node, 0, len(text)+3)
+					trial = append(trial, text[:at]...)
+					trial = append(trial, sep, af.f.box, sep)
+					trial = append(trial, text[at:]...)
+					e.vsize = pageVsize
+					trialEnd = e.findPageBreak(trial, start)
+					e.vsize = savedVsize
+				}
+				if roomOK && trialEnd > at+1 {
+					hereN++
+					hereTfh += fh(af) + 2*e.namedSkip("intextsep").width
 					flTrace("Success: here (h) at %d, page now ends at %d", at, trialEnd)
 					text, end = trial, trialEnd
 					for k := fi; k < len(floats); k++ {
@@ -633,6 +694,11 @@ func (e *Engine) pagesWithFloats() []*boxNode {
 				// \@reqcolroom is everything already set on the page plus the float
 				// (ltoutput.dtx:4150-4169), the same sum the trial just refused. So the
 				// float waits, as `ht`, for the top of the next page.
+				deferred = append(deferred, af)
+				continue
+			}
+			if !baseOK && af.at >= start && af.at <= len(text) {
+				flTrace("Fail---no room: \\@reqcolroom %s >= \\@colroom %s (dans la page)", spToStr(reqBase), spToStr(pageVsize))
 				deferred = append(deferred, af)
 				continue
 			}

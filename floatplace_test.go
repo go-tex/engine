@@ -204,6 +204,56 @@ func TestFloatAnchoredInsideThePageRidesIt(t *testing.T) {
 	}
 }
 
+// \@addtocurcol (ltoutput.dtx) tests EVERY float against the room left in the
+// column first: \@reqcolroom = max(\@pageht, \@textmin) + float height must be
+// below \@colroom, else "Fail---no room" and the float goes to the deferlist, to
+// open the next page. It does not take the top of the page it was written on.
+// tectonic, fltrace, 2404.16039: float 218.56877pt, colroom 550pt, reqcolroom
+// 660.14192pt (pageht 441.57pt) -> Fail---no room, deferred, "Success: top" on the
+// next page. Placing it at the top of the current page instead moved every later
+// float and lost one page of 34.
+func TestFloatWithoutRoomInTheColumnIsDeferred(t *testing.T) {
+	t.Setenv("GOTEX_FLOATS", "1")
+	e := New()
+	if err := e.LoadLaTeX(); err != nil {
+		t.Fatal(err)
+	}
+	e.SetFont(spMock{})
+	const tallPt = 218
+	src := `\documentclass{article}\begin{document}` +
+		strings.Repeat(`\noindent\rule{1pt}{10pt}\par `, 36) +
+		`\begin{figure}\rule{10pt}{` + itoa(tallPt) + `pt}\caption{Tall}\end{figure}` +
+		strings.Repeat(`\noindent\rule{1pt}{10pt}\par `, 60)
+	if _, err := e.Run(src); err != nil {
+		t.Fatal(err)
+	}
+	pages := e.Pages()
+	if len(pages) < 2 {
+		t.Fatalf("want at least 2 pages, got %d", len(pages))
+	}
+	// a page's list holds the text block (a box packed to \@colht) whose own
+	// list holds the lines and the float box.
+	hasTall := func(p *boxNode) bool {
+		for _, n := range p.list {
+			if blk, ok := n.(*boxNode); ok && blk.textBlock {
+				for _, c := range blk.list {
+					if b, ok := c.(*boxNode); ok && b.height >= tallPt*unity {
+						return true
+					}
+				}
+			}
+		}
+		return false
+	}
+	if hasTall(pages[0]) {
+		t.Error("the float was set on the page it was written on although " +
+			"pageht + float exceeds colroom")
+	}
+	if !hasTall(pages[1]) {
+		t.Error("the deferred float is not at the top of page 2")
+	}
+}
+
 // Every float-placement parameter is a thing the CLASS says, and all seven were
 // restated here with article's values whatever class was loaded. article.cls:
 // 121-126 and amsart.cls:1317-1324:
