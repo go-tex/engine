@@ -698,7 +698,13 @@ const MiniLaTeXKernel = `
 \newcount\c@algorithm
 \long\def\thealgorithm{\the\c@algorithm}
 \def\fnum@algorithm{Algorithm \thealgorithm}
-\long\def\algorithm{\par\bigskip\begingroup\def\@captype{algorithm}\@discardopt}
+\long\def\algorithm{\par\bigskip\begingroup\def\@captype{algorithm}\@algfloatreset\@discardopt}
+% algorithm.sty's float is a \newfloat (algorithms.dtx:1057-1061), and \@float sets the
+% float's contents inside \@floatboxreset (latex.ltx), which llncs.cls:820 redefines as
+% \reset@font\small\@setnobreak\@setminipage. So an llncs algorithm is set at 9pt on an
+% 11pt baseline, not at \normalsize: 19 lines of 2403.10748's Algorithm 1 came out 245pt
+% tall against tectonic's 212pt (#968). Only a class that defines it is followed.
+\def\@algfloatreset{\ifx\@floatboxreset\undefined\else\@floatboxreset\fi}
 \long\def\endalgorithm{\par\endgroup\bigskip}
 \expandafter\let\csname algorithm*\endcsname\algorithm
 \expandafter\let\csname endalgorithm*\endcsname\endalgorithm
@@ -708,7 +714,9 @@ const MiniLaTeXKernel = `
 % governs the line just started (not the one just ended — \leftskip is applied
 % paragraph-wide at \par). Nesting is tracked in the count \@alglevel; openers bump
 % it after emitting their line, closers drop it before.
-\def\@algsetleft{\ifcase\@alglevel\leftskip0pt\or\leftskip12pt\or\leftskip24pt\or\leftskip36pt\or\leftskip48pt\or\leftskip60pt\or\leftskip72pt\else\leftskip84pt\fi}
+% algorithmicx.sty:580 \algorithmicindent is 1.5em (the em of the font the line is set in).
+\newdimen\@algindent
+\def\@algsetleft{\@algindent1.5em\multiply\@algindent\@alglevel\leftskip\@algindent}
 % \begin{algorithmic}[N] numbers every N-th line, and N defaults to 0 meaning no
 % numbers at all (algorithmic.sty:123). The optional argument was DISCARDED here, so
 % every numbered algorithm lost its numbers — and the surrounding prose refers to them
