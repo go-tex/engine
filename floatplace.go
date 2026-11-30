@@ -151,7 +151,9 @@ func (e *Engine) doFloatBegin() {
 // `ht'"), so that one which does not fit where it was written goes to the top of the
 // next page instead of waiting for a float page it never asked for.
 func floatSpecifier(bits string) string {
-	if strings.TrimPrefix(bits, "!") == "h" {
+	// \@fpstype is built from the letters whatever their order, so [h!] is [!h] (the
+	// "!" is only a flag, ltoutput.dtx \@xfloat): strip it wherever it stands.
+	if strings.ReplaceAll(bits, "!", "") == "h" {
 		return bits + "t"
 	}
 	return bits
