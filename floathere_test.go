@@ -89,7 +89,7 @@ func TestFloatHereThatFitsStaysAtItsAnchor(t *testing.T) {
 func TestFloatHereTooTallLandsWholeOnTheNextPage(t *testing.T) {
 	after := strings.Repeat(`Closing paragraph. `, 20) + `\par`
 	for _, env := range []string{"figure", "algorithm"} {
-		for _, spec := range []string{"[h]", "[!h]"} {
+		for _, spec := range []string{"[h]", "[!h]", "[h!]"} {
 			src := hereBefore + `\begin{` + env + `}` + spec + zBody + `\caption{Tall}\end{` + env + `}` + after
 			checkWholeOnNextPage(t, env+spec, hereRun(t, src))
 		}
@@ -100,10 +100,24 @@ func TestFloatHereTooTallLandsWholeOnTheNextPage(t *testing.T) {
 // is left alone.
 func TestFloatSpecifierResetsALoneH(t *testing.T) {
 	for in, want := range map[string]string{
-		"h": "ht", "!h": "!ht", "ht": "ht", "!ht": "!ht", "hb": "hb", "tbp": "tbp", "!t": "!t", "p": "p",
+		"h": "ht", "!h": "!ht", "h!": "h!t", "ht": "ht", "!ht": "!ht", "hb": "hb", "tbp": "tbp", "!t": "!t", "p": "p",
 	} {
 		if got := floatSpecifier(in); got != want {
 			t.Errorf("floatSpecifier(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+// [h!] is [!h]: \@fpstype does not care about the order of the letters. A deferred one
+// must be offered the top of the NEXT page, not wait for the end of the document
+// (2406.13839: [h!] floats piled up and made 36 pages against the reference's 23).
+func TestFloatHereBangAfterHDefersToTheNextPageTop(t *testing.T) {
+	after := strings.Repeat(`Closing paragraph of some length to fill the page. `, 200) + `\par`
+	for _, spec := range []string{"[!h]", "[h!]"} {
+		src := hereBefore + `\begin{figure}` + spec + zBody + `\caption{Tall}\end{figure}` + after
+		on, atTop := zPages(hereRun(t, src))
+		if len(on) != 1 || on[0] != 2 || !atTop {
+			t.Errorf("%s: the float should open page 2, got pages %v atTop=%v", spec, on, atTop)
 		}
 	}
 }
