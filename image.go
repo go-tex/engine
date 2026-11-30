@@ -108,6 +108,7 @@ func (e *Engine) doIncludegraphics() {
 	// loadImage is a free function with no engine to report through. An absolute name
 	// or one walking out with ../ is caught; a bare name that a search path resolves
 	// outside the tree is not, and that is a stated limit rather than an oversight.
+	name = e.inGraphicsPath(name)
 	e.noteRead(name)
 	data, format, iw, ih, dpiX, dpiY, err := loadImagePage(name, pdfAspectOptIn() || e.twoColumn, page)
 	if err != nil {
@@ -330,6 +331,48 @@ func resolveGraphicsPath(name string) (string, bool) {
 		}
 	}
 	return "", false
+}
+
+// parseGraphicsPath reads the argument of \graphicspath: each innermost {dir}
+// group is one directory. Anything outside such a group is ignored.
+func parseGraphicsPath(s string) []string {
+	var dirs []string
+	start := -1
+	for i, r := range s {
+		switch r {
+		case '{':
+			start = i + 1
+		case '}':
+			if start >= 0 {
+				if d := strings.TrimSpace(s[start:i]); d != "" {
+					dirs = append(dirs, d)
+				}
+				start = -1
+			}
+		}
+	}
+	return dirs
+}
+
+// inGraphicsPath resolves a relative \includegraphics name against the
+// \graphicspath directories when it is not found as written (graphics.sty tries
+// the name as given, then each directory in turn). A name that cannot be found
+// anywhere is returned unchanged, so the caller reports the miss as before.
+func (e *Engine) inGraphicsPath(name string) string {
+	if len(e.graphicsPaths) == 0 || strings.HasPrefix(name, "data:") || filepath.IsAbs(name) {
+		return name
+	}
+	if _, ok := resolveGraphicsPath(name); ok {
+		return name
+	}
+	for _, d := range e.graphicsPaths {
+		if cand := d + name; fileExists(cand) {
+			return cand
+		} else if p, ok := resolveGraphicsPath(cand); ok {
+			return p
+		}
+	}
+	return name
 }
 
 // fileExists reports whether path is an existing regular file (not a directory).
