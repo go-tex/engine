@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -70,5 +71,40 @@ func TestGraphicsPathFindsTheFigure(t *testing.T) {
 	}
 	if got := measure(`\graphicspath{{Images/}}`, "fig"); got != want {
 		t.Errorf("extension-less name under \\graphicspath measures %s, want %s", got, want)
+	}
+}
+
+// graphics.sty tries the name AS WRITTEN first; an absolute name or a data: URI is
+// never looked up in the search directories.
+func TestInGraphicsPathOrder(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("needs a POSIX absolute path and a colon in a file name")
+	}
+	dir := t.TempDir()
+	for _, f := range []string{"sub/fig.svg", "fig.svg", "data:x"} {
+		p := filepath.Join(dir, f)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Chdir(dir)
+	e := New()
+	e.graphicsPaths = []string{"sub/"}
+	if got := e.inGraphicsPath("fig.svg"); got != "fig.svg" {
+		t.Errorf("a name found as written must win over the path: got %q", got)
+	}
+	if got := e.inGraphicsPath("nothere.svg"); got != "nothere.svg" {
+		t.Errorf("a name found nowhere is returned unchanged: got %q", got)
+	}
+	e.graphicsPaths = []string{filepath.ToSlash(dir) + "/sub"}
+	if got := e.inGraphicsPath("/fig.svg"); got != "/fig.svg" {
+		t.Errorf("an absolute name is never searched in the path: got %q", got)
+	}
+	e.graphicsPaths = []string{filepath.ToSlash(dir) + "/"}
+	if got := e.inGraphicsPath("data:x"); got != "data:x" {
+		t.Errorf("a data: URI is never searched in the path: got %q", got)
 	}
 }
