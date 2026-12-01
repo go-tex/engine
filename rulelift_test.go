@@ -22,6 +22,7 @@ import "testing"
 // to the height and asked for a negative depth the packer clamped to zero. A
 // corpus paper writes \rule[-\textheight/2]{1ex}{\textheight}, meant to straddle
 // the baseline by half a page each way; it packed one and a half pages ABOVE it.
+// gotex:reference tectonic -- \rule[lift] height = #3 + lift, depth = -lift (latex.ltx) (go-tex/engine#677)
 func TestRuleLiftMatchesTectonic(t *testing.T) {
 	for _, c := range []struct {
 		src                   string

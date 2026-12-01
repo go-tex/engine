@@ -28,6 +28,7 @@ import (
 // Only the asserted lines are compared: the bullets, the centred line, the
 // trivlist item and the quote margins differ from the reference for other
 // reasons (#587), and a golden over every line would pin those too.
+// gotex:reference tectonic 0.17.0 -- indentation of the lines after a list or environment (go-tex/engine#677)
 func TestParityLineAfterAListIsNotIndented(t *testing.T) {
 	for _, w := range []struct {
 		name  string

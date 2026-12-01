@@ -554,7 +554,7 @@ func (e *Engine) assemblePageBox(page []node, pageNum int, addTopskip bool) *box
 	// Measured against tectonic on an 11pt book: the folio centred at y=694.40
 	// there, flush left at y=102.89 here.
 	if style == "fancy" || (style != "plain" && e.hasLatexHead()) {
-		return e.assembleFancyPage(vlist)
+		return e.assembleFancyPage(vlist, style)
 	}
 	// "plain": the BODY ALONE is packed to \vsize, and the folio goes below it.
 	//
@@ -714,7 +714,7 @@ func (e *Engine) footskipGlue(blockDepth, footHeight int) (glueNode, bool) {
 // assembleFancyPage builds a \pagestyle{fancy} page: the running header (with its
 // rule) above the content, and the running footer (with its rule) at the foot, the
 // content stretched to \vsize between them. body is the content+footnotes vlist.
-func (e *Engine) assembleFancyPage(body []node) *boxNode {
+func (e *Engine) assembleFancyPage(body []node, style string) *boxNode {
 	var top []node
 	if h := e.fancyHeader(); h != nil {
 		top = append(top, h)
@@ -760,7 +760,7 @@ func (e *Engine) assembleFancyPage(body []node) *boxNode {
 	}
 	block.textBlock = true
 	page := append(top, block)
-	if f := e.fancyFooter(); f != nil {
+	if f := e.pageFoot(style); f != nil {
 		foot := f
 		if e.footRule > 0 {
 			// The rule travels WITH the foot, as it does inside fancyhdr's

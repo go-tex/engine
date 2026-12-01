@@ -59,6 +59,7 @@ func TestPageStartDiscardsGlueBehindANonBox(t *testing.T) {
 // on the same baseline. That equality is what is asserted, in our own SVG frame:
 // the SVG page is not the PDF's 612x792, so its y cannot be compared with
 // tectonic's directly.
+// gotex:reference tectonic -- first heading and first text line on the same baseline (126.01) (go-tex/engine#677)
 func TestParityAmsartFirstHeadingIsAtTheTopOfThePage(t *testing.T) {
 	first := func(name string) float64 {
 		src, err := os.ReadFile(filepath.Join("testdata", "parity", name+".tex"))
@@ -87,6 +88,8 @@ func TestParityAmsartFirstHeadingIsAtTheTopOfThePage(t *testing.T) {
 //	           tectonic   before   after
 //	page 1     134.76     139.89   134.74   (opens with the mark)
 //	page 2     134.76     134.74   134.74   (opens with the text)
+//
+// gotex:reference tectonic -- page tops 134.76 on markfirst.tex (go-tex/engine#677)
 func TestParityAMarkFirstOnAPageDoesNotLowerIt(t *testing.T) {
 	src, err := os.ReadFile(filepath.Join("testdata", "parity", "markfirst.tex"))
 	if err != nil {

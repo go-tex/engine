@@ -15,6 +15,7 @@ import "testing"
 // \documentclass[10pt]{amsart}\usepackage{a4wide}: textwidth=424.58624pt,
 // textheight=646.0pt, oddsidemargin=18.06749pt, topmargin=0.0pt
 // (a4wide.sty:24, a4.sty:49-57: 5.875in, 53\baselineskip+\topskip, 0.25in).
+// gotex:reference tectonic 0.15 -- textwidth/textheight/oddsidemargin/topmargin of amsart+a4wide (go-tex/engine#677)
 func TestA4wideSetsTheTextBlock(t *testing.T) {
 	e := runGeom(t, `\documentclass[10pt]{article}\usepackage{a4wide}\begin{document}`)
 	if want := texSP(t, "424.58624pt"); e.hsize != want {

@@ -68,6 +68,7 @@ func TestAFaceThatCannotBeIdentifiedHasNoKey(t *testing.T) {
 // The last row is the control: the old one-letter switches do not combine in
 // LaTeX either (\bf is \normalfont\bfseries). Every line now ends where
 // tectonic's does, 281.18 / 280.89 / 260.49 bp.
+// gotex:reference tectonic -- faces and line ends 281.18 / 280.89 / 260.49 bp (go-tex/engine#677)
 func TestParitySeriesAndShapeCombine(t *testing.T) {
 	src, err := os.ReadFile(filepath.Join("testdata", "parity", "bolditalic.tex"))
 	if err != nil {

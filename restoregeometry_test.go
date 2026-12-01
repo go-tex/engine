@@ -18,6 +18,7 @@ import "testing"
 //
 // A: textwidth=426.79135pt, textheight=731.23584pt on page 1;
 // B: textwidth=452.9679pt, textheight=700.50687pt on page 2.
+// gotex:reference tectonic 0.15 -- textwidth/textheight 426.79135/731.23584pt then 452.9679/700.50687pt (go-tex/engine#677)
 func TestRestoregeometryReturnsToThePreambleLayout(t *testing.T) {
 	const pre = `\documentclass[12pt,a4paper]{book}` +
 		`\usepackage[left=1in,right=1in,top=1in,bottom=1in]{geometry}` +

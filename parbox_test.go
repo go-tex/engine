@@ -50,6 +50,7 @@ func TestParbox(t *testing.T) {
 // \@iiiparbox sets it with `\@pboxswtrue $\vcenter`, and tectonic answers
 // 22.5pt/17.5pt for exactly that box at 10pt: the same total, half of it above
 // the AXIS, which itself sits a quarter of the design size above the baseline.
+// gotex:reference tectonic -- \parbox[c] 22.5pt/17.5pt above/below the axis (go-tex/engine#677)
 func TestAlignParbox(t *testing.T) {
 	mk := func() *boxNode {
 		return &boxNode{

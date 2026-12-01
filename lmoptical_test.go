@@ -30,6 +30,7 @@ import (
 // red for nine different reasons. What is asserted is the table: the size→file
 // map tulmr.fd declares. The widths above are why it matters and are recorded
 // here rather than asserted.
+// gotex:reference tulmr.fd (TeX Live) -- the size-to-file optical table (go-tex/engine#677)
 func TestTheOpticalTableIsTheReferencesOwn(t *testing.T) {
 	for _, tc := range []struct {
 		fam  opticalFamily
@@ -94,6 +95,7 @@ func TestTheOpticalTableIsTheReferencesOwn(t *testing.T) {
 // and pinning the last digit would make this a test of rounding rather than of
 // which file was opened. Before the optical table, \tiny was out by 2.7pt —
 // three hundred times this tolerance.
+// gotex:reference tectonic -- widths of the size ladder (0.01pt) (go-tex/engine#677)
 func TestTheSizeLadderMatchesTheReference(t *testing.T) {
 	for _, tc := range []struct {
 		cmd  string
