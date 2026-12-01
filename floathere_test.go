@@ -129,3 +129,47 @@ func TestFloatHereNewfloatTypeGoesThroughTheFloat(t *testing.T) {
 		strings.Repeat(`Closing paragraph. `, 20) + `\par`
 	checkWholeOnNextPage(t, "program[h]", hereRun(t, src))
 }
+
+// A `center` at the top of a float body adds NO \topsep above it: \@xfloat runs
+// \@floatboxreset, whose \@setminipage makes the first list skip its \addvspace
+// (latex.ltx \@floatboxreset). Its closing \topsep stays. gotex:reference tectonic 0.17.0:
+// a [htbp] figure holding \begin{center}…\caption…\end{center} sets the text after it
+// 33.88pt under the caption, the same as \centering plus one \topsep (10pt) below. Before,
+// the captured float box carried 10pt more above the figure: 9.9pt measured on arXiv
+// 2204.01369, which pushed a page break and lost a page.
+func TestCenterAtTheTopOfAHereFloatAddsNoTopsepAbove(t *testing.T) {
+	doc := func(open, shut string) int {
+		src := `Before.\par\begin{figure}[htbp]` + open + `\rule{10pt}{50pt}\caption{Plot}` + shut +
+			`\end{figure}After.\par`
+		pages := hereRun(t, src)
+		if len(pages) != 1 {
+			t.Fatalf("want one page, got %d", len(pages))
+		}
+		// the distance from the page top down to the line holding "After": descend into
+		// the vertical boxes until a node of the list itself carries the text.
+		list, h := pages[0].list, 0
+		for {
+			next := -1
+			for i, n := range list {
+				if strings.Contains(mvlText([]node{n}), "After") {
+					next = i
+					break
+				}
+				h += vContribution(n)
+			}
+			if next < 0 {
+				t.Fatal("no After line on the page")
+			}
+			b, ok := list[next].(*boxNode)
+			if !ok || b.kind != vbox || len(b.list) == 0 {
+				return h
+			}
+			list = b.list
+		}
+	}
+	withCenter := doc(`\begin{center}`, `\end{center}`)
+	plain := doc(`\centering`, ``)
+	if d := withCenter - plain; d < 9*65536 || d > 11*65536 {
+		t.Errorf("center adds %.2fpt over \\centering, want the one closing \\topsep (10pt)", float64(d)/65536)
+	}
+}

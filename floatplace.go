@@ -72,6 +72,7 @@ const FloatPlacementSubstrate = `
 %
 % Measured against tectonic, ink to ink from a figure[h]'s caption to the next line of
 % text: reference 17.28pt, ours 9.60 with the \medskip \end@float carried.
+\def\gotex@setminipage{\@minipagetrue\everypar{\@minipagefalse\everypar{}}}
 \long\def\gotex@inlinefloat#1{\par\addvspace\intextsep\begingroup\gotex@singlespace\def\end@float{\par\endgroup\addvspace\intextsep}\centering\def\@captype{#1}\@ifnextchar[\@gobbleopt\relax}
 \def\@float#1{\gotex@floatbegin{#1}}
 `
@@ -140,7 +141,15 @@ func (e *Engine) doFloatBegin() {
 	// 1439 pages against a reference of 333.
 	e.beginGroup()
 	e.singleSpaceUnderSetspace() // setspace.sty:425-430, \@xfloat
-	box := e.typesetGroupToVbox(append([]tok{csTok("centering")}, body...))
+	// \@xfloat runs \@floatboxreset, whose \@setminipage makes the first list inside the
+	// box skip its \topsep (latex.ltx \@floatboxreset); without it a `center` at the top
+	// of a float body added 10pt that tectonic does not have.
+	pre := []tok{csTok("gotex@setminipage")}
+	if kind == "algorithm" {
+		// #968: the inline path applied the class's \@floatboxreset; so must the box.
+		pre = append(pre, csTok("@algfloatreset"))
+	}
+	box := e.typesetGroupToVbox(append(append(pre, csTok("centering")), body...))
 	e.endGroup()
 	box.width = e.hsize
 	e.contribute(&floatNode{box: box, place: place, kind: kind})

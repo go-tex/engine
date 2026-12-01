@@ -640,7 +640,7 @@ const LaTeX2eClassLead = `
 % at each end of every list that follows running text (#685). This copy was the
 % CORRECT one, and having two is what let the other three diverge unnoticed, so
 % there is one now and all four call it.
-\def\@trivlist{\gotex@listtopspace\begingroup\@listfirsttrue\def\@itemlabel{}}
+\def\@trivlist{\gotex@listtopspace\@minipagefalse\begingroup\@listfirsttrue\def\@itemlabel{}}
 \def\trivlist{\@trivlist}
 % \@endpetrue is \@endparenv's last word (ltlists.dtx), after the space: it is
 % what makes \end run \@doendpe, so the next line is flush unless a blank line
