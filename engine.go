@@ -435,9 +435,6 @@ type Engine struct {
 	// as an undefined command names the wrong thing entirely. nil until the first
 	// figure is dropped.
 	figuresDropped map[string]int
-	// graphicsPaths is \graphicspath{{dir1/}{dir2/}}: the directories a relative
-	// \includegraphics name is also looked up in (graphics.sty \Ginput@path).
-	graphicsPaths []string
 
 	// filesMissing tallies files the document NAMES and that were not shipped with
 	// it, keyed by the command that asked for one. See recordMissingFile.
