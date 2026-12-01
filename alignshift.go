@@ -115,5 +115,5 @@ func amsAlignShifts(displayWidth int, colw []int, fields [][]int, tagw []int, mi
 // mathSize that renders the maths, so the quad is that size in sp. The engine has no
 // \textfont register model to read it from (fontchar.go consumes \textfont).
 func (e *Engine) mathQuadSP() int {
-	return e.mathSize() * unity
+	return int(e.mathTextPt()*unity + 0.5)
 }

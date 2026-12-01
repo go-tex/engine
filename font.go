@@ -477,6 +477,27 @@ var mathScriptSizes = [...][2]float64{
 	{14.4, 10}, {17.28, 12}, {20.74, 14.4}, {24.88, 17.28},
 }
 
+// mathSizeTriples is \DeclareMathSizes as LaTeX applies it: text size -> script and
+// scriptscript sizes, read from tectonic 0.17.0 as \f@size/\sf@size/\ssf@size after
+// \fontsize{N}{N}\selectfont and a formula, for each of the twelve sizes (fontmath.ltx:75-86).
+// ⚠ At 24.88 tectonic gives 20.74/17.28 where mathScriptSizes above (and the
+// \textsuperscript test that pins it) say 17.28; \textsuperscript is left as it was.
+var mathSizeTriples = [...][3]float64{
+	{5, 5, 5}, {6, 5, 5}, {7, 5, 5}, {8, 6, 5}, {9, 6, 5}, {10, 7, 5}, {10.95, 8, 6}, {12, 8, 6},
+	{14.4, 10, 7}, {17.28, 12, 10}, {20.74, 14.4, 12}, {24.88, 20.74, 17.28},
+}
+
+// mathScriptSizesOf is the script and scriptscript sizes of a text size of pt points:
+// the declared entry, else latex.ltx:7782-7790 (\calculate@math@sizes), .7 and .5 of it.
+func mathScriptSizesOf(pt float64) (script, scriptscript float64) {
+	for _, r := range mathSizeTriples {
+		if d := r[0] - pt; d < 0.05 && d > -0.05 {
+			return r[1], r[2]
+		}
+	}
+	return 0.7 * pt, 0.5 * pt
+}
+
 // scriptSizeOf is \sf@size for a text size of pt points: the declared entry, else
 // latex.ltx:7782-7786 (\calculate@math@sizes) with \defaultscriptratio = .7.
 func scriptSizeOf(pt float64) float64 {

@@ -27,6 +27,8 @@ github.com/go-simd/highway v0.0.14 h1:O3HPG00qgLGlrQyYBlMGyLYsuzZrqHA4+XNptPjV5g
 github.com/go-simd/highway v0.0.14/go.mod h1:t5XBPxqa10Lnj0frQS7Ur0JaN+/CckEmm5HXrqBDxXA=
 github.com/go-tex/math v0.66.0 h1:DPEA0MyQWSt8sf7w/6y5NcIBir2juXZ3cDn/U5H43J8=
 github.com/go-tex/math v0.66.0/go.mod h1:Wn/mxUr7OlSc8EeID1k6yA2Nw8Xpay7g5smKuyIKUv4=
+github.com/go-tex/math v0.67.0 h1:9prg8T24nGhjQC2DhJhZ1wSgVfbh7bjiG9rGqAQ+0Z0=
+github.com/go-tex/math v0.67.0/go.mod h1:Wn/mxUr7OlSc8EeID1k6yA2Nw8Xpay7g5smKuyIKUv4=
 github.com/go-tex/pdfrender v0.3.2 h1:3291c4DSb2wI4jeNJXzwt8QJIkNVab5hbKw62Q9UCrk=
 github.com/go-tex/pdfrender v0.3.2/go.mod h1:u2QdffHMZ+OzdrfY9K7PYtP4DGQVmCgZ7MhddzP+jxk=
 github.com/go-tex/texmf v0.9.0 h1:Kj1kkpk+umHuiSeEPH3Haj9lU8484C9aPXZ4RtgFCkU=
