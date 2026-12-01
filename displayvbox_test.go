@@ -32,7 +32,7 @@ func TestDisplayInVboxStartsAParagraph(t *testing.T) {
 	for _, c := range []struct {
 		name string
 		want float64
-	}{{"APAR", 49.16}, {"FRST", 30.0}, {"SHRT", 37.16},{"LONG", 51.16}} {
+	}{{"APAR", 49.16}, {"FRST", 30.0}, {"SHRT", 37.16}, {"LONG", 51.16}} {
 		v, ok := got[c.name]
 		if !ok {
 			t.Errorf("%s= was not printed", c.name)
