@@ -366,9 +366,7 @@ func (e *Engine) inGraphicsPath(name string) string {
 		return name
 	}
 	for _, d := range e.graphicsPaths {
-		if cand := d + name; fileExists(cand) {
-			return cand
-		} else if p, ok := resolveGraphicsPath(cand); ok {
+		if p, ok := resolveGraphicsPath(d + name); ok {
 			return p
 		}
 	}
