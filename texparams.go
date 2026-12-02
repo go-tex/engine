@@ -134,6 +134,12 @@ func (e *Engine) loadTeXParams() {
 		if name == "pagegoal" {
 			e.storeDimen(e.allocDim, maxDimenSP)
 		}
+		// plain.tex and LaTeX both start with \scriptspace=0.5pt (ltplain.dtx), and
+		// makeMath hands the register's value to go-tex/math, so a zero default would
+		// strip the 0.5pt from every formula that never touched it.
+		if name == "scriptspace" {
+			e.storeDimen(e.allocDim, ptToSP(0.5))
+		}
 		// ⛔⛔ \splitmaxdepth AND \boxmaxdepth ARE \maxdimen, NOT ZERO. ltplain.dtx
 		// sets both on consecutive lines, and LaTeX inherits them:
 		//

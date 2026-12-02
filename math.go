@@ -278,6 +278,12 @@ func (e *Engine) makeMath(src string, display bool) mathNode {
 		return mathNode{}
 	}
 	size := e.mathSize()
+	// \scriptspace (tex.web §247) is read at typesetting time, so a group-local
+	// \scriptspace=0pt applies to the formulas inside it. WithScriptSpace shares
+	// the glyph cache, so the copy is free.
+	if ss, ok := e.namedDimen("scriptspace"); ok {
+		r = r.WithScriptSpace(spToPt(ss))
+	}
 	svg, m, drawn, err := e.renderMathResolvingMacros(r, src, display, size)
 	if drawn != "" {
 		src = drawn // what was DRAWN, not what was typed: this is the text layer's sentence
@@ -1645,6 +1651,16 @@ func (e *Engine) recordMathSkip(errMsg string) {
 func (e *Engine) doMath() {
 	open := e.srcMark()
 	src, display := e.scanMathSource()
+	// `$$` in VERTICAL mode is not a bare display: TeX reads it as the first token of
+	// a paragraph (tex.web §1138, back_input then new_graf), so the paragraph begins
+	// with its \parindent box, and init_math (§1145) ends it with line_break because
+	// head≠tail — the indent box alone makes one EMPTY line, which takes its
+	// \baselineskip like any other. Only `\noindent$$` (head=tail, pop_nest) skips it,
+	// and that case arrives here with inPar already set. Measured against tectonic in a
+	// \vbox, display x after a paragraph: +30pt, of which this line is 12 (#probe p367).
+	if display && !e.inPar {
+		e.beginParagraph(true)
+	}
 	e.placeMath(e.stampSrcRange(e.mathOrDiagram(src, display), open), display)
 }
 
