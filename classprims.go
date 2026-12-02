@@ -188,11 +188,10 @@ const LaTeX2eClassLead = `
 % reference, go-tex/engine#691. The penalty goes BEFORE the space, which is also
 % the order the reference's own list shows.
 %
-% ⚠ The space stays a \vskip and is deliberately NOT changed to \addvspace,
-% although the reference uses it: \addvspace takes the MAXIMUM of adjacent skips
-% where \vskip adds them, that moves the corpus on its own, and it is
-% go-tex/engine#690 with its own pull request and its own measured regression.
-% One defect per change.
+% ⛔ THE SPACE IS \addvspace, AS THE REFERENCE'S, NOT A \vskip (go-tex/engine#690):
+% \addvspace takes the MAXIMUM of adjacent skips where \vskip adds them, so a
+% \section right after \maketitle's \vskip 1.5em left 15pt too much, and a
+% \subsection right after a \section 3.8pt (tectonic 0.17.0, 2204.01369 page 2).
 %
 % ⚠ \@sect and \@ssect below get the same line. They are not reached THROUGH
 % this macro — this one goes via \@gxsec (see the note on them) — so a class
@@ -209,7 +208,7 @@ const LaTeX2eClassLead = `
   \@afterindenttrue
   \ifdim\@tempskipa<\z@ \@tempskipa-\@tempskipa \@afterindentfalse\fi
   \addpenalty\@secpenalty
-  \vskip\@tempskipa
+  \addvspace\@tempskipa
   \@ifstar{\@gxsec{#1}{#2}{#6}{#5}\@gxstar}{\@gxsec{#1}{#2}{#6}{#5}\@gxnum}}
 \def\@gxsec#1#2#3#4#5{\@ifnextchar[{\@gxsecopt{#1}{#2}{#3}{#4}{#5}}{\@gxsecplain{#1}{#2}{#3}{#4}{#5}}}
 \def\@gxsecopt#1#2#3#4#5[#6]#7{#5{#1}{#2}{#3}{#4}{#7}}
