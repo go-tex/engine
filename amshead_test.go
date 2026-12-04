@@ -27,6 +27,7 @@ import (
 //
 // The line count is the run-in: with the stand-in each run-in heading was a
 // paragraph of its own, two lines more.
+// gotex:reference tectonic 0.17.0 -- amsart heading skips (17.94bp, 17.93bp) and run-in headings (go-tex/engine#677)
 func TestParityAmsartHeadingsMatchTheReference(t *testing.T) {
 	src, err := os.ReadFile(filepath.Join("testdata", "parity", "amshead.tex"))
 	if err != nil {

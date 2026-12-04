@@ -202,15 +202,21 @@ func (e *Engine) pageFooter(num int, style string) *boxNode {
 	// Always inside a group: the foot sets its own font and size (\scriptsize), and
 	// typesetFieldToList restores only the current font.
 	// ⛔ \@evenfoot on an even page of a twoside document (latex.ltx:15387-15393).
-	foot := "@oddfoot"
-	if m := e.pageSidedMacro("foot", num); m != nil && m == e.eq["@evenfoot"] {
-		foot = "@evenfoot"
-	}
-	toks := []tok{chTok('{', catBegin), csTok(foot), chTok('}', catEnd)}
-	if style != e.pageStyle {
-		toks = []tok{chTok('{', catBegin), csTok("ps@" + style), csTok(foot), chTok('}', catEnd)}
-	}
-	list := e.typesetFieldToList(toks)
+	// The foot is CHOSEN in the body's state too: a body \pagestyle defines
+	// \@evenfoot locally, and chosen after the run an even page would read the
+	// preamble's answer and typeset the body's \@oddfoot.
+	var list []node
+	e.withBodyState(func() {
+		foot := "@oddfoot"
+		if m := e.pageSidedMacro("foot", num); m != nil && m == e.eq["@evenfoot"] {
+			foot = "@evenfoot"
+		}
+		toks := []tok{chTok('{', catBegin), csTok(foot), chTok('}', catEnd)}
+		if style != e.pageStyle {
+			toks = []tok{chTok('{', catBegin), csTok("ps@" + style), csTok(foot), chTok('}', catEnd)}
+		}
+		list = e.typesetFieldAt(toks, e.hsize)
+	})
 	if len(list) == 0 {
 		return nil
 	}

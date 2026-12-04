@@ -16,6 +16,7 @@ import "testing"
 //
 // TeX reports "Illegal parameter number", BACKS THE TOKEN UP and keeps the # as a
 // macro-parameter token (tex.web §479). The expected values below are tectonic's.
+// gotex:reference tectonic -- expected values of the bare-# scan (tex.web §479) (go-tex/engine#677)
 func TestBareHashDoesNotEatWhatFollows(t *testing.T) {
 	cases := []struct{ src, want string }{
 		// The # reaches the macro as its argument, and keeps its category.

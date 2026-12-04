@@ -466,7 +466,10 @@ const MiniLaTeXKernel = `
 % branch, which removes the glue before the \par. \@trivlist omits it here too,
 % so this macro keeps the engine's existing behaviour rather than mixing a
 % second change into a measured one.
-\def\gotex@listtopspace{\@topsepadd\topsep
+% ⛔ \if@noskipsec \leavevmode \fi FIRST, as \@trivlist opens (ltlists.dtx:596): a
+% run-in heading still pending is set as its own paragraph before the list begins,
+% else \begin{itemize} directly after \paragraph{…} loses the heading's text.
+\def\gotex@listtopspace{\if@noskipsec \leavevmode \fi \@topsepadd\topsep
   \ifvmode\advance\@topsepadd\partopsep\else\par\fi
   \addvspace\@topsepadd}
 \def\itemize{\gotex@listtopspace\begingroup\@listfirsttrue\advance\leftskip by24pt\advance\c@itemdepth by1\relax\ifcase\c@itemdepth\or\def\item{\par\@iteminterspace\@ifnextbracket{\@itemopt}{\@bulletitem\labelitemi}}\or\def\item{\par\@iteminterspace\@ifnextbracket{\@itemopt}{\@bulletitem\labelitemii}}\or\def\item{\par\@iteminterspace\@ifnextbracket{\@itemopt}{\@bulletitem\labelitemiii}}\else\def\item{\par\@iteminterspace\@ifnextbracket{\@itemopt}{\@bulletitem\labelitemiv}}\fi\@enumitemopt{itemize}}
@@ -695,7 +698,13 @@ const MiniLaTeXKernel = `
 \newcount\c@algorithm
 \long\def\thealgorithm{\the\c@algorithm}
 \def\fnum@algorithm{Algorithm \thealgorithm}
-\long\def\algorithm{\par\bigskip\begingroup\def\@captype{algorithm}\@discardopt}
+\long\def\algorithm{\par\bigskip\begingroup\def\@captype{algorithm}\@algfloatreset\@discardopt}
+% algorithm.sty's float is a \newfloat (algorithms.dtx:1057-1061), and \@float sets the
+% float's contents inside \@floatboxreset (latex.ltx), which llncs.cls:820 redefines as
+% \reset@font\small\@setnobreak\@setminipage. So an llncs algorithm is set at 9pt on an
+% 11pt baseline, not at \normalsize: 19 lines of 2403.10748's Algorithm 1 came out 245pt
+% tall against tectonic's 212pt (#968). Only a class that defines it is followed.
+\def\@algfloatreset{\ifx\@floatboxreset\undefined\else\@floatboxreset\fi}
 \long\def\endalgorithm{\par\endgroup\bigskip}
 \expandafter\let\csname algorithm*\endcsname\algorithm
 \expandafter\let\csname endalgorithm*\endcsname\endalgorithm
@@ -705,7 +714,9 @@ const MiniLaTeXKernel = `
 % governs the line just started (not the one just ended — \leftskip is applied
 % paragraph-wide at \par). Nesting is tracked in the count \@alglevel; openers bump
 % it after emitting their line, closers drop it before.
-\def\@algsetleft{\ifcase\@alglevel\leftskip0pt\or\leftskip12pt\or\leftskip24pt\or\leftskip36pt\or\leftskip48pt\or\leftskip60pt\or\leftskip72pt\else\leftskip84pt\fi}
+% algorithmicx.sty:580 \algorithmicindent is 1.5em (the em of the font the line is set in).
+\newdimen\@algindent
+\def\@algsetleft{\@algindent1.5em\multiply\@algindent\@alglevel\leftskip\@algindent}
 % \begin{algorithmic}[N] numbers every N-th line, and N defaults to 0 meaning no
 % numbers at all (algorithmic.sty:123). The optional argument was DISCARDED here, so
 % every numbered algorithm lost its numbers — and the surrounding prose refers to them
@@ -1680,17 +1691,57 @@ const MiniLaTeXKernel = `
 \long\def\gotex@pgf@two#1#2{}
 \long\def\gotex@pgf@four#1#2#3#4{}
 \def\gotex@pgfstub#1#2{\ifx#1\@undefined\let#1#2\fi}
+% A RADIAL shading is recorded, because \pgfuseshading places a box of its size:
+% a square whose side is twice the radius of the last colour stop
+% (pgfcoreshade.code.tex:479-488). beamer's ball items are radial shadings
+% (bigsphere, beamerbaseauxtemplates.sty:35-41), and with nothing recorded every
+% ball was an empty box of no size. Kept global, as pgf keeps its shadings
+% (pgfcoreshade.code.tex:508/512). The colours are resolved at USE: they name bg
+% and parent.bg, which \usebeamercolor sets around the use (the [bg,parent.bg]
+% dependencies). \gotex@shadedisk (pgfshade.go) draws the ball.
+\def\gotex@pgf@radial{\@ifnextchar[\gotex@pgf@@radial{\gotex@pgf@@radial[]}}
+\long\def\gotex@pgf@@radial[#1]#2#3#4{\expandafter\gdef\csname gotex@shade@#2\endcsname{#4}}
+\def\gotex@pgfscale{1}
+\def\gotex@pgfuseshading#1{%
+  \expandafter\ifx\csname gotex@shade@#1\endcsname\relax\else
+    \expandafter\expandafter\expandafter\gotex@shadedisk
+    \expandafter\expandafter\expandafter{\csname gotex@shade@#1\endcsname}%
+  \fi}
+% pgf's OLD picture syntax, \begin{pgfpicture}{x0}{y0}{x1}{y1}, when its body is
+% only text placed with \pgftext (pgfpicture.go decides): the box pgf sets, x1-x0
+% wide, y1-y0 tall, depth 0, the origin -x0 from its left and -y0 above its
+% baseline (pgfcorescopes.code.tex:218-225, 366-382). \pgftext centres its box on
+% the origin, both ways (pgfcorescopes.code.tex:118-122, 151 and 155);
+% \pgftransformshift moves the origin and \pgftransformscale reaches the shading
+% that \pgfuseshading draws.
+\newbox\gotex@pgfpicbox \newbox\gotex@pgftextbox
+\newdimen\gotex@pgfox \newdimen\gotex@pgfoy
+\long\def\gotex@pgftext#1{\setbox\gotex@pgftextbox\hbox{#1}%
+  \hbox to\z@{\kern\gotex@pgfox\kern-.5\wd\gotex@pgftextbox
+    \raise\dimexpr\gotex@pgfoy-(\ht\gotex@pgftextbox-\dp\gotex@pgftextbox)/2\relax
+    \box\gotex@pgftextbox\hss}}
+\def\gotex@pgfshift#1{\gotex@pgfshiftpt#1}
+\def\gotex@pgfshiftpt\pgfpoint#1#2{%
+  \advance\gotex@pgfox by #1\relax\advance\gotex@pgfoy by #2\relax}
+\long\def\gotex@pgfoldpic#1#2#3#4#5{%
+  \setbox\gotex@pgfpicbox\hbox to\dimexpr#3-#1\relax{%
+    \gotex@pgfox=-#1\relax\gotex@pgfoy=-#2\relax
+    \let\pgftext\gotex@pgftext\let\pgftransformshift\gotex@pgfshift
+    \def\pgftransformscale##1{\def\gotex@pgfscale{##1}}%
+    #5\hss}%
+  \ht\gotex@pgfpicbox=\dimexpr#4-#2\relax\dp\gotex@pgfpicbox=\z@
+  \box\gotex@pgfpicbox}
 \def\gotex@pgfstubs{%
   \gotex@pgfstub\pgfdeclarehorizontalshading\gotex@pgf@optthree
   \gotex@pgfstub\pgfdeclareverticalshading\gotex@pgf@optthree
-  \gotex@pgfstub\pgfdeclareradialshading\gotex@pgf@optthree
+  \gotex@pgfstub\pgfdeclareradialshading\gotex@pgf@radial
   \gotex@pgfstub\pgfdeclarefunctionalshading\gotex@pgf@optfive
   \gotex@pgfstub\pgfdeclareimage\gotex@pgf@opttwo
   \gotex@pgfstub\pgfdeclaremask\gotex@pgf@opttwo
   \gotex@pgfstub\pgfaliasimage\gotex@pgf@two
   \gotex@pgfstub\pgfdefobject\gotex@pgf@four
   \gotex@pgfstub\pgfdeclarefading\gotex@pgf@two
-  \gotex@pgfstub\pgfuseshading\gotex@pgf@one
+  \gotex@pgfstub\pgfuseshading\gotex@pgfuseshading
   \gotex@pgfstub\pgfuseimage\gotex@pgf@one
   % \pgfsetcolor (pgfcoregraphicstate.code.tex:186, one argument) comes with
   % pgf's \ifpgfpicture (pgfcorescopes), which stays false here: no picture is
@@ -1981,6 +2032,14 @@ const MiniLaTeXKernel = `
 \def\defaultbibliographystyle#1{}
 % \phantomsection — hyperref's anchor, no arguments and nothing to draw.
 \def\phantomsection{}
+% \Acrobatmenu{<viewer menu action>}{<text>} — hyperref's link to a menu action of
+% the viewer, in the form hyperref.sty:2087 gives it when it draws no link:
+% the text, in horizontal mode. beamer's navigation symbols are four of them
+% (beamerbasenavigationsymbols.tex:36, 245-247), set in every frame's foot.
+% Undefined, the whole running head that carries them was abandoned in a strict
+% run, and a lenient one printed "GoToPage GoBack Find GoForward" under every
+% slide (go-tex/engine#934).
+\def\Acrobatmenu#1#2{\leavevmode#2}
 % titletoc's partial tables of contents. Each takes an optional list NAME
 % (titletoc.sty:455, 465, 472, 497), and \printcontents takes three more groups —
 % prefix, start level, and the toc code. Undefined, 2406.13839's
@@ -2969,8 +3028,15 @@ func (e *Engine) doPgfPicture() {
 	miny := e.readBraceDimen()
 	maxx := e.readBraceDimen()
 	maxy := e.readBraceDimen()
-	if !e.gobbleEnvBody("pgfpicture", false) {
+	var body []tok
+	e.gobbleRec = &body
+	found := e.gobbleEnvBody("pgfpicture", false)
+	e.gobbleRec = nil
+	if !found {
 		return // unterminated: like any gobbled picture, it leaves nothing
+	}
+	if e.typesetPgfTextPicture(minx, miny, maxx, maxy, body) {
+		return
 	}
 	e.recordPictureDrop()
 	e.startImage()

@@ -95,6 +95,7 @@ func firstGlyphX(b *boxNode) (float64, bool) {
 // indented by \parindent (gotex-linediff: x0 133.77 then 148.71, the margin being
 // 133.77); the engine indented both. Under babel's french option the flag is turned
 // off (french.ldf:1822, \let\@afterindentfalse\@afterindenttrue) and both are indented.
+// gotex:reference tectonic 0.17.0 -- first body line flush, second indented (x0 133.77, 148.71) (go-tex/engine#677)
 func TestParityParagraphAfterAHeadingIsNotIndented(t *testing.T) {
 	for _, name := range []string{"afterindent", "afterindentfrench"} {
 		ref, err := os.ReadFile(filepath.Join("testdata", "parity", name+".tectonic.indents.txt"))

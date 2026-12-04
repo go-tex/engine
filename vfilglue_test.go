@@ -25,6 +25,7 @@ import "testing"
 // ⛔ THE ORDER IS ASSERTED, NOT JUST THE PRESENCE. A test that only checked "some
 // infinite glue" would have passed on the broken version, which is exactly how this
 // survived: there WAS glue, of the wrong order.
+// gotex:reference tectonic -- glue orders of \vfill versus 1fil and 1fill (go-tex/engine#677)
 func TestVerticalFilGluesHaveTheReferencesOrders(t *testing.T) {
 	for _, c := range []struct {
 		name, src string

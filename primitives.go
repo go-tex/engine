@@ -799,6 +799,11 @@ const (
 	saveParShape = 22
 	// \linewidth is its OWN \newdimen in LaTeX (latex.ltx:11414). See setLineWidth.
 	saveLineWidth = 23
+	// A NAMED colour (\definecolor, \colorlet) is local to the group that defines
+	// it unless \ifglobalcolors is true (xcolor.sty, \XC@definecolor's
+	// \ifglobalcolors\global\fi). See setNamedColor. The item keys by name; oldi
+	// is the displaced value and oldd is 1 when the name had one.
+	saveColorName = 24
 )
 
 // setEngineDimen assigns one of the engine's dimension parameters, recording the
@@ -2265,7 +2270,9 @@ func (e *Engine) loadMore() {
 	e.prim("gotex@bodybegins", func(e *Engine) { e.inBody = true; e.saveGeometryAtBody() })
 	// \gotex@shipbands records the head band as the body leaves it; \enddocument
 	// calls it. See recordShipBands.
-	e.prim("gotex@shipbands", func(e *Engine) { e.recordShipBands() })
+	// It also keeps the body's whole local state for the heads and feet: see
+	// recordBodyState.
+	e.prim("gotex@shipbands", func(e *Engine) { e.recordShipBands(); e.recordBodyState() })
 	e.prim("verbatim", func(e *Engine) { e.doVerbatim() })
 	e.prim("endverbatim", func(e *Engine) {}) // consumed literally by doVerbatim; defined for safety
 	// Non-renderable picture environments (TikZ / PGF / tikz-cd): the whole body is
@@ -2276,6 +2283,7 @@ func (e *Engine) loadMore() {
 	e.prim("gotex@line", func(e *Engine) { e.doPictureLine(false) })
 	e.prim("gotex@vector", func(e *Engine) { e.doPictureLine(true) })
 	e.prim("gotex@circle", func(e *Engine) { e.doPictureCircle() })
+	e.prim("gotex@shadedisk", func(e *Engine) { e.doShadeDisk() })
 	e.prim("gotex@oval", func(e *Engine) { e.doPictureOval() })
 	e.prim("gotex@qbezier", func(e *Engine) { e.doQbezier() })
 	// pgffor's loop, for the document-level form. Inside a picture the body is
@@ -2343,10 +2351,10 @@ func (e *Engine) loadMore() {
 	// \gotex@classnormalsize{size}: the size the class states for \normalsize.
 	e.prim("gotex@classnormalsize", func(e *Engine) { e.doClassNormalsize() })
 	e.prim("includegraphics", func(e *Engine) { e.doIncludegraphics() })
-	e.prim("includepdf", func(e *Engine) { e.doIncludepdf() })      // pdfpages (includepdf.go)
-	e.prim("Collect@Body", func(e *Engine) { e.doCollectBody() })   // environ (collectbody.go)
-	e.prim("collect@body", func(e *Engine) { e.doCollectBody() })   // amsmath's older name
-	e.prim("graphicspath", func(e *Engine) { e.grabUndelimited() }) // {dir} search path — accepted, not modelled
+	e.prim("includepdf", func(e *Engine) { e.doIncludepdf() })    // pdfpages (includepdf.go)
+	e.prim("Collect@Body", func(e *Engine) { e.doCollectBody() }) // environ (collectbody.go)
+	e.prim("collect@body", func(e *Engine) { e.doCollectBody() }) // amsmath's older name
+	e.prim("graphicspath", func(e *Engine) { e.graphicsPaths = parseGraphicsPath(tokString(e.grabUndelimited())) })
 	// BibTeX bibliography (see bibtex.go): \nocite records keys, \citep/\citet are
 	// natbib's variants, \bibliographystyle is accepted, and \bibliography reads the
 	// .bib file and emits a thebibliography list.
@@ -2362,8 +2370,23 @@ func (e *Engine) loadMore() {
 	e.prim("tabular*", func(e *Engine) { e.doTabularStar() })
 	e.prim("longtable", func(e *Engine) { e.doLongtable() })
 	e.prim("endlongtable", func(e *Engine) {}) // consumed by doLongtable
-	e.prim("endtabular*", func(e *Engine) {})  // consumed by doTabularStar
-	e.prim("endtabular", func(e *Engine) {})   // consumed by doTabular; defined for safety
+	// tabularray (tblr.go): the three environments and the commands that restyle them.
+	for _, env := range []string{"tblr", "longtblr", "talltblr"} {
+		env := env
+		e.prim(env, func(e *Engine) { e.doTblr(env) })
+		e.prim("end"+env, func(e *Engine) {}) // consumed by doTblr
+	}
+	e.prim("DefTblrTemplate", func(e *Engine) { e.tblrTemplate(true) })
+	e.prim("SetTblrTemplate", func(e *Engine) { e.tblrTemplate(false) })
+	for name, groups := range map[string]int{
+		"SetTblrInner": 1, "SetTblrOuter": 1,
+		"SetTblrStyle": 2, "NewTblrTheme": 2, "SetCell": 1, "SetRow": 1, "SetColumn": 1,
+	} {
+		groups := groups
+		e.prim(name, func(e *Engine) { e.tblrGobble(groups) })
+	}
+	e.prim("endtabular*", func(e *Engine) {}) // consumed by doTabularStar
+	e.prim("endtabular", func(e *Engine) {})  // consumed by doTabular; defined for safety
 	e.prim("tabularx", func(e *Engine) { e.doTabularx() })
 	e.prim("endtabularx", func(e *Engine) {}) // consumed by doTabularx; defined for safety
 	e.prim("minipage", func(e *Engine) { e.doMinipage() })

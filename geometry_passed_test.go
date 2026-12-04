@@ -18,6 +18,7 @@ import (
 // Values are tectonic 0.17.0's (--print, \typeout) for the same source,
 // including the text height heightrounded=true rounds (geometry.sty:513, :794):
 // 704.60031pt there, 702.78308pt here before the key form was read.
+// gotex:reference tectonic 0.17.0 -- \typeout of the geometry block, heightrounded text height 704.60031pt (go-tex/engine#677)
 func TestGeometryTakesOptionsPassedToIt(t *testing.T) {
 	src := `\documentclass[11pt]{article}\makeatletter` +
 		`\PassOptionsToPackage{a4paper,margin=2.5cm,heightrounded=true}{geometry}` +

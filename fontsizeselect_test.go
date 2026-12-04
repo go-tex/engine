@@ -21,6 +21,7 @@ import (
 //	{\fontsize{12}{14} …}  (no \selectfont)   LMRoman10 9.96           LMRoman10 9.96
 //
 // After, each line's face, size and baseline is tectonic's to 0.03bp.
+// gotex:reference tectonic 0.17.0 -- face, size and baseline of the \fontsize lines (0.03bp) (go-tex/engine#677)
 func TestParityFontsizeIsAppliedBySelectfont(t *testing.T) {
 	src, err := os.ReadFile(filepath.Join("testdata", "parity", "fontsize.tex"))
 	if err != nil {

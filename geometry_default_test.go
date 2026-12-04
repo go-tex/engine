@@ -112,6 +112,7 @@ func TestGeometryDefaultBodyYieldsToANamedMargin(t *testing.T) {
 // Witness g2: acmart's manuscript format hands geometry the same three options
 // as g3 and nothing else, and tectonic prints TW=430.00462pt TH=560.0pt for it.
 // The emulation's row said 465 x 585, measured off a PDF.
+// gotex:reference tectonic -- TW=430.00462pt TH=560.0pt for acmart manuscript (go-tex/engine#677)
 func TestAcmartManuscriptTextBlock(t *testing.T) {
 	f := acmartFormats["manuscript"]
 	if math.Abs(f.inkedW-430.00462) > 0.0001 || f.textH != 560 {

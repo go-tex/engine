@@ -28,6 +28,7 @@ import (
 //
 // After, every face is tectonic's and every line ends where its does (to 0.02bp).
 // The last row is the control: the old one-letter switches do not merge.
+// gotex:reference tectonic -- faces and line ends of the NFSS switch table (0.02bp) (go-tex/engine#677)
 func TestParityFontSwitchesMergeByTheKernelsRules(t *testing.T) {
 	src, err := os.ReadFile(filepath.Join("testdata", "parity", "nfssrules.tex"))
 	if err != nil {

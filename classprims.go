@@ -198,7 +198,13 @@ const LaTeX2eClassLead = `
 % this macro — this one goes via \@gxsec (see the note on them) — so a class
 % calling LaTeX's continuations directly would otherwise keep the old silence,
 % and adding it in both places cannot double the penalty.
-\def\@startsection#1#2#3#4#5#6{\par
+% ⛔ \if@noskipsec \leavevmode \fi FIRST, as ltsect.dtx's \@startsection opens: a
+% run-in heading still pending (\@gxhead sets \@noskipsec, ltsect.dtx:495-509) is set
+% as a paragraph of its own before this heading begins. Without it the \par below does
+% nothing in vertical mode and the next heading overwrites \@svsechd and \everypar, so
+% the pending heading's words vanish (2407.16940: "For what purpose was the dataset
+% created?" before a second \paragraph).
+\def\@startsection#1#2#3#4#5#6{\if@noskipsec \leavevmode \fi \par
   \@tempskipa\@tsbefore{#1}{#4}\relax
   \@afterindenttrue
   \ifdim\@tempskipa<\z@ \@tempskipa-\@tempskipa \@afterindentfalse\fi
@@ -273,7 +279,29 @@ const LaTeX2eClassLead = `
 % unobeyed. That is a signature change and wants its own witness.
 \def\@gxhead#1#2#3{\@tempskipa#3\relax
   \ifdim\@tempskipa<\z@
-    \noindent{#1#2}\hskip-\@tempskipa
+% ⛔ A RUN-IN HEADING WAITS FOR THE NEXT PARAGRAPH, as \@xsect's negative branch
+% (ltsect.dtx:495-509) has it: \@noskipsec is set and \everypar takes the indent box
+% back and sets the heading in its place, then -#3 of space. Setting it at once, here,
+% ended the heading's paragraph at the blank line that follows a heading in nearly
+% every source, so "RBF Interpolation" stood on a line of its own with its text
+% below: one line lost per run-in heading, +1 page on 2403.10748 against tectonic.
+    \@nobreakfalse
+    \global\@noskipsectrue
+    \def\@svsechd{#1#2}%
+    \everypar{%
+      \if@noskipsec
+        \global\@noskipsecfalse
+        {\setbox\z@\lastbox}%
+        \clubpenalty\@M
+        \begingroup \@svsechd \endgroup
+        \unskip
+        \@tempskipa #3\relax
+        \hskip -\@tempskipa
+      \else
+        \clubpenalty \@clubpenalty
+        \everypar{}%
+      \fi}%
+    \ignorespaces
   \else
 % ⛔ \nobreak BETWEEN THE HEADING'S \par AND ITS AFTERSKIP. ltsect.dtx:483-493,
 % \@xsect's display-heading branch, verbatim:
@@ -311,14 +339,14 @@ const LaTeX2eClassLead = `
 % set through them is spaced and numbered exactly like one set the other way. A
 % class that defines its own (amsart does) overrides these, since the kernel is
 % loaded first.
-\def\@sect#1#2#3#4#5#6[#7]#8{\par
+\def\@sect#1#2#3#4#5#6[#7]#8{\if@noskipsec \leavevmode \fi \par
   \@tempskipa\@tsbefore{#1}{#4}\relax
   \@afterindenttrue
   \ifdim\@tempskipa<\z@ \@tempskipa-\@tempskipa \@afterindentfalse\fi
   \addpenalty\@secpenalty
   \vskip\@tempskipa
   \@gxnum{#1}{#2}{#6}{#5}{#8}}
-\def\@ssect#1#2#3#4#5{\par
+\def\@ssect#1#2#3#4#5{\if@noskipsec \leavevmode \fi \par
   \@tempskipa#2\relax
   \@afterindenttrue
   \ifdim\@tempskipa<\z@ \@tempskipa-\@tempskipa \@afterindentfalse\fi
@@ -542,6 +570,7 @@ const LaTeX2eClassLead = `
 % Left out of \@item: the page-break penalties (\@beginparpenalty, \@itempenalty,
 % \@nbitem); the spacing between items is our \@iteminterspace.
 \def\gotex@listitem[#1]{%
+  \if@noskipsec \leavevmode \fi % \@item opens so (ltlists.dtx:940): a pending run-in heading is set first
   \if@inlabel \indent\par \fi% a pending label with no text yet: give it its line
   \ifhmode \unskip\unskip\par \fi
   % The space, as \@item spaces it (ltlists.dtx:950-961) now that \list sets
