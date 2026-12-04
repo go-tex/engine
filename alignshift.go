@@ -112,7 +112,7 @@ func amsAlignShifts(displayWidth int, colw []int, fields [][]int, tagw []int, mi
 
 // mathQuadSP is \fontdimen6\textfont2, the quad of the symbol font. In Computer Modern's
 // cmsy that is the design size (1em), and this engine's math face is sized by the same
-// mathSize that renders the maths, so the quad is that size in sp. The engine has no
+// mathTextPt that renders the maths, so the quad is that size in sp. The engine has no
 // \textfont register model to read it from (fontchar.go consumes \textfont).
 func (e *Engine) mathQuadSP() int {
 	return int(e.mathTextPt()*unity + 0.5)
