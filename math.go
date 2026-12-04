@@ -92,23 +92,26 @@ func (e *Engine) mathRenderer() *texmath.Renderer {
 	return e.mathR
 }
 
-// mathSize is the point size at which math is rendered: the current text font's
-// size, or 10pt when no font is set.
-//
-// ⚠ It rounds, and the rounding is go-tex/math's boundary rather than a choice
-// made here: texmath.Renderer takes a whole-point size. Text faces carry the
-// table's fractional points (\Large is 14.4), so maths inside a \Large heading is
-// set at 14 where the text around it is at 14.4. That is a 2.8% mismatch on the
-// few equations that appear inside a sized heading, and it is bounded by what the
-// maths renderer accepts — widening it is a change to that module's API, not to
-// this one.
-func (e *Engine) mathSize() int {
+// mathTextPt is the point size at which math is rendered: the current text font's
+// size, or 10pt when no font is set. It is NOT rounded: 10.95 is 10.95 and \Large's
+// 14.4 is 14.4, as \textfont is in TeX (go-tex/math v0.67.0 takes a fractional size).
+func (e *Engine) mathTextPt() float64 {
 	if e.curFont != nil {
 		if s := e.curFont.sizePt(); s > 0 {
-			return int(s + 0.5)
+			return s
 		}
 	}
 	return 10
+}
+
+// mathSizes is the \textfont / \scriptfont / \scriptscriptfont size triple the
+// current text size selects (tex.web §699-§703): fontmath.ltx's \DeclareMathSizes
+// table, else latex.ltx:7782-7790 (\calculate@math@sizes) at \defaultscriptratio .7
+// and \defaultscriptscriptratio .5.
+func (e *Engine) mathSizes() texmath.Sizes {
+	pt := e.mathTextPt()
+	script, scriptscript := mathScriptSizesOf(pt)
+	return texmath.Sizes{Text: pt, Script: script, ScriptScript: scriptscript}
 }
 
 // writeMathCS encodes a control sequence into go-tex/math source, as backslash-name
@@ -277,7 +280,7 @@ func (e *Engine) makeMath(src string, display bool) mathNode {
 	if r == nil {
 		return mathNode{}
 	}
-	size := e.mathSize()
+	size := e.mathSizes()
 	// \scriptspace (tex.web §247) is read at typesetting time, so a group-local
 	// \scriptspace=0pt applies to the formulas inside it. WithScriptSpace shares
 	// the glyph cache, so the copy is free.
@@ -344,7 +347,7 @@ func (e *Engine) makeMath(src string, display bool) mathNode {
 // scanner verbatim, so without this the layer said "\RealXtrain" (226 times on one
 // corpus paper) where the page shows X with a subscript. The rendering was already
 // right; only the phrase standing over it was not. See #372.
-func (e *Engine) renderMathResolvingMacros(r *texmath.Renderer, src string, display bool, size int) (string, texmath.Metrics, string, error) {
+func (e *Engine) renderMathResolvingMacros(r *texmath.Renderer, src string, display bool, size texmath.Sizes) (string, texmath.Metrics, string, error) {
 	var svg string
 	var m texmath.Metrics
 	var err error
@@ -355,9 +358,9 @@ func (e *Engine) renderMathResolvingMacros(r *texmath.Renderer, src string, disp
 	// than once as the outer occurrence exposes the inner ones.
 	for tries := 0; tries < 64; tries++ {
 		if display {
-			svg, m, err = r.RenderDisplaySVGMetrics(src, size)
+			svg, m, err = r.RenderDisplaySVGMetricsSizes(src, size)
 		} else {
-			svg, m, err = r.RenderSVGMetrics(src, size)
+			svg, m, err = r.RenderSVGMetricsSizes(src, size)
 		}
 		if err == nil {
 			return svg, m, src, nil
