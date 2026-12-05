@@ -2471,12 +2471,7 @@ func (e *Engine) execCS(t tok) bool {
 		// in every document back at body size. Measured against tectonic:
 		// {\Large\bfseries …} came out at 9.96 where {\Large …} alone came out at
 		// 13.95 and the reference gives 14.35 for both.
-		face := m.font
-		// \bfseries keeps the shape and \itshape the series (nfss.go).
-		if f, ok := e.nfssSwitch(m.name); ok {
-			face = f
-		}
-		e.selectFont(e.faceAtCurrentSize(face)) // \rm etc., group-scoped
+		e.runFontSwitch(m)
 	case mPrim:
 		if !isExpandable(m.name) {
 			m.prim(e)

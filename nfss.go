@@ -247,7 +247,22 @@ func (e *Engine) nfssSwitch(name string) (fontFace, bool) {
 	case "rmfamily":
 		// The family changes; series and shape stay: {\itshape\rmfamily x} is italic.
 		e.nfssSet("f@family", "rm")
-	case "normalfont", "rm":
+	case "normalfont":
+		// \normalfont is the DEFAULT family at m/n (latex.ltx: \edef\f@family
+		// {\familydefault}), not the roman: beamer.cls:265 makes it the sans. It
+		// is a copy of \rm made when the engine was built (aliasFontSwitches), so
+		// the family is read here, at each use.
+		if fam := e.defaultFamily(); fam != "rm" {
+			if m := e.eq[fam]; m != nil && m.kind == mFont {
+				if f, ok := e.nfssSwitch(fam); ok {
+					return f, true
+				}
+				return m.font, true
+			}
+		}
+		series, shape = "m", "n"
+		e.nfssSet("f@family", "rm")
+	case "rm":
 		series, shape = "m", "n"
 		e.nfssSet("f@family", "rm")
 	case "bf":
@@ -298,9 +313,51 @@ func (e *Engine) nfssSwitch(name string) (fontFace, bool) {
 	return nil, false
 }
 
+// runFontSwitch selects the face a font switch (\rm, \bfseries, …) stands for, at
+// the size in force: \bfseries keeps the shape and \itshape the series.
+func (e *Engine) runFontSwitch(m *meaning) {
+	face := m.font
+	if f, ok := e.nfssSwitch(m.name); ok {
+		face = f
+	}
+	e.selectFont(e.faceAtCurrentSize(face)) // group-scoped
+}
+
+// defaultFamily is the family switch \familydefault names: "sf" when it expands to
+// what \sfdefault does, "tt" for \ttdefault, "rm" otherwise. latex.ltx reads
+// \familydefault in \normalfont (\edef\f@family{\familydefault}) and at
+// \begin{document} (\process@table); beamer.cls:265 sets it to \sfdefault, which
+// is why every beamer talk is set in sans.
+func (e *Engine) defaultFamily() string {
+	if e.eq["familydefault"] == nil {
+		return "rm"
+	}
+	fam := e.expandToString([]tok{csTok("familydefault")})
+	for _, c := range [...]struct{ def, sw string }{{"sfdefault", "sf"}, {"ttdefault", "tt"}} {
+		if e.eq[c.def] != nil && fam == e.expandToString([]tok{csTok(c.def)}) {
+			return c.sw
+		}
+	}
+	return "rm"
+}
+
 // loadNFSS installs the primitives the kernel layers define \fontseries,
 // \fontshape and \selectfont through.
 func (e *Engine) loadNFSS() {
+	// \gotex@normalfont is \normalfont: the default family at medium upright, as
+	// \familydefault/\seriesdefault/\shapedefault give it (latex.ltx \normalfont).
+	// The family switch is the CURRENT binding of \sf/\tt/\rm, so a package that
+	// binds another sans is reached; one redefined as a macro falls back to \rm.
+	e.prim("gotex@normalfont", func(e *Engine) {
+		m := e.eq[e.defaultFamily()]
+		if m == nil || m.kind != mFont {
+			m = e.eq["rm"]
+		}
+		if m == nil || m.kind != mFont {
+			return
+		}
+		e.runFontSwitch(m)
+	})
 	e.prim("gotex@fontseries", func(e *Engine) {
 		req := e.expandToString(e.grabUndelimited())
 		e.nfssSet("f@series", mergeSeries(e.nfssSeries(), req, e.nfssShape()))

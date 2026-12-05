@@ -1,0 +1,77 @@
+// Copyright (c) the go-tex/engine authors.
+// SPDX-License-Identifier: BSD-3-Clause
+
+package engine
+
+import (
+	"strings"
+	"testing"
+)
+
+// \familydefault names the family the body starts in and \normalfont returns to
+// (latex.ltx: \process@table at \begin{document}, and \normalfont). beamer.cls:265
+// sets it to \sfdefault, and every beamer talk was set in Latin Modern Roman where
+// the reference sets Latin Modern Sans (go-tex/engine#976): the heads, the body and
+// the foot were all about 1.1 to 1.2 times too wide.
+func TestFamilyDefaultSetsTheBodyAndNormalfont(t *testing.T) {
+	render := func(preamble, body string) string {
+		t.Helper()
+		e, err := compile([]byte(`\documentclass{article}`+preamble+`\begin{document}`+body+`\end{document}`), Options{Lenient: true})
+		if err != nil {
+			t.Fatalf("%s / %s: %v", preamble, body, err)
+		}
+		return strings.Join(e.RenderPages(e.renderMargin(0)), "")
+	}
+	const toSans = `\renewcommand\familydefault{\sfdefault}`
+	roman, sans, mono := render(``, `Sans`), render(``, `\sffamily Sans`), render(``, `\ttfamily Sans`)
+	if roman == sans {
+		t.Fatal(`\sffamily renders as the roman: no sans face is bound, the test cannot see a family`)
+	}
+	for _, tc := range []struct {
+		name, preamble, body, want, wantName string
+	}{
+		{"the body starts in the sans", toSans, `Sans`, sans, "sans"},
+		{"normalfont returns to the sans", toSans, `\rmfamily\normalfont Sans`, sans, "sans"},
+		{"textnormal is the sans", toSans, `\rmfamily\textnormal{Sans}`, sans, "sans"},
+		{"rm stays roman", toSans, `\rm Sans`, roman, "roman"},
+		{"rmfamily stays roman", toSans, `\rmfamily Sans`, roman, "roman"},
+		{"the typewriter default", `\renewcommand\familydefault{\ttdefault}`, `Sans`, mono, "typewriter"},
+		{"the roman default is unchanged", ``, `\sffamily\normalfont Sans`, roman, "roman"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if render(tc.preamble, tc.body) != tc.want {
+				t.Errorf("%s %s: not set in the %s", tc.preamble, tc.body, tc.wantName)
+			}
+		})
+	}
+}
+
+// A class that says what beamer.cls:265 says, \def\familydefault{\sfdefault}, sets
+// its body in the sans: the same body under the class without that line must
+// render differently, and as \sffamily does under it.
+func TestClassFamilyDefaultSetsTheBody(t *testing.T) {
+	render := func(cls, body string) string {
+		t.Helper()
+		e, err := buildEngine(Options{Lenient: true, Resolve: func(name string) ([]byte, bool) {
+			if name == "beamer.cls" {
+				return []byte(cls), true
+			}
+			return nil, false
+		}}, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := e.Run(`\documentclass{beamer}\begin{document}` + body + `\end{document}`); err != nil {
+			t.Fatal(err)
+		}
+		return strings.Join(e.RenderPages(e.renderMargin(0)), "")
+	}
+	sfClass := beamerBandClass + "\n\\def\\familydefault{\\sfdefault}\n"
+	got := render(sfClass, `Body`)
+	if got == render(beamerBandClass, `Body`) {
+		t.Error(`a class with \def\familydefault{\sfdefault} sets its body as one without: the body is not in the sans`)
+	}
+	if got != render(beamerBandClass, `\sffamily Body`) {
+		t.Error(`a class with \def\familydefault{\sfdefault} does not set its body as \sffamily does`)
+	}
+}
