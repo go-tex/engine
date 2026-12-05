@@ -71,8 +71,9 @@ const maxFontPt = 2048
 // boundFontPt applies tex.web §1259 to a size: anything that is not strictly
 // between 0 and 2048pt (zero, negative, 2048pt or more, NaN, either infinity) is
 // replaced by 10pt, as TeX does after its error. It does not otherwise change a
-// size: a small positive size is kept (setClassBasePt alone raises its own sizes
-// under 1pt to 1 before calling it).
+// size: a small positive size is kept. The callers that derive a size from the
+// class base (the percentage and size-table setters, and setClassBasePt) raise a
+// result under 1pt to 1 themselves, before they call it.
 func boundFontPt(pt float64) float64 {
 	if !(pt > 0 && pt < maxFontPt) { // also true for NaN
 		return 10
