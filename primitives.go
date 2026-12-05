@@ -2987,8 +2987,14 @@ func (e *Engine) shiftAndPlace(shift int, vertical bool) {
 // LaTeX's \@bsphack/\@esphack read it to remember the space before a command
 // that writes but typesets nothing (\label, \index), so the space around the
 // call survives as exactly one. See go-tex/engine#385.
+//
+// ⛔ A pageStyleNode IS LOOKED THROUGH. \thispagestyle appends nothing in LaTeX, but
+// this engine records it on the list, and \maketitle ends with `\vskip 1.5em` then
+// \thispagestyle{plain}: the marker hid the skip, \lastskip read 0, and the next
+// \addpenalty/\addvspace of a \section added their skip to it instead of taking the
+// larger — 15pt too much under the title block (2204.01369, tectonic 0.17.0).
 func (e *Engine) lastSkip() glueSpec {
-	list := *e.currentList()
+	list := withoutTrailingMarkers(*e.currentList())
 	if len(list) == 0 {
 		return glueSpec{}
 	}
@@ -3002,7 +3008,7 @@ func (e *Engine) lastSkip() glueSpec {
 // the current list, or zero when the last item is not a penalty. The kernel's
 // \fix@penalty reads it to lift a penalty off, put \/ under it, and set it back.
 func (e *Engine) lastPenalty() int {
-	list := *e.currentList()
+	list := withoutTrailingMarkers(*e.currentList())
 	if len(list) == 0 {
 		return 0
 	}
@@ -3010,6 +3016,19 @@ func (e *Engine) lastPenalty() int {
 		return p.penalty
 	}
 	return 0
+}
+
+// withoutTrailingMarkers drops the engine's own page-style markers from the end of
+// a list: they are not nodes of the reference's list, so \lastskip and
+// \lastpenalty see through them.
+func withoutTrailingMarkers(list []node) []node {
+	for len(list) > 0 {
+		if _, ok := list[len(list)-1].(pageStyleNode); !ok {
+			break
+		}
+		list = list[:len(list)-1]
+	}
+	return list
 }
 
 // currentList is TeX's "current list" (tex.web §212): the list the next node

@@ -29,12 +29,16 @@ func TestAlgorithmFollowsTheClassFloatBoxReset(t *testing.T) {
 \State BSK[\the\baselineskip]
 \If{c}\State LSK[\the\leftskip]\EndIf
 \end{algorithmic}\end{algorithm}
-\dimen0=1.5em WANT[\the\dimen0]`
+\dimen0=1.5em WANT[\the\dimen0]\clearpage`
 		if _, err := e.Run(src); err != nil {
 			t.Fatal(err)
 		}
+		// The algorithm is a float now (#964): once placed it sits on a page.
 		var b strings.Builder
 		collectChars(e.mvl, &b)
+		for _, p := range e.Pages() {
+			collectChars(p.list, &b)
+		}
 		return b.String()
 	}
 	got := run(`\def\@floatboxreset{\fontsize{9}{11}\selectfont}`)

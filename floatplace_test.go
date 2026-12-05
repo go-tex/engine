@@ -81,8 +81,8 @@ func TestFloatFlagOnCaptures(t *testing.T) {
 	}
 }
 
-// A float that asks for [h] (here) placement stays inline even with the placer on:
-// LaTeX keeps an [h] float roughly where written, so floating it would misplace it.
+// float.sty's [H] is the one specifier that stays truly inline even with the placer on;
+// an [h] float goes through the placer (see floathere_test.go).
 func TestFloatHereStaysInline(t *testing.T) {
 	t.Setenv("GOTEX_FLOATS", "1")
 	e := New()
@@ -91,14 +91,14 @@ func TestFloatHereStaysInline(t *testing.T) {
 	}
 	e.SetFont(spMock{})
 	if _, err := e.Run(`\documentclass{article}\begin{document}` +
-		`\begin{figure}[h]\caption{Here}\end{figure}Body.`); err != nil {
+		`\begin{figure}[H]\caption{Here}\end{figure}Body.`); err != nil {
 		t.Fatal(err)
 	}
 	if e.mvlHasFloats() {
-		t.Error("[h] float should stay inline, but it was captured for floating")
+		t.Error("[H] float should stay inline, but it was captured for floating")
 	}
 	if txt := mvlText(e.mvl); !strings.Contains(txt, "Figure1:Here") {
-		t.Errorf("[h] float caption missing from inline output: %q", txt)
+		t.Errorf("[H] float caption missing from inline output: %q", txt)
 	}
 }
 
@@ -201,6 +201,56 @@ func TestFloatAnchoredInsideThePageRidesIt(t *testing.T) {
 	}
 	if txt := mvlText(pages[0].list); !strings.Contains(txt, "Figure1:Plot") {
 		t.Errorf("the float did not ride the page it was written on: %q", txt)
+	}
+}
+
+// \@addtocurcol (ltoutput.dtx) tests EVERY float against the room left in the
+// column first: \@reqcolroom = max(\@pageht, \@textmin) + float height must be
+// below \@colroom, else "Fail---no room" and the float goes to the deferlist, to
+// open the next page. It does not take the top of the page it was written on.
+// tectonic, fltrace, 2404.16039: float 218.56877pt, colroom 550pt, reqcolroom
+// 660.14192pt (pageht 441.57pt) -> Fail---no room, deferred, "Success: top" on the
+// next page. Placing it at the top of the current page instead moved every later
+// float and lost one page of 34.
+func TestFloatWithoutRoomInTheColumnIsDeferred(t *testing.T) {
+	t.Setenv("GOTEX_FLOATS", "1")
+	e := New()
+	if err := e.LoadLaTeX(); err != nil {
+		t.Fatal(err)
+	}
+	e.SetFont(spMock{})
+	const tallPt = 218
+	src := `\documentclass{article}\begin{document}` +
+		strings.Repeat(`\noindent\rule{1pt}{10pt}\par `, 36) +
+		`\begin{figure}\rule{10pt}{` + itoa(tallPt) + `pt}\caption{Tall}\end{figure}` +
+		strings.Repeat(`\noindent\rule{1pt}{10pt}\par `, 60)
+	if _, err := e.Run(src); err != nil {
+		t.Fatal(err)
+	}
+	pages := e.Pages()
+	if len(pages) < 2 {
+		t.Fatalf("want at least 2 pages, got %d", len(pages))
+	}
+	// a page's list holds the text block (a box packed to \@colht) whose own
+	// list holds the lines and the float box.
+	hasTall := func(p *boxNode) bool {
+		for _, n := range p.list {
+			if blk, ok := n.(*boxNode); ok && blk.textBlock {
+				for _, c := range blk.list {
+					if b, ok := c.(*boxNode); ok && b.height >= tallPt*unity {
+						return true
+					}
+				}
+			}
+		}
+		return false
+	}
+	if hasTall(pages[0]) {
+		t.Error("the float was set on the page it was written on although " +
+			"pageht + float exceeds colroom")
+	}
+	if !hasTall(pages[1]) {
+		t.Error("the deferred float is not at the top of page 2")
 	}
 }
 

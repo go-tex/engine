@@ -188,16 +188,28 @@ const LaTeX2eClassLead = `
 % reference, go-tex/engine#691. The penalty goes BEFORE the space, which is also
 % the order the reference's own list shows.
 %
-% ⚠ The space stays a \vskip and is deliberately NOT changed to \addvspace,
-% although the reference uses it: \addvspace takes the MAXIMUM of adjacent skips
-% where \vskip adds them, that moves the corpus on its own, and it is
-% go-tex/engine#690 with its own pull request and its own measured regression.
-% One defect per change.
+% ⛔ THE SPACE IS \addvspace, AS THE REFERENCE'S, NOT A \vskip (go-tex/engine#690):
+% \addvspace takes the MAXIMUM of adjacent skips where \vskip adds them, so a
+% \section right after \maketitle's \vskip 1.5em left 15pt too much, and a
+% \subsection right after a \section 3.8pt (tectonic 0.17.0, 2204.01369 page 2).
 %
-% ⚠ \@sect and \@ssect below get the same line. They are not reached THROUGH
-% this macro — this one goes via \@gxsec (see the note on them) — so a class
+% ⛔ BUT NOT AFTER A HEADING WITH NO TEXT BETWEEN: latex.ltx:12774-12778 is
+%
+%	\if@nobreak \everypar{}\else \addpenalty\@secpenalty\addvspace\@tempskipa \fi
+%
+% and \@afterheading sets \@nobreaktrue, so \section{A}\subsection{B} gets NO
+% before-skip and NO penalty between them: tectonic 9.913pt (the afterskip alone),
+% where an unconditional \addvspace gave 14.007pt. \@gxbeforeskip below is that
+% branch, shared by \@startsection, \@sect and \@ssect so the three cannot drift.
+%
+% ⚠ \@sect and \@ssect below take the same branch. They are not reached THROUGH
+% \@startsection — it goes via \@gxsec (see the note on them) — so a class
 % calling LaTeX's continuations directly would otherwise keep the old silence,
-% and adding it in both places cannot double the penalty.
+% and adding it in both places cannot double the penalty. (In latex.ltx the
+% before-skip lives only in \@startsection; these two do it themselves because
+% a class that calls them directly gets its spacing from nowhere else here.)
+\def\@gxbeforeskip{\if@nobreak \everypar{}\else
+  \addpenalty\@secpenalty\addvspace\@tempskipa\fi}
 % ⛔ \if@noskipsec \leavevmode \fi FIRST, as ltsect.dtx's \@startsection opens: a
 % run-in heading still pending (\@gxhead sets \@noskipsec, ltsect.dtx:495-509) is set
 % as a paragraph of its own before this heading begins. Without it the \par below does
@@ -208,8 +220,7 @@ const LaTeX2eClassLead = `
   \@tempskipa\@tsbefore{#1}{#4}\relax
   \@afterindenttrue
   \ifdim\@tempskipa<\z@ \@tempskipa-\@tempskipa \@afterindentfalse\fi
-  \addpenalty\@secpenalty
-  \vskip\@tempskipa
+  \@gxbeforeskip
   \@ifstar{\@gxsec{#1}{#2}{#6}{#5}\@gxstar}{\@gxsec{#1}{#2}{#6}{#5}\@gxnum}}
 \def\@gxsec#1#2#3#4#5{\@ifnextchar[{\@gxsecopt{#1}{#2}{#3}{#4}{#5}}{\@gxsecplain{#1}{#2}{#3}{#4}{#5}}}
 \def\@gxsecopt#1#2#3#4#5[#6]#7{#5{#1}{#2}{#3}{#4}{#7}}
@@ -343,15 +354,13 @@ const LaTeX2eClassLead = `
   \@tempskipa\@tsbefore{#1}{#4}\relax
   \@afterindenttrue
   \ifdim\@tempskipa<\z@ \@tempskipa-\@tempskipa \@afterindentfalse\fi
-  \addpenalty\@secpenalty
-  \vskip\@tempskipa
+  \@gxbeforeskip
   \@gxnum{#1}{#2}{#6}{#5}{#8}}
 \def\@ssect#1#2#3#4#5{\if@noskipsec \leavevmode \fi \par
   \@tempskipa#2\relax
   \@afterindenttrue
   \ifdim\@tempskipa<\z@ \@tempskipa-\@tempskipa \@afterindentfalse\fi
-  \addpenalty\@secpenalty
-  \vskip\@tempskipa
+  \@gxbeforeskip
   \@gxhead{#4}{#5}{#3}}
 % \@afterheading (latex.ltx \@xsect): when the heading's beforeskip was negative
 % (\@afterindentfalse) the paragraph after it is not indented — \section in article
@@ -640,7 +649,7 @@ const LaTeX2eClassLead = `
 % at each end of every list that follows running text (#685). This copy was the
 % CORRECT one, and having two is what let the other three diverge unnoticed, so
 % there is one now and all four call it.
-\def\@trivlist{\gotex@listtopspace\begingroup\@listfirsttrue\def\@itemlabel{}}
+\def\@trivlist{\gotex@listtopspace\@minipagefalse\begingroup\@listfirsttrue\def\@itemlabel{}}
 \def\trivlist{\@trivlist}
 % \@endpetrue is \@endparenv's last word (ltlists.dtx), after the space: it is
 % what makes \end run \@doendpe, so the next line is flush unless a blank line
