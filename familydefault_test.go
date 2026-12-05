@@ -74,4 +74,27 @@ func TestClassFamilyDefaultSetsTheBody(t *testing.T) {
 	if got != render(beamerBandClass, `\sffamily Body`) {
 		t.Error(`a class with \def\familydefault{\sfdefault} does not set its body as \sffamily does`)
 	}
+	// \normalfont under the sans default goes through the NFSS switch (family sf,
+	// series m, shape n), so a following \itshape is the sans slanted face, not the
+	// roman italic that the bare \sf font would give.
+	if render(sfClass, `\rmfamily\normalfont\itshape X`) != render(beamerBandClass, `\sffamily\itshape X`) {
+		t.Error(`\normalfont under a sans \familydefault does not set family sf: \itshape is not the sans slanted face`)
+	}
+}
+
+// With \familydefault undefined, \normalfont is the roman, with no error even in
+// strict mode (latex.ltx:10015).
+func TestNormalfontWithUndefinedFamilyDefault(t *testing.T) {
+	run := func(preamble, body string) string {
+		t.Helper()
+		e, err := compile([]byte(`\documentclass{article}`+preamble+`\begin{document}`+body+`\end{document}`), Options{})
+		if err != nil {
+			t.Fatalf("%s / %s: %v", preamble, body, err)
+		}
+		return strings.Join(e.RenderPages(e.renderMargin(0)), "")
+	}
+	got := run(`\makeatletter\let\familydefault\@undefined\makeatother`, `\normalfont X`)
+	if got != run(``, `\normalfont X`) {
+		t.Error(`\normalfont with \familydefault undefined is not the roman`)
+	}
 }
