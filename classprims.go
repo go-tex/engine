@@ -193,10 +193,23 @@ const LaTeX2eClassLead = `
 % \section right after \maketitle's \vskip 1.5em left 15pt too much, and a
 % \subsection right after a \section 3.8pt (tectonic 0.17.0, 2204.01369 page 2).
 %
-% ⚠ \@sect and \@ssect below get the same line. They are not reached THROUGH
-% this macro — this one goes via \@gxsec (see the note on them) — so a class
+% ⛔ BUT NOT AFTER A HEADING WITH NO TEXT BETWEEN: latex.ltx:12774-12778 is
+%
+%	\if@nobreak \everypar{}\else \addpenalty\@secpenalty\addvspace\@tempskipa \fi
+%
+% and \@afterheading sets \@nobreaktrue, so \section{A}\subsection{B} gets NO
+% before-skip and NO penalty between them: tectonic 9.913pt (the afterskip alone),
+% where an unconditional \addvspace gave 14.007pt. \@gxbeforeskip below is that
+% branch, shared by \@startsection, \@sect and \@ssect so the three cannot drift.
+%
+% ⚠ \@sect and \@ssect below take the same branch. They are not reached THROUGH
+% \@startsection — it goes via \@gxsec (see the note on them) — so a class
 % calling LaTeX's continuations directly would otherwise keep the old silence,
-% and adding it in both places cannot double the penalty.
+% and adding it in both places cannot double the penalty. (In latex.ltx the
+% before-skip lives only in \@startsection; these two do it themselves because
+% a class that calls them directly gets its spacing from nowhere else here.)
+\def\@gxbeforeskip{\if@nobreak \everypar{}\else
+  \addpenalty\@secpenalty\addvspace\@tempskipa\fi}
 % ⛔ \if@noskipsec \leavevmode \fi FIRST, as ltsect.dtx's \@startsection opens: a
 % run-in heading still pending (\@gxhead sets \@noskipsec, ltsect.dtx:495-509) is set
 % as a paragraph of its own before this heading begins. Without it the \par below does
@@ -207,8 +220,7 @@ const LaTeX2eClassLead = `
   \@tempskipa\@tsbefore{#1}{#4}\relax
   \@afterindenttrue
   \ifdim\@tempskipa<\z@ \@tempskipa-\@tempskipa \@afterindentfalse\fi
-  \addpenalty\@secpenalty
-  \addvspace\@tempskipa
+  \@gxbeforeskip
   \@ifstar{\@gxsec{#1}{#2}{#6}{#5}\@gxstar}{\@gxsec{#1}{#2}{#6}{#5}\@gxnum}}
 \def\@gxsec#1#2#3#4#5{\@ifnextchar[{\@gxsecopt{#1}{#2}{#3}{#4}{#5}}{\@gxsecplain{#1}{#2}{#3}{#4}{#5}}}
 \def\@gxsecopt#1#2#3#4#5[#6]#7{#5{#1}{#2}{#3}{#4}{#7}}
@@ -342,15 +354,13 @@ const LaTeX2eClassLead = `
   \@tempskipa\@tsbefore{#1}{#4}\relax
   \@afterindenttrue
   \ifdim\@tempskipa<\z@ \@tempskipa-\@tempskipa \@afterindentfalse\fi
-  \addpenalty\@secpenalty
-  \vskip\@tempskipa
+  \@gxbeforeskip
   \@gxnum{#1}{#2}{#6}{#5}{#8}}
 \def\@ssect#1#2#3#4#5{\if@noskipsec \leavevmode \fi \par
   \@tempskipa#2\relax
   \@afterindenttrue
   \ifdim\@tempskipa<\z@ \@tempskipa-\@tempskipa \@afterindentfalse\fi
-  \addpenalty\@secpenalty
-  \vskip\@tempskipa
+  \@gxbeforeskip
   \@gxhead{#4}{#5}{#3}}
 % \@afterheading (latex.ltx \@xsect): when the heading's beforeskip was negative
 % (\@afterindentfalse) the paragraph after it is not indented — \section in article
