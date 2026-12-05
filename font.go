@@ -62,8 +62,25 @@ type OpenTypeFont struct {
 	pathCache map[rune]string
 }
 
+// maxFontPt is the bound on a font size: tex.web §1259 accepts an `at' size only
+// below @'1000000000 sp = 2048pt ("Improper `at' size ... replaced by 10pt").
+// Every face is built through boundFontPt, so a size converted to sp (2048pt is
+// 2^27 sp) cannot overflow an int32 whatever the document asks for.
+const maxFontPt = 2048
+
+// boundFontPt applies tex.web §1259 to a size: one that is not below 2048pt (or is
+// not a number) is replaced by 10pt, as TeX does after its error. Sizes under 1pt
+// are raised to 1 by the callers that set them.
+func boundFontPt(pt float64) float64 {
+	if !(pt < maxFontPt) { // also true for NaN
+		return 10
+	}
+	return pt
+}
+
 // NewOpenTypeFont builds a metrics source from a font and a size in points.
 func NewOpenTypeFont(fontBytes []byte, sizePt float64) (*OpenTypeFont, error) {
+	sizePt = boundFontPt(sizePt)
 	f, err := opentype.Parse(fontBytes)
 	if err != nil {
 		return nil, err
@@ -542,6 +559,7 @@ func (e *Engine) setClassBasePt(pt float64) {
 	if pt < 1 {
 		pt = 1
 	}
+	pt = boundFontPt(pt)
 	e.baseFontPt = pt
 	if sf, ok := e.baseFont.(scalableFont); ok {
 		e.baseFont = sf.atSize(pt)
@@ -580,6 +598,7 @@ type scalableFont interface {
 // or when the size stays inside this file's range, so the common case is the
 // same allocation it always was.
 func (o *OpenTypeFont) atSize(pt float64) fontFace {
+	pt = boundFontPt(pt)
 	if n := o.atOptical(pt); n != o {
 		return n
 	}
