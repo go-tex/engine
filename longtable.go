@@ -47,12 +47,14 @@ func (e *Engine) doLongtable() {
 	// Scoped, so a longtable inside a figure cannot leave "table" behind.
 	e.beginGroup()
 	e.define("@captype", &meaning{kind: mMacro, body: stringToToks("table")}, false)
-	items, capToks := longtableCaption(items)
+	// The caption is taken from the rows that survive longtableRows: a \caption in
+	// a dropped duplicate \endhead / \endfoot group is not printed.
+	items, capToks := longtableCaption(longtableRows(items))
 	if capToks != nil {
 		e.endParagraph()
 		e.execToks(e.longtableCaptionToks(capToks))
 	}
-	box := e.buildTabularBox(aligns, pwidths, vrules, longtableRows(items))
+	box := e.buildTabularBox(aligns, pwidths, vrules, items)
 	e.endGroup()
 	e.placeSplit(box)
 }
@@ -117,10 +119,11 @@ func (e *Engine) longtableCaptionToks(capToks []tok) []tok {
 		ts = append(ts, chTok(' ', catSpace))
 	}
 	// With the caption package loaded (subcaption loads it), ltcaption.dtx's
-	// \caption@LT@make sets the caption in \parbox[t]\linewidth and \LTcapwidth is
-	// only consulted under floatrow (\FBifLTcapwidth). 2303.18017 loads subcaption
-	// and its reference sets Table 3's caption 370pt wide, the text width, in 9
-	// lines; a 4in box gave 12.
+	// \caption@LT@make sets the caption in \parbox[t]\linewidth. (Review of this
+	// change, citing caption.sty:1185: a document-set \LTcapwidth IS honoured
+	// there; not read here, so this sets the text width unconditionally.)
+	// 2303.18017 loads subcaption and its reference sets Table 3's caption 370pt
+	// wide, the text width, in 9 lines; a 4in box gave 12.
 	width := "LTcapwidth"
 	if e.pkgRequested["caption"] || e.pkgRequested["subcaption"] {
 		width = "linewidth"
@@ -130,6 +133,14 @@ func (e *Engine) longtableCaptionToks(capToks []tok) []tok {
 	ts = append(ts, csTok("hsize"), chTok('{', catBegin), csTok("hfil"),
 		csTok("parbox"), chTok('[', catOther), chTok('t', catOther), chTok(']', catOther),
 		chTok('{', catBegin), csTok(width), chTok('}', catEnd), chTok('{', catBegin))
+	// \LT@makecaption has no \abovecaptionskip and no \belowcaptionskip (neither
+	// word occurs in longtable.dtx), but the engine's \caption adds both: zero them
+	// inside the parbox.
+	ts = append(ts, csTok("abovecaptionskip"))
+	word("=0pt")
+	ts = append(ts, chTok(' ', catSpace), csTok("belowcaptionskip"))
+	word("=0pt")
+	ts = append(ts, chTok(' ', catSpace))
 	ts = append(ts, capToks...)
 	ts = append(ts, csTok("par"), csTok("vskip"), csTok("baselineskip"),
 		chTok('}', catEnd), csTok("hfil"), chTok('}', catEnd))

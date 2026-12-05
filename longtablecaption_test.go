@@ -234,3 +234,99 @@ func TestLongtableCaptionSurvivesACellessRow(t *testing.T) {
 		t.Errorf("got %d items and caption %v, want the row kept and no caption", len(got), caption)
 	}
 }
+
+// glueWidth returns the width of a glue node, in either spelling the engine uses.
+func glueWidth(n node) (int, bool) {
+	switch g := n.(type) {
+	case glueNode:
+		return g.spec.width, true
+	case *glueNode:
+		return g.spec.width, true
+	}
+	return 0, false
+}
+
+// captionParboxes returns the vertical lists of the longtable caption parboxes:
+// boxes 4in wide that hold typeset lines.
+func captionParboxes(nodes []node, out *[]*boxNode) {
+	for _, n := range nodes {
+		b, ok := n.(*boxNode)
+		if !ok {
+			continue
+		}
+		if d := float64(b.width) - 289.08*65536; d > -65536 && d < 65536 {
+			for _, c := range b.list {
+				if cb, ok := c.(*boxNode); ok && cb.width == b.width {
+					*out = append(*out, b)
+					break
+				}
+			}
+		}
+		captionParboxes(b.list, out)
+	}
+}
+
+// \LT@makecaption (longtable.dtx) ends the parbox with \vskip\baselineskip and has
+// no \abovecaptionskip nor \belowcaptionskip, though the engine's \caption adds
+// both: the box ends in 12pt of glue (article, 10pt) and holds no 10pt skip.
+func TestLongtableCaptionBoxGlueIsThatOfLTmakecaption(t *testing.T) {
+	e := New()
+	e.LoadLaTeX()
+	e.SetFont(spMock{})
+	long := ""
+	for i := 0; i < 60; i++ {
+		long += "word "
+	}
+	src := "\\documentclass{article}\n\\begin{document}\n\\begin{longtable}{ll}\n\\caption{" + long + "}\\\\\na & b \\\\\n\\end{longtable}\n\\end{document}"
+	if _, err := e.Run(src); err != nil {
+		t.Fatal(err)
+	}
+	var boxes []*boxNode
+	for _, p := range e.Pages() {
+		captionParboxes([]node{p}, &boxes)
+	}
+	if len(boxes) == 0 {
+		t.Fatal("no caption parbox found")
+	}
+	b := boxes[0]
+	if w, ok := glueWidth(b.list[len(b.list)-1]); !ok || w != 12*65536 {
+		t.Errorf("last node of the caption box = %T width %d, want glue of \\baselineskip (12pt)", b.list[len(b.list)-1], w)
+	}
+	for _, c := range b.list {
+		if w, ok := glueWidth(c); ok && w == 10*65536 {
+			t.Errorf("caption box holds a 10pt glue: \\abovecaptionskip must not be added")
+		}
+	}
+}
+
+// Rules and markers before the caption do not make the row any less the first
+// one, and a \caption in a duplicate \endfoot group, which longtableRows drops, is
+// not printed: one caption, counter 1, \ref 1.
+func TestLongtableCaptionAfterRuleAndInDroppedFoot(t *testing.T) {
+	long := ""
+	for i := 0; i < 60; i++ {
+		long += "word "
+	}
+	if n := fourInLines(t, "\\hline\n\\caption{"+long+"}\\\\\na & b \\\\"); n < 4 {
+		t.Errorf("caption after \\hline gave %d lines of 4in, want it lifted", n)
+	}
+	e := New()
+	e.LoadLaTeX()
+	e.SetFont(spMock{})
+	src := `\documentclass{article}
+\begin{document}
+\begin{longtable}{ll}
+\caption{FootCap}\\
+\endfoot
+\caption{LastFootCap}\label{t}\\
+\endlastfoot
+a & b \\
+\end{longtable}
+\end{document}`
+	if _, err := e.Run(src); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.labels["t"]; got != "1" {
+		t.Errorf("\\ref = %q, want 1 (the dropped foot's caption must not count)", got)
+	}
+}
