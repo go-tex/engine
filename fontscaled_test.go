@@ -15,7 +15,9 @@ import (
 // io.go's `sizePt = scaledFontPt(e.scanInt())` to the bare 10*n/1000 gives a
 // 400pt face for 40000 and fails here.
 func TestFontScaledThroughDoFont(t *testing.T) {
-	fp := filepath.Join(t.TempDir(), "dflt.ttf")
+	// Forward slashes: TeX would read the backslashes of a Windows path as
+	// control sequences.
+	fp := filepath.ToSlash(filepath.Join(t.TempDir(), "dflt.ttf"))
 	if err := os.WriteFile(fp, texmath.DefaultFont(), 0o644); err != nil {
 		t.Fatal(err)
 	}
