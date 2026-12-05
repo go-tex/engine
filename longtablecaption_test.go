@@ -176,3 +176,51 @@ a & b \\
 		t.Errorf("%d lines at 4in, %d at the text width, want the caption at \\linewidth: widths %v", narrow, full, widths)
 	}
 }
+
+// fourInLines counts the lines of a typeset document whose box is 4in wide, the
+// width longtable.sty gives a caption parbox (\LTcapwidth).
+func fourInLines(t *testing.T, body string) int {
+	t.Helper()
+	e := New()
+	e.LoadLaTeX()
+	e.SetFont(spMock{})
+	src := "\\documentclass{article}\n\\begin{document}\n\\begin{longtable}{ll}\n" + body + "\n\\end{longtable}\n\\end{document}"
+	if _, err := e.Run(src); err != nil {
+		t.Fatal(err)
+	}
+	const fourIn = 289.08 * 65536
+	var widths []int
+	for _, p := range e.Pages() {
+		lineBoxes([]node{p}, &widths)
+	}
+	n := 0
+	for _, w := range widths {
+		if d := float64(w) - fourIn; d > -65536 && d < 65536 {
+			n++
+		}
+	}
+	return n
+}
+
+// Only a row that is a \caption alone is the caption. Any other row stays in the
+// body, set as the table sets it: a cell, never a 4in parbox.
+func TestLongtableOnlyACaptionRowIsLifted(t *testing.T) {
+	long := ""
+	for i := 0; i < 60; i++ {
+		long += "word "
+	}
+	cases := map[string]string{
+		"first row is data":           "a & b \\\\\n\\caption{" + long + "}\\\\",
+		"first row is one data cell":  "a \\\\\nb & c \\\\",
+		"caption beside another cell": "\\caption{" + long + "} & x \\\\\na & b \\\\",
+		"empty first row":             "\\\\\na & b \\\\",
+	}
+	for name, body := range cases {
+		if n := fourInLines(t, body); n != 0 {
+			t.Errorf("%s: %d lines of 4in, want the row left in the body", name, n)
+		}
+	}
+	if n := fourInLines(t, "\\caption{"+long+"}\\\\\na & b \\\\"); n < 4 {
+		t.Errorf("control: a lone caption row gave %d lines of 4in, want it lifted and wrapped", n)
+	}
+}
