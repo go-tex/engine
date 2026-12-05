@@ -9,7 +9,7 @@ import (
 )
 
 // \familydefault names the family the body starts in and \normalfont returns to
-// (latex.ltx: \process@table at \begin{document}, and \normalfont). beamer.cls:265
+// (latex.ltx: \process@table at \begin{document}, and \normalfont). beamer.cls:252
 // sets it to \sfdefault, and every beamer talk was set in Latin Modern Roman where
 // the reference sets Latin Modern Sans (go-tex/engine#976): the heads, the body and
 // the foot were all about 1.1 to 1.2 times too wide.
@@ -49,7 +49,7 @@ func TestFamilyDefaultSetsTheBodyAndNormalfont(t *testing.T) {
 	}
 }
 
-// A class that says what beamer.cls:265 says, \def\familydefault{\sfdefault}, sets
+// A class that says what beamer.cls:252 says, \def\familydefault{\sfdefault}, sets
 // its body in the sans: the same body under the class without that line must
 // render differently, and as \sffamily does under it.
 func TestClassFamilyDefaultSetsTheBody(t *testing.T) {
@@ -107,6 +107,13 @@ func TestNormalfontWithUndefinedFamilyDefault(t *testing.T) {
 	e, err := buildEngine(Options{}, true)
 	if err != nil {
 		t.Fatal(err)
+	}
+	// The kernel's default needs no expansion: \normalfont runs this at every use.
+	if fam := e.defaultFamily(); fam != "rm" {
+		t.Errorf("defaultFamily with the kernel default = %q, want rm", fam)
+	}
+	if n := testing.AllocsPerRun(20, func() { e.defaultFamily() }); n != 0 {
+		t.Errorf(`defaultFamily with the kernel default allocates %v times, want 0`, n)
 	}
 	delete(e.eq, "familydefault")
 	if fam := e.defaultFamily(); fam != "rm" {

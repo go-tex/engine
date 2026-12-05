@@ -588,13 +588,13 @@ const LaTeX2eClassKernel = `
 \@afterindentfalse
 % ── NFSS font-switch aliases (no real series/shape machinery; map onto the
 % engine's existing \rm/\bf/\it/\sl/\tt/\sf no-op switches). ───────────────────
-% The family defaults are latex.ltx's, with lmodern's names; \normalfont sets the
-% family \familydefault names (beamer.cls:265 makes it \sfdefault), not \rm.
+% The family defaults are latex.ltx's, with lmodern's names. \normalfont is bound
+% by aliasFontSwitches (it sets the family \familydefault names, which
+% beamer.cls:252 makes \sfdefault), not here.
 \def\rmdefault{lmr}
 \def\sfdefault{lmss}
 \def\ttdefault{lmtt}
 \def\familydefault{\rmdefault}
-\def\normalfont{\gotex@normalfont}
 \def\rmfamily{\rm}
 \def\sffamily{\sf}
 \def\ttfamily{\tt}
