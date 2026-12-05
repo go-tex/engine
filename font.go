@@ -68,11 +68,13 @@ type OpenTypeFont struct {
 // 2^27 sp) cannot overflow an int32 whatever the document asks for.
 const maxFontPt = 2048
 
-// boundFontPt applies tex.web §1259 to a size: one that is not below 2048pt (or is
-// not a number) is replaced by 10pt, as TeX does after its error. Sizes under 1pt
-// are raised to 1 by the callers that set them.
+// boundFontPt applies tex.web §1259 to a size: anything that is not strictly
+// between 0 and 2048pt (zero, negative, 2048pt or more, NaN, either infinity) is
+// replaced by 10pt, as TeX does after its error. It does not otherwise change a
+// size: a small positive size is kept (setClassBasePt alone raises its own sizes
+// under 1pt to 1 before calling it).
 func boundFontPt(pt float64) float64 {
-	if !(pt < maxFontPt) { // also true for NaN
+	if !(pt > 0 && pt < maxFontPt) { // also true for NaN
 		return 10
 	}
 	return pt
