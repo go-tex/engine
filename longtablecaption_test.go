@@ -70,3 +70,109 @@ a & b \\
 			e.labels["t"], e.labels["f"])
 	}
 }
+
+// lineBoxes returns the width of every box that directly holds characters, that
+// is every typeset line of text on the pages.
+func lineBoxes(nodes []node, out *[]int) {
+	for _, n := range nodes {
+		b, ok := n.(*boxNode)
+		if !ok {
+			continue
+		}
+		direct := false
+		for _, c := range b.list {
+			switch c.(type) {
+			case charNode, *charNode:
+				direct = true
+			}
+		}
+		if direct {
+			*out = append(*out, b.width)
+		}
+		lineBoxes(b.list, out)
+	}
+}
+
+// longtable.sty sets a longtable's caption in a \parbox[t] of \LTcapwidth, 4in by
+// default (longtable.dtx, \LT@makecaption, read from latex3/latex2e
+// required/tools). A caption longer than that wraps; left as a cell of column 1 it
+// was ONE line as wide as the text and ran off the page. On 2303.18017 the
+// reference wraps Table 3's caption to 9 lines, and the unwrapped one made the
+// table 8 lines too short, so the next table landed a page early.
+func TestLongtableCaptionWrapsAtLTcapwidth(t *testing.T) {
+	e := New()
+	e.LoadLaTeX()
+	e.SetFont(spMock{})
+	words := ""
+	for i := 0; i < 60; i++ {
+		words += "word "
+	}
+	src := `\documentclass{article}
+\begin{document}
+\begin{longtable}{ll}
+\caption{` + words + `}\label{t}\\
+a & b \\
+\end{longtable}
+\end{document}`
+	if _, err := e.Run(src); err != nil {
+		t.Fatal(err)
+	}
+	const fourIn = 289.08 * 65536 // 4in, in sp
+	var widths []int
+	for _, p := range e.Pages() {
+		lineBoxes([]node{p}, &widths)
+	}
+	lines := 0
+	for _, w := range widths {
+		if d := float64(w) - fourIn; d > -65536 && d < 65536 {
+			lines++
+		}
+	}
+	if lines < 4 {
+		t.Errorf("%d caption lines of width \\LTcapwidth (4in), want the caption wrapped over several: widths %v", lines, widths)
+	}
+	if got := e.labels["t"]; got != "1" {
+		t.Errorf("\\ref = %q, want 1", got)
+	}
+}
+
+// With the caption package loaded, ltcaption sets the caption in a
+// \parbox[t]\linewidth (ltcaption.dtx, \caption@LT@make) and \LTcapwidth is not
+// consulted: the caption runs the text width. 2303.18017 loads subcaption, and its
+// reference wraps Table 3's caption to 9 lines at 370pt, not 12 at 4in.
+func TestLongtableCaptionUnderCaptionPackageIsLinewidth(t *testing.T) {
+	e := New()
+	e.LoadLaTeX()
+	e.SetFont(spMock{})
+	words := ""
+	for i := 0; i < 60; i++ {
+		words += "word "
+	}
+	src := `\documentclass{article}
+\usepackage{subcaption}
+\begin{document}
+\begin{longtable}{ll}
+\caption{` + words + `}\\
+a & b \\
+\end{longtable}
+\end{document}`
+	if _, err := e.Run(src); err != nil {
+		t.Fatal(err)
+	}
+	var widths []int
+	for _, p := range e.Pages() {
+		lineBoxes([]node{p}, &widths)
+	}
+	full, narrow := 0, 0
+	for _, w := range widths {
+		switch {
+		case w == 345*65536:
+			full++
+		case w > 289*65536-65536 && w < 289*65536+65536*2:
+			narrow++
+		}
+	}
+	if narrow != 0 || full < 3 {
+		t.Errorf("%d lines at 4in, %d at the text width, want the caption at \\linewidth: widths %v", narrow, full, widths)
+	}
+}
