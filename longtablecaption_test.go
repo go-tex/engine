@@ -224,3 +224,13 @@ func TestLongtableOnlyACaptionRowIsLifted(t *testing.T) {
 		t.Errorf("control: a lone caption row gave %d lines of 4in, want it lifted and wrapped", n)
 	}
 }
+
+// A row item with no cell at all (the parser does not build one today, but the
+// item type allows it) is data: it is not a caption, and it must not be indexed.
+func TestLongtableCaptionSurvivesACellessRow(t *testing.T) {
+	items := []tabItem{{}}
+	got, caption := longtableCaption(items)
+	if caption != nil || len(got) != 1 {
+		t.Errorf("got %d items and caption %v, want the row kept and no caption", len(got), caption)
+	}
+}
