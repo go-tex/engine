@@ -36,6 +36,9 @@ func TestFamilyDefaultSetsTheBodyAndNormalfont(t *testing.T) {
 		{"rm stays roman", toSans, `\rm Sans`, roman, "roman"},
 		{"rmfamily stays roman", toSans, `\rmfamily Sans`, roman, "roman"},
 		{"the typewriter default", `\renewcommand\familydefault{\ttdefault}`, `Sans`, mono, "typewriter"},
+		// nfssSwitch("tt") reports false (the family is set, the face is the switch's
+		// own): \normalfont must still select the typewriter face.
+		{"normalfont returns to the typewriter", `\renewcommand\familydefault{\ttdefault}`, `\rmfamily\normalfont Sans`, mono, "typewriter"},
 		{"the roman default is unchanged", ``, `\sffamily\normalfont Sans`, roman, "roman"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -96,5 +99,25 @@ func TestNormalfontWithUndefinedFamilyDefault(t *testing.T) {
 	got := run(`\makeatletter\let\familydefault\@undefined\makeatother`, `\normalfont X`)
 	if got != run(``, `\normalfont X`) {
 		t.Error(`\normalfont with \familydefault undefined is not the roman`)
+	}
+
+	// A kernel that never defined \familydefault has no table entry at all:
+	// defaultFamily must answer the roman without expanding the unknown name, which
+	// strict mode reports as an undefined control sequence.
+	e, err := buildEngine(Options{}, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	delete(e.eq, "familydefault")
+	if fam := e.defaultFamily(); fam != "rm" {
+		t.Errorf("defaultFamily with no \\familydefault entry = %q, want rm", fam)
+	}
+	if e.err != nil {
+		t.Errorf(`defaultFamily with no \familydefault entry failed: %v`, e.err)
+	}
+	// The guard answers before any expansion: the unguarded path expands the name
+	// into a token list and a string, the guarded one allocates nothing.
+	if n := testing.AllocsPerRun(20, func() { e.defaultFamily() }); n != 0 {
+		t.Errorf(`defaultFamily with no \familydefault entry allocates %v times: the guard does not answer first`, n)
 	}
 }
