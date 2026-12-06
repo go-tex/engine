@@ -283,7 +283,7 @@ func TestLoadCorpusRemap(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got) != 1 || got[0].ID != "1234.5678" || got[0].Dir != filepath.Join(dir, "1234.5678") || got[0].RefPage != 7 {
+	if len(got) != 1 || got[0].ID != "1234.5678" || filepath.ToSlash(got[0].Dir) != filepath.ToSlash(filepath.Join(dir, "1234.5678")) || got[0].RefPage != 7 {
 		t.Errorf("remapped corpus = %+v", got)
 	}
 	for bad, want := range map[string]string{
