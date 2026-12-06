@@ -3,7 +3,7 @@ module github.com/go-tex/engine
 go 1.27.4
 
 require (
-	github.com/go-gfx/gfx v0.43.1
+	github.com/go-gfx/gfx v0.45.0
 	github.com/go-opentype/opentype v0.27.0
 	github.com/go-pdfkit/pdfkit v0.28.0
 	github.com/go-pdfkit/reader v0.22.0
