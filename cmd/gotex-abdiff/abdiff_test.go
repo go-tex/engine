@@ -256,8 +256,12 @@ func TestRemapPrefix(t *testing.T) {
 		{"/a/b/=/x/", "/a/b/c", "/x/c"},
 	} {
 		got, err := remapPrefix(c.spec, c.in)
-		if err != nil || got != c.want {
-			t.Errorf("remapPrefix(%q, %q) = %q, %v; want %q", c.spec, c.in, got, err, c.want)
+		want := c.want
+		if c.spec != "" { // a remapped result uses the platform's separators
+			want = filepath.FromSlash(want)
+		}
+		if err != nil || got != want {
+			t.Errorf("remapPrefix(%q, %q) = %q, %v; want %q", c.spec, c.in, got, err, want)
 		}
 	}
 	if _, err := remapPrefix("/a/b=/x", "/a/bc/d"); err == nil {

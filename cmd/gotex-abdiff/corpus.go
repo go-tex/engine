@@ -94,10 +94,8 @@ func loadCorpusRemap(listPath, refsPath, remap string) ([]Paper, error) {
 		if err != nil {
 			return nil, fmt.Errorf("%s line %d: %w", listPath, i+1, err)
 		}
-		dir := strings.TrimSuffix(strings.TrimSuffix(l, "main.tex"), "/")
-		for strings.HasSuffix(dir, "/") {
-			dir = strings.TrimSuffix(dir, "/")
-		}
+		// A remapped path carries the platform's separator, so trim both.
+		dir := strings.TrimRight(strings.TrimSuffix(l, "main.tex"), "/"+string(filepath.Separator))
 		n, err := strconv.Atoi(refs[i])
 		if err != nil {
 			return nil, fmt.Errorf("%s line %d: reference page count %q is not a number", refsPath, i+1, refs[i])
