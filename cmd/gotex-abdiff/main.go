@@ -106,10 +106,8 @@ func keepPDF(src, dir, id string) error {
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return err
-	}
-	return os.WriteFile(filepath.Join(dir, id+".pdf"), b, 0o644)
+	mkErr := os.MkdirAll(dir, 0o755)
+	return errors.Join(mkErr, os.WriteFile(filepath.Join(dir, id+".pdf"), b, 0o644))
 }
 
 func run(list, refs, repo, base, head, texmf string, timeout time.Duration, top int, keep bool, keepDir string, audit auditConfig) error {

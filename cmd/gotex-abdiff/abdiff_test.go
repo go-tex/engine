@@ -337,11 +337,13 @@ func TestKeepSides(t *testing.T) {
 		}
 	}
 	r := result{paper: Paper{ID: "p1"}}
+	cwd := t.TempDir()
+	t.Chdir(cwd)
 	if err := keepSides(work, "", r); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(keep); err == nil {
-		t.Fatal("empty keepDir must keep nothing")
+	if _, err := os.Stat(filepath.Join(cwd, "base")); err == nil {
+		t.Fatal("empty keepDir must keep nothing, not write under the working directory")
 	}
 	r.headErr = errors.New("compile failed")
 	if err := keepSides(work, keep, r); err != nil {
