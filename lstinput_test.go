@@ -141,3 +141,47 @@ func TestLstinputlistingRefusesOutsideRoots(t *testing.T) {
 		}
 	}
 }
+
+// A missing file is tallied (lenient) or an error (strict); an empty file argument
+// and a selection past the end of the file typeset nothing and do not eat the text
+// that follows.
+func TestLstinputlistingMissingEmptyAndOutOfRange(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "f.py"), []byte("a\nb\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(dir)
+
+	e := New()
+	e.LoadLaTeX()
+	e.SetFont(spMock{})
+	e.lenient = true
+	if _, err := e.Run("\\lstinputlisting{nope.py}\nZ\n"); err != nil {
+		t.Fatal(err)
+	}
+	if e.filesMissing["lstinputlisting"] != 1 {
+		t.Errorf("filesMissing = %v, want one lstinputlisting", e.filesMissing)
+	}
+
+	e = New()
+	e.LoadLaTeX()
+	e.SetFont(spMock{})
+	if _, err := e.Run("\\lstinputlisting{nope.py}\n"); err == nil {
+		t.Error("strict run of a missing listing file returned no error")
+	}
+
+	for name, src := range map[string]string{
+		"empty name":   "\\lstinputlisting{}\nZ\n",
+		"past the end": "\\lstinputlisting[linerange=9-12]{f.py}\nZ\n",
+	} {
+		e = New()
+		e.LoadLaTeX()
+		e.SetFont(spMock{})
+		if _, err := e.Run(src); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if got := mvlText(e.mvl); got != "Z" {
+			t.Errorf("%s: text = %q, want Z", name, got)
+		}
+	}
+}
