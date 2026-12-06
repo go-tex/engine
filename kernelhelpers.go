@@ -520,9 +520,14 @@ const LaTeX2eKernelHelpers = `
 % not its size, is reset there; without this, every frame of a Rochester talk was
 % set at 14.4pt on 18pt lines. \normalsize also installs \@listI as \@listi
 % (size10.clo:47-53), over a style's preamble \def\@listi like tmlr.sty's.
+% Then the family is \familydefault's at medium upright (\process@table,
+% latex.ltx:9000): beamer sets \familydefault to \sfdefault, and its body is sans.
+% It comes AFTER \normalsize, at the size that set: the kernel's fallback
+% \normalsize (\gotexsize, for a class that defines none) rebuilds the roman.
 \def\document{\gotex@bodybegins\gotex@wrapappendix\gotex@applybaselinestretch\gotex@setmeasure
   \catcode64=11 \@input{\jobname.aux}\if1\gotexatasked\else\catcode64=12 \fi\immediate\openout\@auxout=\jobname.aux
   \ifx\normalsize\@undefined\else\normalsize\fi
+  \ifx\familydefault\@undefined\else\gotex@normalfont\fi
   \UseHook{begindocument/before}\@begindocumenthook
   \UseHook{begindocument}\UseHook{begindocument/end}\UseHook{env/document/begin}}
 % \enddocument also plants the LastPage label the lastpage package is loaded for,
