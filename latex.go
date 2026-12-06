@@ -927,7 +927,7 @@ const MiniLaTeXKernel = `
 % \onecolumn at class load, \onecolumn runs \clearpage, and that is the whole
 % chain. See clearpagestrut.go for why the reference's \pagetotal guard is not
 % ported as written.
-\def\clearpage{\gotex@clearpagestrut\par\penalty-10000 }
+\def\clearpage{\gotex@clearpagestrut\par\penalty-10001 }
 % \cleardoublepage starts a page, and in TWOSIDE also leaves a blank one when the
 % next page would be even (LaTeX: \clearpage\if@twoside\ifodd\c@page\else
 % \hbox{}\newpage\fi\fi). The engine decides page numbers in the page builder and

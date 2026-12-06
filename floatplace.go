@@ -301,6 +301,20 @@ func allUrgent(fs []anchoredFloat) bool {
 	return true
 }
 
+// clearBarrierPenalty is the penalty \clearpage ends with: -\@Mi (latex.ltx
+// \clearpage: \newpage \write\m@ne{} \vbox{} \penalty -\@Mi). It is a forced break
+// like \newpage's -10000 and the one thing that tells the two apart.
+const clearBarrierPenalty = -10001
+
+// isClearBarrierAt reports whether list[i] is a \clearpage's closing penalty.
+func isClearBarrierAt(list []node, i int) bool {
+	if i < 0 || i >= len(list) {
+		return false
+	}
+	p, ok := list[i].(penaltyNode)
+	return ok && p.penalty <= clearBarrierPenalty
+}
+
 // anchoredFloat pairs a captured float with the text position it was written at.
 type anchoredFloat struct {
 	f  *floatNode
@@ -367,9 +381,47 @@ func (e *Engine) pagesWithFloats() []*boxNode {
 		pages = append(pages, e.assemblePage(vlist, len(pages)+1))
 	}
 
+	// flushDeferred puts the deferred floats on float pages at a \clearpage, as
+	// \@doclearpage's \@dofloats loop does before any later text (ltoutput.dtx): packed
+	// as many as fit a page (up to \totalnumber), the same packing the end-of-document
+	// flush uses below. It reports that the page limit was hit.
+	flushDeferred := func() (stop bool) {
+		for len(deferred) > 0 && len(pages) < maxPages {
+			var pageFloats []anchoredFloat
+			h := 0
+			for len(deferred) > 0 && len(pageFloats) < totalMax {
+				need := fh(deferred[0])
+				if len(pageFloats) > 0 {
+					need += e.floatSep()
+				}
+				if len(pageFloats) > 0 && h+need > vsize {
+					break
+				}
+				h += need
+				pageFloats = append(pageFloats, deferred[0])
+				deferred = deferred[1:]
+			}
+			emitFloatPage(pageFloats)
+		}
+		// The page cap is part of the loop condition, so no page past it is built.
+		stop = len(pages) >= maxPages
+		if stop {
+			e.notePageLimit()
+		}
+		return stop
+	}
+
 	for start < len(text) || len(deferred) > 0 || fi < len(floats) {
 		// Absorb every float whose anchor has been reached into the deferred queue.
-		for fi < len(floats) && floats[fi].at <= start {
+		//
+		// ⛔ AN `h` FLOAT ANCHORED EXACTLY AT THE PAGE START IS NOT YET LATE: it is the
+		// first thing on the page, \@addtocurcol tests it against the running column
+		// (ltoutput.dtx:4150-4182) and sets it here when it fits. Absorbing it queued
+		// it for the TOP of the page without that test (#985 review: 2308.07586). It
+		// stays for the here-test below, and the floats behind it wait for it, so the
+		// order of the queue holds.
+		for fi < len(floats) && floats[fi].at <= start &&
+			!(floats[fi].at == start && start < len(text) && canGoHere(floats[fi].f.place)) {
 			flTrace("absorbé: flottant %d, ancre %d <= start %d, haut %s, place %q",
 				fi, floats[fi].at, start, spToStr(fh(floats[fi])), floats[fi].f.place)
 			deferred = append(deferred, floats[fi])
@@ -606,7 +658,9 @@ func (e *Engine) pagesWithFloats() []*boxNode {
 		// began pushed every one of them a page later, and at the end of the document
 		// onto float pages of their own.
 		hereN, hereTfh := 0, 0 // floats set in this column and their \@textfloatsheight
-		for fi < len(floats) && floats[fi].at < end {
+		// A float written just before a \clearpage belongs to the page the \clearpage
+		// ends (its anchor is the barrier's own index), so it is tried here too.
+		for fi < len(floats) && (floats[fi].at < end || (floats[fi].at == end && isClearBarrierAt(text, end))) {
 			af := floats[fi]
 			fi++
 			// \@bitor\@currtype\@deferlist: a float may not overtake an earlier one
@@ -783,6 +837,23 @@ func (e *Engine) pagesWithFloats() []*boxNode {
 				e.notePageLimit()
 				break
 			}
+		}
+		if isClearBarrierAt(text, end) {
+			// ⛔ \clearpage IS A FLOAT BARRIER: \@doclearpage runs \@dofloats until
+			// \@deferlist is empty, so every float waiting goes onto float pages
+			// BEFORE any text that follows (ltoutput.dtx, \clearpage ... \@doclearpage).
+			// The text after it then starts a new page and is not allowed to swallow
+			// the barriers still ahead: each later \clearpage must end its own page, with
+			// the [h] float written between them set on it (#985 review, 2308.07586).
+			if flushDeferred() {
+				break
+			}
+			lim := end + 1
+			for lim < len(text) && !isClearBarrierAt(text, lim) {
+				lim++
+			}
+			start = skipDiscardable(text[:lim], end+1)
+			continue
 		}
 		next := skipDiscardable(text, end)
 		if next <= start {
