@@ -313,8 +313,19 @@ func TestRemapPrefixRootsAndUNC(t *testing.T) {
 			t.Errorf("remapPrefix(%q) = %q, want a refusal", spec, got)
 		}
 	}
-	if got, err := remapPrefix("/a=/x", "//srv/share/p"); err == nil {
-		t.Errorf("a UNC list path was remapped to %q", got)
+	// Each UNC refusal is asserted by its own message: without it the cleaned
+	// path would be drive-rooted and could otherwise match (OLD /srv/share) or
+	// be refused for the unrelated reason "not under OLD".
+	for _, c := range []struct{ spec, path string }{
+		{"//srv/share=/x", "/srv/share/p"}, // UNC OLD would clean to a matching /srv/share
+		{"/srv/share=//srv/x", "/srv/share/p"},
+		{"/a=/x", "//srv/share/p"}, // UNC list path
+		{"/srv/share=/x", "//srv/share/p"},
+	} {
+		got, err := remapPrefix(c.spec, c.path)
+		if err == nil || !strings.Contains(err.Error(), "UNC") {
+			t.Errorf("remapPrefix(%q, %q) = %q, %v; want a UNC refusal", c.spec, c.path, got, err)
+		}
 	}
 	if _, err := remapPrefix("C:/old=D:/new", "C:/old/p"); err != nil {
 		t.Errorf("a drive directory is a valid OLD: %v", err)
