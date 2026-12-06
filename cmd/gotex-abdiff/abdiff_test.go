@@ -246,6 +246,23 @@ func TestLoadCorpusPairsByPositionAndRefusesAMismatch(t *testing.T) {
 	}
 }
 
+func TestRemapPrefix(t *testing.T) {
+	for _, c := range []struct{ spec, in, want string }{
+		{"", "/a/b", "/a/b"},
+		{"/a/b=/x", "/a/b", "/x"},
+		{"/a/b=/x", "/a/b/c", "/x/c"},
+		{"/a/b/=/x/", "/a/b/c", "/x/c"},
+	} {
+		got, err := remapPrefix(c.spec, c.in)
+		if err != nil || got != c.want {
+			t.Errorf("remapPrefix(%q, %q) = %q, %v; want %q", c.spec, c.in, got, err, c.want)
+		}
+	}
+	if _, err := remapPrefix("/a/b=/x", "/a/bc/d"); err == nil {
+		t.Error("/a/bc is not under /a/b")
+	}
+}
+
 // A list written on another host drives a run here once -remap moves its root;
 // a path outside the old root, or a malformed spec, refuses instead of leaving a
 // path that points at the other machine.
@@ -269,9 +286,16 @@ func TestLoadCorpusRemap(t *testing.T) {
 	if len(got) != 1 || got[0].ID != "1234.5678" || got[0].Dir != filepath.Join(dir, "1234.5678") || got[0].RefPage != 7 {
 		t.Errorf("remapped corpus = %+v", got)
 	}
-	for _, bad := range []string{"/elsewhere=" + dir, "noequals", "=" + dir, "/Users/Shared/axc/work="} {
-		if _, err := loadCorpusRemap(list, refs, bad); err == nil {
-			t.Errorf("-remap %q was accepted", bad)
+	for bad, want := range map[string]string{
+		"/elsewhere=" + dir:              "list.txt line 1: -remap",
+		"noequals":                       "want OLD=NEW",
+		"=" + dir:                        "want OLD=NEW",
+		"/Users/Shared/axc/work=":        "want OLD=NEW",
+		"/Users/Shared/axc/work/1234=/x": "not under",
+	} {
+		_, err := loadCorpusRemap(list, refs, bad)
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("-remap %q: error %v, want one containing %q", bad, err, want)
 		}
 	}
 	if _, err := loadCorpus(list, refs); err == nil {
