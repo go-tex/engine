@@ -301,6 +301,61 @@ func TestRemapPrefixSeparators(t *testing.T) {
 	}
 }
 
+// A drive root as OLD would match every path on the drive, like "/"; UNC paths
+// are refused outright because cleaning would drop their leading "//".
+func TestRemapPrefixRootsAndUNC(t *testing.T) {
+	specs := []string{"C:/=/x", "C:=/x", "c:/=/x", "C:/.=/x", "//srv/share=/x", "/a=//srv/share"}
+	if filepath.Separator == '\\' {
+		specs = append(specs, `C:\=D:\new`, `\\srv\share=D:\new`, `C:\old=\\srv\share`)
+	}
+	for _, spec := range specs {
+		if got, err := remapPrefix(spec, "C:/old/p"); err == nil {
+			t.Errorf("remapPrefix(%q) = %q, want a refusal", spec, got)
+		}
+	}
+	if got, err := remapPrefix("/a=/x", "//srv/share/p"); err == nil {
+		t.Errorf("a UNC list path was remapped to %q", got)
+	}
+	if _, err := remapPrefix("C:/old=D:/new", "C:/old/p"); err != nil {
+		t.Errorf("a drive directory is a valid OLD: %v", err)
+	}
+	if !isDriveRoot("C:") || !isDriveRoot("z:") || isDriveRoot("C:/a") || isDriveRoot("1:") || isDriveRoot("/") {
+		t.Error("isDriveRoot misjudges")
+	}
+	if !isUNC("//a/b") || isUNC("/a/b") || isUNC("a//b") {
+		t.Error("isUNC misjudges")
+	}
+}
+
+// run drives both sides with the seams: a copy that fails (the compile stub
+// writes no PDF) must make run fail, not exit 0 with a half-kept folder.
+func TestRunReportsCopyErrors(t *testing.T) {
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, "p1"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	lp, rp := filepath.Join(root, "list.txt"), filepath.Join(root, "refs.txt")
+	if err := os.WriteFile(lp, []byte(filepath.Join(root, "p1")+"/main.tex\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(rp, []byte("1\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	oldB, oldC := buildSideFn, compileFn
+	defer func() { buildSideFn, compileFn = oldB, oldC }()
+	buildSideFn = func(repo, rev, out string) (string, error) { return "c0ffee", nil }
+	compileFn = func(bin, dir, texmf, out string, to time.Duration) (measurement, error) {
+		return measurement{Pages: 1}, nil // reports success but writes no PDF
+	}
+	err := run(lp, rp, root, "base", "head", "", time.Second, 3, false, filepath.Join(root, "out"), auditConfig{})
+	if err == nil {
+		t.Fatal("run exited clean although every PDF copy failed")
+	}
+	if err := run(lp, rp, root, "base", "head", "", time.Second, 3, false, "", auditConfig{}); err != nil {
+		t.Errorf("without -keep-pdfs the same run is clean: %v", err)
+	}
+}
+
 // -keep-pdfs with no -base is an error, never silently dropped.
 func TestCheckKeepMode(t *testing.T) {
 	if err := checkKeepMode("", "out"); err == nil {
@@ -350,6 +405,9 @@ func TestCheckUniqueIDs(t *testing.T) {
 	err := checkUniqueIDs(ps, "out")
 	if err == nil || !strings.Contains(err.Error(), "/x/a") || !strings.Contains(err.Error(), "/y/a") {
 		t.Errorf("duplicate id: %v", err)
+	}
+	if err := checkUniqueIDs([]Paper{{ID: "P1", Dir: "/x/P1"}, {ID: "p1", Dir: "/y/p1"}}, "out"); err == nil {
+		t.Error("ids differing only in case share a file on APFS and NTFS")
 	}
 	if err := checkUniqueIDs(ps, ""); err != nil {
 		t.Errorf("without -keep-pdfs ids may repeat: %v", err)

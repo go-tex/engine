@@ -27,10 +27,13 @@
 //
 //   - -remap OLD=NEW rewrites the leading directory of every -list path. OLD,
 //     NEW and each path are cleaned first (".." resolved), a path not under OLD
-//     is an error, and OLD of "/" is refused.
+//     is an error, and OLD of "/" or of a drive root (C:\) is refused. UNC
+//     paths (\\server\share, or //server/share) are refused outright, in the
+//     spec and in the list, because cleaning would drop their leading "\\".
 //   - -keep-pdfs DIR keeps both sides' PDFs as DIR/base/<id>.pdf and
 //     DIR/head/<id>.pdf. It needs an A/B run (an error with -base ""), refuses
-//     a corpus with a duplicate id, and removes the <id>.pdf of a side that
+//     a corpus with a duplicate id (compared ignoring case, as macOS and
+//     Windows disks fold it), and removes the <id>.pdf of a side that
 //     failed, so a file from an earlier run never passes for this one's. Other
 //     files already in DIR stay.
 //
@@ -50,6 +53,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/go-tex/engine/cmd/internal/loadguard"
@@ -126,12 +130,14 @@ func checkUniqueIDs(papers []Paper, keepDir string) error {
 	if keepDir == "" {
 		return nil
 	}
+	// Compared case-folded: APFS and NTFS fold case, so P1.pdf and p1.pdf are one file.
 	seen := make(map[string]string, len(papers))
 	for _, p := range papers {
-		if prev, dup := seen[p.ID]; dup {
-			return fmt.Errorf("-keep-pdfs: papers %s and %s share the id %q, so one PDF would overwrite the other", prev, p.Dir, p.ID)
+		key := strings.ToLower(p.ID)
+		if prev, dup := seen[key]; dup {
+			return fmt.Errorf("-keep-pdfs: papers %s and %s share the id %q (compared ignoring case), so one PDF would overwrite the other", prev, p.Dir, p.ID)
 		}
-		seen[p.ID] = p.Dir
+		seen[key] = p.Dir
 	}
 	return nil
 }
@@ -153,6 +159,13 @@ func keepPDF(src, dir, id string) error {
 	return errors.Join(mkErr, os.WriteFile(filepath.Join(dir, id+".pdf"), b, 0o644))
 }
 
+// Seams so a test can drive run end to end without building two revisions and
+// compiling real papers; production uses the real functions.
+var (
+	buildSideFn = buildSide
+	compileFn   = compileAndMeasure
+)
+
 func run(list, refs, repo, base, head, texmf string, timeout time.Duration, top int, keep bool, keepDir string, audit auditConfig) error {
 	papers, err := loadAudited(os.Stdout, list, refs, audit)
 	if err != nil {
@@ -169,11 +182,11 @@ func run(list, refs, repo, base, head, texmf string, timeout time.Duration, top 
 
 	baseBin := filepath.Join(work, "gotex-base")
 	headBin := filepath.Join(work, "gotex-head")
-	baseCommit, err := buildSide(repo, base, baseBin)
+	baseCommit, err := buildSideFn(repo, base, baseBin)
 	if err != nil {
 		return err
 	}
-	headCommit, err := buildSide(repo, head, headBin)
+	headCommit, err := buildSideFn(repo, head, headBin)
 	if err != nil {
 		return err
 	}
@@ -197,8 +210,8 @@ func run(list, refs, repo, base, head, texmf string, timeout time.Duration, top 
 	results := make([]result, 0, len(papers))
 	for i, p := range papers {
 		r := result{paper: p}
-		r.base, r.baseErr = compileAndMeasure(baseBin, p.Dir, texmf, filepath.Join(work, "b.pdf"), timeout)
-		r.head, r.headErr = compileAndMeasure(headBin, p.Dir, texmf, filepath.Join(work, "h.pdf"), timeout)
+		r.base, r.baseErr = compileFn(baseBin, p.Dir, texmf, filepath.Join(work, "b.pdf"), timeout)
+		r.head, r.headErr = compileFn(headBin, p.Dir, texmf, filepath.Join(work, "h.pdf"), timeout)
 		keepErrs = errors.Join(keepErrs, keepSides(work, keepDir, r))
 		results = append(results, r)
 		progress(i+1, len(papers))

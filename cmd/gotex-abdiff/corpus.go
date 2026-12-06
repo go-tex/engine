@@ -57,11 +57,17 @@ func remapPrefix(spec, path string) (string, error) {
 	if !ok || oldP == "" || newP == "" {
 		return "", fmt.Errorf("-remap %q: want OLD=NEW with both non-empty", spec)
 	}
+	if isUNC(oldP) || isUNC(newP) {
+		return "", fmt.Errorf("-remap %q: UNC paths (\\\\server\\share) are not supported; map the share to a drive or a mount point", spec)
+	}
 	oldP, newP = pathpkg.Clean(filepath.ToSlash(oldP)), pathpkg.Clean(filepath.ToSlash(newP))
-	if oldP == "/" {
-		return "", fmt.Errorf("-remap %q: OLD must name a directory, not the filesystem root (it would match every path)", spec)
+	if oldP == "/" || isDriveRoot(oldP) {
+		return "", fmt.Errorf("-remap %q: OLD must name a directory, not a filesystem or drive root (it would match every path)", spec)
 	}
 	orig := path
+	if isUNC(path) {
+		return "", fmt.Errorf("-remap %q: corpus path %s is a UNC path, which is not supported", spec, orig)
+	}
 	path = pathpkg.Clean(filepath.ToSlash(path))
 	if path == oldP {
 		return filepath.FromSlash(newP), nil
@@ -70,6 +76,21 @@ func remapPrefix(spec, path string) (string, error) {
 		return filepath.FromSlash(pathpkg.Join(newP, rest)), nil
 	}
 	return "", fmt.Errorf("-remap %q: corpus path %s is not under %s", spec, orig, oldP)
+}
+
+// isUNC reports whether p starts with two separators of either kind. path.Clean
+// would collapse that prefix into one slash and turn \\srv\share\x into the
+// drive-rooted \srv\share\x, so such a path is refused rather than cleaned.
+func isUNC(p string) bool {
+	p = filepath.ToSlash(p)
+	// "//" alone is only the root, spelled oddly; the root refusal names it.
+	return strings.HasPrefix(p, "//") && strings.Trim(p, "/") != ""
+}
+
+// isDriveRoot reports whether p, already slash-cleaned, is a bare drive letter
+// ("C:", which is what path.Clean makes of "C:/" and "C:\").
+func isDriveRoot(p string) bool {
+	return len(p) == 2 && p[1] == ':' && (p[0]|0x20 >= 'a' && p[0]|0x20 <= 'z')
 }
 
 // loadCorpusRemap is loadCorpus with every list path passed through remapPrefix.
