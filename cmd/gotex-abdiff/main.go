@@ -66,6 +66,7 @@ func main() {
 	refpdf := flag.String("refpdf", "", "directory of the reference PDFs (<paper id>.pdf): audited for the hyperref pdfTeX-driver leak and a junk first page, and the corrupt ones are left out of the totals")
 	includeBad := flag.Bool("include-unusable", false, "score the references -refpdf found corrupt anyway")
 	remap := flag.String("remap", "", "OLD=NEW: rewrite the leading directory of every -list path, so a list written on another host drives a run on a machine holding a copy of the papers")
+	keepPDFs := flag.String("keep-pdfs", "", "directory to keep both sides' PDFs in, as <dir>/base/<id>.pdf and <dir>/head/<id>.pdf (A/B only)")
 	flag.Parse()
 	audit := auditConfig{Dir: *refpdf, Include: *includeBad, Remap: *remap}
 	if *list == "" || *refs == "" {
@@ -91,13 +92,26 @@ func main() {
 		}
 		return
 	}
-	if err := run(*list, *refs, *repo, *base, *head, *texmf, *timeout, *top, *keep, audit); err != nil {
+	if err := run(*list, *refs, *repo, *base, *head, *texmf, *timeout, *top, *keep, *keepPDFs, audit); err != nil {
 		fmt.Fprintln(os.Stderr, "gotex-abdiff:", err)
 		os.Exit(1)
 	}
 }
 
-func run(list, refs, repo, base, head, texmf string, timeout time.Duration, top int, keep bool, audit auditConfig) error {
+// keepPDF copies the PDF just produced for paper id into dir/<id>.pdf, so a
+// reviewer can diff the two sides afterwards.
+func keepPDF(src, dir, id string) error {
+	b, err := os.ReadFile(src)
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(dir, id+".pdf"), b, 0o644)
+}
+
+func run(list, refs, repo, base, head, texmf string, timeout time.Duration, top int, keep bool, keepDir string, audit auditConfig) error {
 	papers, err := loadAudited(os.Stdout, list, refs, audit)
 	if err != nil {
 		return err
@@ -139,6 +153,19 @@ func run(list, refs, repo, base, head, texmf string, timeout time.Duration, top 
 		r := result{paper: p}
 		r.base, r.baseErr = compileAndMeasure(baseBin, p.Dir, texmf, filepath.Join(work, "b.pdf"), timeout)
 		r.head, r.headErr = compileAndMeasure(headBin, p.Dir, texmf, filepath.Join(work, "h.pdf"), timeout)
+		if keepDir != "" {
+			for _, k := range []struct {
+				src, side string
+				err       error
+			}{{filepath.Join(work, "b.pdf"), "base", r.baseErr}, {filepath.Join(work, "h.pdf"), "head", r.headErr}} {
+				if k.err != nil {
+					continue
+				}
+				if err := keepPDF(k.src, filepath.Join(keepDir, k.side), p.ID); err != nil {
+					return err
+				}
+			}
+		}
 		results = append(results, r)
 		progress(i+1, len(papers))
 	}

@@ -303,6 +303,25 @@ func TestLoadCorpusRemap(t *testing.T) {
 	}
 }
 
+// -keep-pdfs: the bytes of the compiled PDF land under <dir>/<side>/<id>.pdf.
+func TestKeepPDF(t *testing.T) {
+	src := filepath.Join(t.TempDir(), "b.pdf")
+	if err := os.WriteFile(src, []byte("%PDF-x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	dst := filepath.Join(t.TempDir(), "keep", "base")
+	if err := keepPDF(src, dst, "1234.5678"); err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(filepath.Join(dst, "1234.5678.pdf"))
+	if err != nil || string(got) != "%PDF-x" {
+		t.Errorf("kept pdf = %q, %v", got, err)
+	}
+	if err := keepPDF(filepath.Join(dst, "missing.pdf"), dst, "x"); err == nil {
+		t.Error("a missing source must be an error")
+	}
+}
+
 // ⛔ A paper that failed on one side must stop the verdict, not quietly leave the
 // population. Scoring the rest is available, but only on purpose.
 func TestReportRefusesToScoreALostPaper(t *testing.T) {
