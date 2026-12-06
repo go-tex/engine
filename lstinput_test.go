@@ -183,5 +183,9 @@ func TestLstinputlistingMissingEmptyAndOutOfRange(t *testing.T) {
 		if got := mvlText(e.mvl); got != "Z" {
 			t.Errorf("%s: text = %q, want Z", name, got)
 		}
+		// An empty selection must not leave a blank code line behind: only Z's line.
+		if n := len(mvlBoxes(e.mvl)); n != 1 {
+			t.Errorf("%s: %d line boxes, want 1 (just Z)", name, n)
+		}
 	}
 }
