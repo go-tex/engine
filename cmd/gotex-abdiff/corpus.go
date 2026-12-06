@@ -6,6 +6,7 @@ package main
 import (
 	"fmt"
 	"os"
+	pathpkg "path"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -41,22 +42,34 @@ func loadCorpus(listPath, refsPath string) ([]Paper, error) {
 // an error rather than a path left pointing at the other machine. An empty spec
 // changes nothing. This is what lets a list written on one host (absolute
 // /Users/Shared/... paths) drive a run on another one that holds a copy.
+//
+// All three of OLD, NEW and the path are cleaned (separators made "/", then
+// path.Clean) BEFORE matching, so "/a/b/../../etc" is judged as "/etc" and
+// refused for OLD=/a/b; a result therefore never climbs out of NEW. OLD of "/"
+// is refused: it would match every absolute path and contain nothing. On
+// Windows a backslash spelling of any of them works, and the result uses the
+// platform's separators.
 func remapPrefix(spec, path string) (string, error) {
 	if spec == "" {
 		return path, nil
 	}
 	oldP, newP, ok := strings.Cut(spec, "=")
-	oldP = strings.TrimRight(oldP, "/")
 	if !ok || oldP == "" || newP == "" {
 		return "", fmt.Errorf("-remap %q: want OLD=NEW with both non-empty", spec)
 	}
+	oldP, newP = pathpkg.Clean(filepath.ToSlash(oldP)), pathpkg.Clean(filepath.ToSlash(newP))
+	if oldP == "/" {
+		return "", fmt.Errorf("-remap %q: OLD must name a directory, not the filesystem root (it would match every path)", spec)
+	}
+	orig := path
+	path = pathpkg.Clean(filepath.ToSlash(path))
 	if path == oldP {
-		return newP, nil
+		return filepath.FromSlash(newP), nil
 	}
 	if rest, found := strings.CutPrefix(path, oldP+"/"); found {
-		return strings.TrimRight(newP, "/") + "/" + rest, nil
+		return filepath.FromSlash(pathpkg.Join(newP, rest)), nil
 	}
-	return "", fmt.Errorf("-remap %q: corpus path %s is not under %s", spec, path, oldP)
+	return "", fmt.Errorf("-remap %q: corpus path %s is not under %s", spec, orig, oldP)
 }
 
 // loadCorpusRemap is loadCorpus with every list path passed through remapPrefix.
@@ -81,10 +94,8 @@ func loadCorpusRemap(listPath, refsPath, remap string) ([]Paper, error) {
 		if err != nil {
 			return nil, fmt.Errorf("%s line %d: %w", listPath, i+1, err)
 		}
-		dir := strings.TrimSuffix(strings.TrimSuffix(l, "main.tex"), "/")
-		for strings.HasSuffix(dir, "/") {
-			dir = strings.TrimSuffix(dir, "/")
-		}
+		// A remapped path carries the platform's separator, so trim both.
+		dir := strings.TrimRight(strings.TrimSuffix(l, "main.tex"), "/"+string(filepath.Separator))
 		n, err := strconv.Atoi(refs[i])
 		if err != nil {
 			return nil, fmt.Errorf("%s line %d: reference page count %q is not a number", refsPath, i+1, refs[i])
