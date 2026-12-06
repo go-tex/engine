@@ -510,7 +510,19 @@ func (e *Engine) doNocite() { e.recordCites(splitComma(e.readBraceName())) }
 
 // doBibliographyStyle accepts \bibliographystyle{name}. Only a plain-ish style is
 // modelled; the name is recorded but does not change the output.
-func (e *Engine) doBibliographyStyle() { e.bibStyle = e.readBraceName() }
+//
+// It also does what LaTeX's \bibliographystyle does, which is to write
+// \bibstyle{name} to the .aux (latex.ltx \bibliographystyle). That line is the ONLY
+// way natbib learns the style: its \bibstyle@plainnat sets square brackets, and the
+// next pass replays the line before \begin{document} (natbib.sty:232, 288). Without
+// it every \citep of a plainnat document printed round brackets, shifting the line
+// breaks and so the pagination of 2204.01369 from page 4 on.
+func (e *Engine) doBibliographyStyle() {
+	e.bibStyle = e.readBraceName()
+	// \csname, not \@auxout: pushString tokenises at the CURRENT catcodes, where @
+	// is not a letter in a document body.
+	e.pushTeX(`\immediate\write\csname @auxout\endcsname{\string\bibstyle{` + e.bibStyle + `}}`)
+}
 
 // doCitep implements natbib's \citep{k}: a bracketed, comma-joined number list —
 // identical output to \cite in this numeric model.
