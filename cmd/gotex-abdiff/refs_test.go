@@ -148,3 +148,36 @@ func TestLoadAuditedWritesTheBlockAndDropsThem(t *testing.T) {
 		t.Errorf("an empty reference directory: %v", err)
 	}
 }
+
+// -remap reaches the corpus through the one production path, loadAudited: a list
+// naming another host's root only resolves when cfg.Remap moves it.
+func TestLoadAuditedAppliesRemap(t *testing.T) {
+	dir, papers := refDir(t)
+	root := t.TempDir()
+	var list, refs strings.Builder
+	for _, p := range papers {
+		if err := os.Mkdir(filepath.Join(root, p.ID), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		list.WriteString("/other-host/corpus/" + p.ID + "/main.tex\n")
+		refs.WriteString("3\n")
+	}
+	lp, rp := filepath.Join(root, "list.txt"), filepath.Join(root, "refs.txt")
+	if err := os.WriteFile(lp, []byte(list.String()), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(rp, []byte(refs.String()), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	if _, err := loadAudited(&out, lp, rp, auditConfig{Dir: dir}); err == nil {
+		t.Fatal("without Remap the other host's paths must not resolve")
+	}
+	got, err := loadAudited(&out, lp, rp, auditConfig{Dir: dir, Remap: "/other-host/corpus=" + root})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0].ID != "good" || got[0].Dir != filepath.Join(root, "good") {
+		t.Errorf("remapped papers = %+v", got)
+	}
+}

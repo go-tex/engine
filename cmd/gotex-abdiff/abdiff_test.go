@@ -12,6 +12,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/go-pdfkit/pdfkit"
 )
@@ -262,6 +263,112 @@ func TestRemapPrefix(t *testing.T) {
 	if _, err := remapPrefix("/a/b=/x", "/a/bc/d"); err == nil {
 		t.Error("/a/bc is not under /a/b")
 	}
+	// ".." is resolved BEFORE matching: this path leaves /a/b and must be refused,
+	// not mapped to /x/../../etc.
+	for _, in := range []string{"/a/b/../../etc", "/a/b/../c", "/a/b/c/../../../d"} {
+		if got, err := remapPrefix("/a/b=/x", in); err == nil {
+			t.Errorf("remapPrefix(%q) = %q, want a refusal", in, got)
+		}
+	}
+	// a ".." that stays inside OLD is fine and is resolved
+	if got, err := remapPrefix("/a/b=/x", "/a/b/c/../d"); err != nil || got != filepath.FromSlash("/x/d") {
+		t.Errorf("inner .. = %q, %v; want /x/d", got, err)
+	}
+	// ".." in OLD or NEW is resolved too
+	if got, err := remapPrefix("/a/z/../b=/x/y/..", "/a/b/c"); err != nil || got != filepath.FromSlash("/x/c") {
+		t.Errorf("spec with .. = %q, %v; want /x/c", got, err)
+	}
+	// OLD = "/" would match every path: refused with its own message
+	for _, spec := range []string{"/=/x", "//=/x", "/a/..=/x"} {
+		if _, err := remapPrefix(spec, "/a/b"); err == nil || !strings.Contains(err.Error(), "root") {
+			t.Errorf("remapPrefix(%q): %v, want a refusal naming the root", spec, err)
+		}
+	}
+}
+
+// Backslash spellings are matched with the platform's separator rules.
+func TestRemapPrefixSeparators(t *testing.T) {
+	if filepath.Separator != '\\' {
+		t.Skip("backslash is a separator on Windows only")
+	}
+	got, err := remapPrefix(`C:\old\=D:\new\`, `C:\old\p\main.tex`)
+	if err != nil || got != `D:\new\p\main.tex` {
+		t.Errorf("got %q, %v", got, err)
+	}
+}
+
+// -keep-pdfs with no -base is an error, never silently dropped.
+func TestCheckKeepMode(t *testing.T) {
+	if err := checkKeepMode("", "out"); err == nil {
+		t.Error("rank mode with -keep-pdfs was accepted")
+	}
+	for _, c := range [][2]string{{"", ""}, {"main", ""}, {"main", "out"}} {
+		if err := checkKeepMode(c[0], c[1]); err != nil {
+			t.Errorf("checkKeepMode(%q, %q) = %v", c[0], c[1], err)
+		}
+	}
+}
+
+// rank refuses -keep-pdfs before it reads or builds anything.
+func TestRankRefusesKeepPDFs(t *testing.T) {
+	err := rank("no-such-list", "no-such-refs", ".", "HEAD", "", time.Second, 3, "out", auditConfig{})
+	if err == nil || !strings.Contains(err.Error(), "-keep-pdfs") {
+		t.Errorf("rank with -keep-pdfs: %v", err)
+	}
+}
+
+// run refuses a corpus with a duplicate id under -keep-pdfs before building
+// either side.
+func TestRunRefusesDuplicateIDs(t *testing.T) {
+	root := t.TempDir()
+	var list strings.Builder
+	for _, d := range []string{"x/p1", "y/p1"} {
+		if err := os.MkdirAll(filepath.Join(root, d), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		list.WriteString(filepath.Join(root, d) + "/main.tex\n")
+	}
+	lp, rp := filepath.Join(root, "list.txt"), filepath.Join(root, "refs.txt")
+	if err := os.WriteFile(lp, []byte(list.String()), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(rp, []byte("1\n1\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	err := run(lp, rp, root, "base", "head", "", time.Second, 3, false, filepath.Join(root, "out"), auditConfig{})
+	if err == nil || !strings.Contains(err.Error(), "share the id") {
+		t.Errorf("run with duplicate ids: %v", err)
+	}
+}
+
+func TestCheckUniqueIDs(t *testing.T) {
+	ps := []Paper{{ID: "a", Dir: "/x/a"}, {ID: "b", Dir: "/x/b"}, {ID: "a", Dir: "/y/a"}}
+	err := checkUniqueIDs(ps, "out")
+	if err == nil || !strings.Contains(err.Error(), "/x/a") || !strings.Contains(err.Error(), "/y/a") {
+		t.Errorf("duplicate id: %v", err)
+	}
+	if err := checkUniqueIDs(ps, ""); err != nil {
+		t.Errorf("without -keep-pdfs ids may repeat: %v", err)
+	}
+	if err := checkUniqueIDs(ps[:2], "out"); err != nil {
+		t.Errorf("distinct ids refused: %v", err)
+	}
+}
+
+// A copy error is part of run's result, next to the report's own.
+func TestVerdictKeepsCopyErrors(t *testing.T) {
+	boom := errors.New("copy failed")
+	var out bytes.Buffer
+	err := verdict(&out, []result{{paper: Paper{ID: "p", RefPage: 3}, base: measurement{Pages: 3}, head: measurement{Pages: 3}}}, 5, false, boom)
+	if !errors.Is(err, boom) {
+		t.Errorf("verdict dropped the copy error: %v", err)
+	}
+	if out.Len() == 0 {
+		t.Error("the report was not written")
+	}
+	if err := verdict(&out, []result{{paper: Paper{ID: "p", RefPage: 3}, base: measurement{Pages: 3}, head: measurement{Pages: 3}}}, 5, false, nil); err != nil {
+		t.Errorf("clean run: %v", err)
+	}
 }
 
 // A list written on another host drives a run here once -remap moves its root;
@@ -356,11 +463,36 @@ func TestKeepSides(t *testing.T) {
 		t.Error("a head that failed to compile must not be kept")
 	}
 	r.headErr, r.baseErr = nil, errors.New("compile failed")
+	// a stale base PDF from an earlier run must go when this run's base failed
 	if err := keepSides(work, keep, r); err != nil {
 		t.Fatal(err)
 	}
 	if b, err := os.ReadFile(filepath.Join(keep, "head", "p1.pdf")); err != nil || string(b) != "h.pdf" {
 		t.Errorf("head kept = %q, %v", b, err)
+	}
+	if _, err := os.Stat(filepath.Join(keep, "base", "p1.pdf")); err == nil {
+		t.Error("a base that failed to compile must not be kept, and its stale file must be removed")
+	}
+	// the stale head file goes too when head fails
+	r.headErr = errors.New("compile failed")
+	if err := keepSides(work, keep, r); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(keep, "head", "p1.pdf")); err == nil {
+		t.Error("stale head file survived a failed head")
+	}
+	r.headErr = nil
+	// a stale file that cannot be removed is an error, not a silent leftover
+	stale := filepath.Join(keep, "base", "p1.pdf")
+	if err := os.MkdirAll(filepath.Join(stale, "d"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	r.baseErr = errors.New("compile failed")
+	if err := keepSides(work, keep, r); err == nil {
+		t.Error("an unremovable stale PDF was ignored")
+	}
+	if err := os.RemoveAll(stale); err != nil {
+		t.Fatal(err)
 	}
 	r.baseErr = nil
 	if err := keepSides(filepath.Join(work, "nowhere"), keep, r); err == nil {

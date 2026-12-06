@@ -23,6 +23,17 @@
 //     corpus list BY POSITION; read as a map they match nothing, and the result
 //     "0 exact, Σ 0" looks like a perfect score (corpus.go).
 //
+// Two flags serve a run on a host other than the one the list was written on:
+//
+//   - -remap OLD=NEW rewrites the leading directory of every -list path. OLD,
+//     NEW and each path are cleaned first (".." resolved), a path not under OLD
+//     is an error, and OLD of "/" is refused.
+//   - -keep-pdfs DIR keeps both sides' PDFs as DIR/base/<id>.pdf and
+//     DIR/head/<id>.pdf. It needs an A/B run (an error with -base ""), refuses
+//     a corpus with a duplicate id, and removes the <id>.pdf of a side that
+//     failed, so a file from an earlier run never passes for this one's. Other
+//     files already in DIR stay.
+//
 // Example:
 //
 //	GOWORK=off go run ./cmd/gotex-abdiff \
@@ -87,7 +98,7 @@ func main() {
 	}
 	fmt.Println(loadguard.Banner(load, *underLoad))
 	if *base == "" {
-		if err := rank(*list, *refs, *repo, *head, *texmf, *timeout, *top, audit); err != nil {
+		if err := rank(*list, *refs, *repo, *head, *texmf, *timeout, *top, *keepPDFs, audit); err != nil {
 			fmt.Fprintln(os.Stderr, "gotex-abdiff:", err)
 			os.Exit(1)
 		}
@@ -97,6 +108,38 @@ func main() {
 		fmt.Fprintln(os.Stderr, "gotex-abdiff:", err)
 		os.Exit(1)
 	}
+}
+
+// checkKeepMode refuses -keep-pdfs in rank mode (-base ""): there is one side
+// and no pair to diff, so an explicit request must fail rather than be dropped.
+func checkKeepMode(base, keepDir string) error {
+	if base == "" && keepDir != "" {
+		return errors.New("-keep-pdfs needs an A/B run: it keeps both sides, and with an empty -base there is only one")
+	}
+	return nil
+}
+
+// checkUniqueIDs refuses a corpus in which two papers share an id when PDFs are
+// kept: <id>.pdf would be written twice and the second would silently replace
+// the first.
+func checkUniqueIDs(papers []Paper, keepDir string) error {
+	if keepDir == "" {
+		return nil
+	}
+	seen := make(map[string]string, len(papers))
+	for _, p := range papers {
+		if prev, dup := seen[p.ID]; dup {
+			return fmt.Errorf("-keep-pdfs: papers %s and %s share the id %q, so one PDF would overwrite the other", prev, p.Dir, p.ID)
+		}
+		seen[p.ID] = p.Dir
+	}
+	return nil
+}
+
+// verdict is the end of run: the report, then any failed copy. A failed copy is
+// reported AFTER the verdict, never instead of it, and never dropped.
+func verdict(w io.Writer, results []result, top int, keep bool, keepErrs error) error {
+	return errors.Join(report(w, results, top, keep), keepErrs)
 }
 
 // keepPDF copies the PDF just produced for paper id into dir/<id>.pdf, so a
@@ -113,6 +156,9 @@ func keepPDF(src, dir, id string) error {
 func run(list, refs, repo, base, head, texmf string, timeout time.Duration, top int, keep bool, keepDir string, audit auditConfig) error {
 	papers, err := loadAudited(os.Stdout, list, refs, audit)
 	if err != nil {
+		return err
+	}
+	if err := checkUniqueIDs(papers, keepDir); err != nil {
 		return err
 	}
 	work, err := os.MkdirTemp("", "abdiff-")
@@ -158,23 +204,31 @@ func run(list, refs, repo, base, head, texmf string, timeout time.Duration, top 
 		progress(i+1, len(papers))
 	}
 	progressDone()
-	// A failed copy is reported AFTER the verdict, never instead of it.
-	return errors.Join(report(os.Stdout, results, top, keep), keepErrs)
+	return verdict(os.Stdout, results, top, keep, keepErrs)
 }
 
 // keepSides keeps the PDF of each side of r that compiled, under keepDir/base
-// and keepDir/head; an empty keepDir keeps nothing. A side that failed is
-// skipped: its file in work is the previous paper's.
+// and keepDir/head; an empty keepDir keeps nothing. A side that failed has no
+// output in work (compileAndMeasure removes it first), so nothing is copied, and
+// the <id>.pdf an EARLIER run left in keepDir is removed: a stale PDF would be
+// diffed against a fresh one and read as this run's evidence.
 func keepSides(work, keepDir string, r result) error {
 	if keepDir == "" {
 		return nil
 	}
 	var errs error
-	if r.baseErr == nil {
-		errs = errors.Join(errs, keepPDF(filepath.Join(work, "b.pdf"), filepath.Join(keepDir, "base"), r.paper.ID))
-	}
-	if r.headErr == nil {
-		errs = errors.Join(errs, keepPDF(filepath.Join(work, "h.pdf"), filepath.Join(keepDir, "head"), r.paper.ID))
+	for _, s := range []struct {
+		name, file string
+		err        error
+	}{{"base", "b.pdf", r.baseErr}, {"head", "h.pdf", r.headErr}} {
+		dir := filepath.Join(keepDir, s.name)
+		if s.err != nil {
+			if err := os.Remove(filepath.Join(dir, r.paper.ID+".pdf")); err != nil && !errors.Is(err, os.ErrNotExist) {
+				errs = errors.Join(errs, err)
+			}
+			continue
+		}
+		errs = errors.Join(errs, keepPDF(filepath.Join(work, s.file), dir, r.paper.ID))
 	}
 	return errs
 }
@@ -190,7 +244,10 @@ func keepSides(work, keepDir string, r result) error {
 // ⛔ A paper that produces no readable PDF is listed FIRST, with its error, and
 // is not scored. It is worse than any page deviation and it must not vanish into
 // a total.
-func rank(list, refs, repo, head, texmf string, timeout time.Duration, top int, audit auditConfig) error {
+func rank(list, refs, repo, head, texmf string, timeout time.Duration, top int, keepDir string, audit auditConfig) error {
+	if err := checkKeepMode("", keepDir); err != nil {
+		return err
+	}
 	papers, err := loadAudited(os.Stdout, list, refs, audit)
 	if err != nil {
 		return err
