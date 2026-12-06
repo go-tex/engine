@@ -246,6 +246,39 @@ func TestLoadCorpusPairsByPositionAndRefusesAMismatch(t *testing.T) {
 	}
 }
 
+// A list written on another host drives a run here once -remap moves its root;
+// a path outside the old root, or a malformed spec, refuses instead of leaving a
+// path that points at the other machine.
+func TestLoadCorpusRemap(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.Mkdir(filepath.Join(dir, "1234.5678"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	list := filepath.Join(dir, "list.txt")
+	if err := os.WriteFile(list, []byte("/Users/Shared/axc/work/1234.5678//main.tex\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	refs := filepath.Join(dir, "refs.txt")
+	if err := os.WriteFile(refs, []byte("7\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	got, err := loadCorpusRemap(list, refs, "/Users/Shared/axc/work/="+dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0].ID != "1234.5678" || got[0].Dir != filepath.Join(dir, "1234.5678") || got[0].RefPage != 7 {
+		t.Errorf("remapped corpus = %+v", got)
+	}
+	for _, bad := range []string{"/elsewhere=" + dir, "noequals", "=" + dir, "/Users/Shared/axc/work="} {
+		if _, err := loadCorpusRemap(list, refs, bad); err == nil {
+			t.Errorf("-remap %q was accepted", bad)
+		}
+	}
+	if _, err := loadCorpus(list, refs); err == nil {
+		t.Error("without -remap the foreign path must not resolve")
+	}
+}
+
 // ⛔ A paper that failed on one side must stop the verdict, not quietly leave the
 // population. Scoring the rest is available, but only on purpose.
 func TestReportRefusesToScoreALostPaper(t *testing.T) {

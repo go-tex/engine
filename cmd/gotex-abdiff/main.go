@@ -65,8 +65,9 @@ func main() {
 	underLoad := flag.String("under-load", "", "measure even on a busy machine; the reason is STAMPED into the report")
 	refpdf := flag.String("refpdf", "", "directory of the reference PDFs (<paper id>.pdf): audited for the hyperref pdfTeX-driver leak and a junk first page, and the corrupt ones are left out of the totals")
 	includeBad := flag.Bool("include-unusable", false, "score the references -refpdf found corrupt anyway")
+	remap := flag.String("remap", "", "OLD=NEW: rewrite the leading directory of every -list path, so a list written on another host drives a run on a machine holding a copy of the papers")
 	flag.Parse()
-	audit := auditConfig{Dir: *refpdf, Include: *includeBad}
+	audit := auditConfig{Dir: *refpdf, Include: *includeBad, Remap: *remap}
 	if *list == "" || *refs == "" {
 		fmt.Fprintln(os.Stderr, "gotex-abdiff: -list and -refs are required")
 		os.Exit(2)
