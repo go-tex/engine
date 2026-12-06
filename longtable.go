@@ -47,9 +47,104 @@ func (e *Engine) doLongtable() {
 	// Scoped, so a longtable inside a figure cannot leave "table" behind.
 	e.beginGroup()
 	e.define("@captype", &meaning{kind: mMacro, body: stringToToks("table")}, false)
-	box := e.buildTabularBox(aligns, pwidths, vrules, longtableRows(items))
+	// The caption is taken from the rows that survive longtableRows: a \caption in
+	// a dropped duplicate \endhead / \endfoot group is not printed.
+	items, capToks := longtableCaption(longtableRows(items))
+	if capToks != nil {
+		e.endParagraph()
+		e.execToks(e.longtableCaptionToks(capToks))
+	}
+	box := e.buildTabularBox(aligns, pwidths, vrules, items)
 	e.endGroup()
 	e.placeSplit(box)
+}
+
+// longtableCaption takes a leading \caption row out of a longtable body and
+// returns the body without it, with the caption's tokens (nil when the first row
+// is not a caption). Left in the body the caption is a cell of column 1, set on
+// one unwrapped line as wide as the text; longtable.sty never does that.
+func longtableCaption(items []tabItem) ([]tabItem, []tok) {
+	for i, it := range items {
+		if it.ltmark != "" || it.hline || it.cline || it.brule || it.bcmid || it.noalign {
+			continue
+		}
+		if len(it.cells) == 0 {
+			return items, nil
+		}
+		cell := it.cells[0]
+		for len(cell) > 0 && !cell[0].cs_ && cell[0].cat == catSpace {
+			cell = cell[1:]
+		}
+		if len(cell) == 0 || !cell[0].cs_ || cell[0].cs != "caption" {
+			return items, nil
+		}
+		for _, c := range it.cells[1:] {
+			if len(c) > 0 {
+				return items, nil
+			}
+		}
+		out := append(append([]tabItem(nil), items[:i]...), items[i+1:]...)
+		return out, cell
+	}
+	return items, nil
+}
+
+// longtableCaptionToks is longtable.sty's \LT@makecaption (longtable.dtx, read
+// from latex3/latex2e required/tools):
+//
+//	\LT@mcol\LT@cols c{\hbox to\z@{\hss\parbox[t]\LTcapwidth{%
+//	  \reset@font \sbox\@tempboxa{#1{#2: }#3}%
+//	  \ifdim\wd\@tempboxa>\hsize #1{#2: }#3\else
+//	    \hbox to\hsize{\hfil\box\@tempboxa\hfil}\fi
+//	  \endgraf\vskip\baselineskip}\hss}}
+//
+// with \newdimen\LTcapwidth \LTcapwidth=4in. The caption is a [t] parbox of
+// \LTcapwidth, centred on the table, followed by one \baselineskip. The engine's
+// own \caption supplies the "Table N: " and the centring of a short one.
+func (e *Engine) longtableCaptionToks(capToks []tok) []tok {
+	var ts []tok
+	word := func(s string) {
+		for _, r := range s {
+			c := catLetter
+			if r == '=' || r == '[' || r == ']' {
+				c = catOther
+			}
+			ts = append(ts, chTok(r, c))
+		}
+	}
+	if m := e.meaningOf(csTok("LTcapwidth")); m == nil {
+		ts = append(ts, csTok("newdimen"), csTok("LTcapwidth"),
+			csTok("global"), csTok("LTcapwidth"))
+		word("=4in")
+		ts = append(ts, chTok(' ', catSpace))
+	}
+	// With the caption package loaded (subcaption loads it), ltcaption.dtx's
+	// \caption@LT@make sets the caption in \parbox[t]\linewidth. (Review of this
+	// change, citing caption.sty:1185: a document-set \LTcapwidth IS honoured
+	// there; not read here, so this sets the text width unconditionally.)
+	// 2303.18017 loads subcaption and its reference sets Table 3's caption 370pt
+	// wide, the text width, in 9 lines; a 4in box gave 12.
+	width := "LTcapwidth"
+	if e.pkgRequested["caption"] || e.pkgRequested["subcaption"] {
+		width = "linewidth"
+	}
+	ts = append(ts, csTok("hbox"))
+	word("to")
+	ts = append(ts, csTok("hsize"), chTok('{', catBegin), csTok("hfil"),
+		csTok("parbox"), chTok('[', catOther), chTok('t', catOther), chTok(']', catOther),
+		chTok('{', catBegin), csTok(width), chTok('}', catEnd), chTok('{', catBegin))
+	// \LT@makecaption has no \abovecaptionskip and no \belowcaptionskip (neither
+	// word occurs in longtable.dtx), but the engine's \caption adds both: zero them
+	// inside the parbox.
+	ts = append(ts, csTok("abovecaptionskip"))
+	word("=0pt")
+	ts = append(ts, chTok(' ', catSpace), csTok("belowcaptionskip"))
+	word("=0pt")
+	ts = append(ts, chTok(' ', catSpace))
+	ts = append(ts, capToks...)
+	ts = append(ts, csTok("par"), csTok("vskip"), csTok("baselineskip"),
+		chTok('}', catEnd), csTok("hfil"), chTok('}', catEnd))
+	return ts
 }
 
 // longtableRows reduces a collected longtable body to the rows a single-page
