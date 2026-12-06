@@ -31,6 +31,7 @@
 package main
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -65,8 +66,10 @@ func main() {
 	underLoad := flag.String("under-load", "", "measure even on a busy machine; the reason is STAMPED into the report")
 	refpdf := flag.String("refpdf", "", "directory of the reference PDFs (<paper id>.pdf): audited for the hyperref pdfTeX-driver leak and a junk first page, and the corrupt ones are left out of the totals")
 	includeBad := flag.Bool("include-unusable", false, "score the references -refpdf found corrupt anyway")
+	remap := flag.String("remap", "", "OLD=NEW: rewrite the leading directory of every -list path, so a list written on another host drives a run on a machine holding a copy of the papers")
+	keepPDFs := flag.String("keep-pdfs", "", "directory to keep both sides' PDFs in, as <dir>/base/<id>.pdf and <dir>/head/<id>.pdf (A/B only)")
 	flag.Parse()
-	audit := auditConfig{Dir: *refpdf, Include: *includeBad}
+	audit := auditConfig{Dir: *refpdf, Include: *includeBad, Remap: *remap}
 	if *list == "" || *refs == "" {
 		fmt.Fprintln(os.Stderr, "gotex-abdiff: -list and -refs are required")
 		os.Exit(2)
@@ -90,13 +93,24 @@ func main() {
 		}
 		return
 	}
-	if err := run(*list, *refs, *repo, *base, *head, *texmf, *timeout, *top, *keep, audit); err != nil {
+	if err := run(*list, *refs, *repo, *base, *head, *texmf, *timeout, *top, *keep, *keepPDFs, audit); err != nil {
 		fmt.Fprintln(os.Stderr, "gotex-abdiff:", err)
 		os.Exit(1)
 	}
 }
 
-func run(list, refs, repo, base, head, texmf string, timeout time.Duration, top int, keep bool, audit auditConfig) error {
+// keepPDF copies the PDF just produced for paper id into dir/<id>.pdf, so a
+// reviewer can diff the two sides afterwards.
+func keepPDF(src, dir, id string) error {
+	b, err := os.ReadFile(src)
+	if err != nil {
+		return err
+	}
+	mkErr := os.MkdirAll(dir, 0o755)
+	return errors.Join(mkErr, os.WriteFile(filepath.Join(dir, id+".pdf"), b, 0o644))
+}
+
+func run(list, refs, repo, base, head, texmf string, timeout time.Duration, top int, keep bool, keepDir string, audit auditConfig) error {
 	papers, err := loadAudited(os.Stdout, list, refs, audit)
 	if err != nil {
 		return err
@@ -133,16 +147,36 @@ func run(list, refs, repo, base, head, texmf string, timeout time.Duration, top 
 			"   Rebase the head onto the base and run again.\n\n", base, head)
 	}
 
+	var keepErrs error
 	results := make([]result, 0, len(papers))
 	for i, p := range papers {
 		r := result{paper: p}
 		r.base, r.baseErr = compileAndMeasure(baseBin, p.Dir, texmf, filepath.Join(work, "b.pdf"), timeout)
 		r.head, r.headErr = compileAndMeasure(headBin, p.Dir, texmf, filepath.Join(work, "h.pdf"), timeout)
+		keepErrs = errors.Join(keepErrs, keepSides(work, keepDir, r))
 		results = append(results, r)
 		progress(i+1, len(papers))
 	}
 	progressDone()
-	return report(os.Stdout, results, top, keep)
+	// A failed copy is reported AFTER the verdict, never instead of it.
+	return errors.Join(report(os.Stdout, results, top, keep), keepErrs)
+}
+
+// keepSides keeps the PDF of each side of r that compiled, under keepDir/base
+// and keepDir/head; an empty keepDir keeps nothing. A side that failed is
+// skipped: its file in work is the previous paper's.
+func keepSides(work, keepDir string, r result) error {
+	if keepDir == "" {
+		return nil
+	}
+	var errs error
+	if r.baseErr == nil {
+		errs = errors.Join(errs, keepPDF(filepath.Join(work, "b.pdf"), filepath.Join(keepDir, "base"), r.paper.ID))
+	}
+	if r.headErr == nil {
+		errs = errors.Join(errs, keepPDF(filepath.Join(work, "h.pdf"), filepath.Join(keepDir, "head"), r.paper.ID))
+	}
+	return errs
 }
 
 // rank measures ONE revision and lists the papers worst-first by how far their

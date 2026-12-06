@@ -33,6 +33,34 @@ type Paper struct {
 //   - every path must resolve to a directory that exists, so a stale list cannot
 //     quietly shrink the population.
 func loadCorpus(listPath, refsPath string) ([]Paper, error) {
+	return loadCorpusRemap(listPath, refsPath, "")
+}
+
+// remapPrefix rewrites the leading directory of a corpus path. spec is
+// "OLD=NEW": a path equal to OLD or under OLD/ moves under NEW, anything else is
+// an error rather than a path left pointing at the other machine. An empty spec
+// changes nothing. This is what lets a list written on one host (absolute
+// /Users/Shared/... paths) drive a run on another one that holds a copy.
+func remapPrefix(spec, path string) (string, error) {
+	if spec == "" {
+		return path, nil
+	}
+	oldP, newP, ok := strings.Cut(spec, "=")
+	oldP = strings.TrimRight(oldP, "/")
+	if !ok || oldP == "" || newP == "" {
+		return "", fmt.Errorf("-remap %q: want OLD=NEW with both non-empty", spec)
+	}
+	if path == oldP {
+		return newP, nil
+	}
+	if rest, found := strings.CutPrefix(path, oldP+"/"); found {
+		return strings.TrimRight(newP, "/") + "/" + rest, nil
+	}
+	return "", fmt.Errorf("-remap %q: corpus path %s is not under %s", spec, path, oldP)
+}
+
+// loadCorpusRemap is loadCorpus with every list path passed through remapPrefix.
+func loadCorpusRemap(listPath, refsPath, remap string) ([]Paper, error) {
 	list, err := nonEmptyLines(listPath)
 	if err != nil {
 		return nil, err
@@ -49,6 +77,10 @@ func loadCorpus(listPath, refsPath string) ([]Paper, error) {
 	}
 	out := make([]Paper, 0, len(list))
 	for i, l := range list {
+		l, err := remapPrefix(remap, l)
+		if err != nil {
+			return nil, fmt.Errorf("%s line %d: %w", listPath, i+1, err)
+		}
 		dir := strings.TrimSuffix(strings.TrimSuffix(l, "main.tex"), "/")
 		for strings.HasSuffix(dir, "/") {
 			dir = strings.TrimSuffix(dir, "/")

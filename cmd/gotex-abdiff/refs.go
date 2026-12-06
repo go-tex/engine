@@ -16,6 +16,7 @@ import (
 type auditConfig struct {
 	Dir     string // directory holding <paper id>.pdf; empty means the audit is NOT run
 	Include bool   // score the unusable references anyway
+	Remap   string // OLD=NEW prefix rewrite of the -list paths (see remapPrefix)
 }
 
 // unusableRef is a reference PDF that cannot stand as a reference.
@@ -56,7 +57,7 @@ func auditRefs(papers []Paper, cfg auditConfig) (usable []Paper, bad []unusableR
 // loadAudited is what both modes start from: the corpus, audited, with the
 // "reference unusable" block already written to w.
 func loadAudited(w io.Writer, list, refs string, cfg auditConfig) ([]Paper, error) {
-	papers, err := loadCorpus(list, refs)
+	papers, err := loadCorpusRemap(list, refs, cfg.Remap)
 	if err != nil {
 		return nil, err
 	}

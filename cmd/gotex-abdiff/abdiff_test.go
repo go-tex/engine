@@ -5,6 +5,7 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -243,6 +244,127 @@ func TestLoadCorpusPairsByPositionAndRefusesAMismatch(t *testing.T) {
 	}
 	if _, err := loadCorpus(gone, refs); err == nil {
 		t.Error("a list naming a directory that does not exist was accepted")
+	}
+}
+
+func TestRemapPrefix(t *testing.T) {
+	for _, c := range []struct{ spec, in, want string }{
+		{"", "/a/b", "/a/b"},
+		{"/a/b=/x", "/a/b", "/x"},
+		{"/a/b=/x", "/a/b/c", "/x/c"},
+		{"/a/b/=/x/", "/a/b/c", "/x/c"},
+	} {
+		got, err := remapPrefix(c.spec, c.in)
+		if err != nil || got != c.want {
+			t.Errorf("remapPrefix(%q, %q) = %q, %v; want %q", c.spec, c.in, got, err, c.want)
+		}
+	}
+	if _, err := remapPrefix("/a/b=/x", "/a/bc/d"); err == nil {
+		t.Error("/a/bc is not under /a/b")
+	}
+}
+
+// A list written on another host drives a run here once -remap moves its root;
+// a path outside the old root, or a malformed spec, refuses instead of leaving a
+// path that points at the other machine.
+func TestLoadCorpusRemap(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.Mkdir(filepath.Join(dir, "1234.5678"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	list := filepath.Join(dir, "list.txt")
+	if err := os.WriteFile(list, []byte("/Users/Shared/axc/work/1234.5678//main.tex\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	refs := filepath.Join(dir, "refs.txt")
+	if err := os.WriteFile(refs, []byte("7\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	got, err := loadCorpusRemap(list, refs, "/Users/Shared/axc/work/="+dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0].ID != "1234.5678" || filepath.ToSlash(got[0].Dir) != filepath.ToSlash(filepath.Join(dir, "1234.5678")) || got[0].RefPage != 7 {
+		t.Errorf("remapped corpus = %+v", got)
+	}
+	for bad, want := range map[string]string{
+		"/elsewhere=" + dir:              "list.txt line 1: -remap",
+		"noequals":                       "want OLD=NEW",
+		"=" + dir:                        "want OLD=NEW",
+		"/Users/Shared/axc/work=":        "want OLD=NEW",
+		"/Users/Shared/axc/work/1234=/x": "not under",
+	} {
+		_, err := loadCorpusRemap(list, refs, bad)
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("-remap %q: error %v, want one containing %q", bad, err, want)
+		}
+	}
+	if _, err := loadCorpus(list, refs); err == nil {
+		t.Error("without -remap the foreign path must not resolve")
+	}
+}
+
+// -keep-pdfs: the bytes of the compiled PDF land under <dir>/<side>/<id>.pdf.
+func TestKeepPDF(t *testing.T) {
+	src := filepath.Join(t.TempDir(), "b.pdf")
+	if err := os.WriteFile(src, []byte("%PDF-x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	dst := filepath.Join(t.TempDir(), "keep", "base")
+	if err := keepPDF(src, dst, "1234.5678"); err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(filepath.Join(dst, "1234.5678.pdf"))
+	if err != nil || string(got) != "%PDF-x" {
+		t.Errorf("kept pdf = %q, %v", got, err)
+	}
+	if err := keepPDF(filepath.Join(dst, "missing.pdf"), dst, "x"); err == nil {
+		t.Error("a missing source must be an error")
+	}
+	// a directory that cannot be created (a file stands where it should be) refuses
+	if err := keepPDF(src, filepath.Join(src, "sub"), "x"); err == nil {
+		t.Error("an uncreatable destination directory must be an error")
+	}
+}
+
+// keepSides keeps each side that compiled and only that side, and nothing when
+// no directory is asked for; a copy that fails comes back as an error.
+func TestKeepSides(t *testing.T) {
+	work, keep := t.TempDir(), filepath.Join(t.TempDir(), "k")
+	for _, f := range []string{"b.pdf", "h.pdf"} {
+		if err := os.WriteFile(filepath.Join(work, f), []byte(f), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r := result{paper: Paper{ID: "p1"}}
+	cwd := t.TempDir()
+	t.Chdir(cwd)
+	if err := keepSides(work, "", r); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(cwd, "base")); err == nil {
+		t.Fatal("empty keepDir must keep nothing, not write under the working directory")
+	}
+	r.headErr = errors.New("compile failed")
+	if err := keepSides(work, keep, r); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := os.ReadFile(filepath.Join(keep, "base", "p1.pdf")); err != nil || string(b) != "b.pdf" {
+		t.Errorf("base kept = %q, %v", b, err)
+	}
+	if _, err := os.Stat(filepath.Join(keep, "head", "p1.pdf")); err == nil {
+		t.Error("a head that failed to compile must not be kept")
+	}
+	r.headErr, r.baseErr = nil, errors.New("compile failed")
+	if err := keepSides(work, keep, r); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := os.ReadFile(filepath.Join(keep, "head", "p1.pdf")); err != nil || string(b) != "h.pdf" {
+		t.Errorf("head kept = %q, %v", b, err)
+	}
+	r.baseErr = nil
+	if err := keepSides(filepath.Join(work, "nowhere"), keep, r); err == nil {
+		t.Error("unreadable PDFs must come back as an error")
 	}
 }
 
