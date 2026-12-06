@@ -31,6 +31,7 @@
 package main
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -148,29 +149,36 @@ func run(list, refs, repo, base, head, texmf string, timeout time.Duration, top 
 			"   Rebase the head onto the base and run again.\n\n", base, head)
 	}
 
+	var keepErrs error
 	results := make([]result, 0, len(papers))
 	for i, p := range papers {
 		r := result{paper: p}
 		r.base, r.baseErr = compileAndMeasure(baseBin, p.Dir, texmf, filepath.Join(work, "b.pdf"), timeout)
 		r.head, r.headErr = compileAndMeasure(headBin, p.Dir, texmf, filepath.Join(work, "h.pdf"), timeout)
-		if keepDir != "" {
-			for _, k := range []struct {
-				src, side string
-				err       error
-			}{{filepath.Join(work, "b.pdf"), "base", r.baseErr}, {filepath.Join(work, "h.pdf"), "head", r.headErr}} {
-				if k.err != nil {
-					continue
-				}
-				if err := keepPDF(k.src, filepath.Join(keepDir, k.side), p.ID); err != nil {
-					return err
-				}
-			}
-		}
+		keepErrs = errors.Join(keepErrs, keepSides(work, keepDir, r))
 		results = append(results, r)
 		progress(i+1, len(papers))
 	}
 	progressDone()
-	return report(os.Stdout, results, top, keep)
+	// A failed copy is reported AFTER the verdict, never instead of it.
+	return errors.Join(report(os.Stdout, results, top, keep), keepErrs)
+}
+
+// keepSides keeps the PDF of each side of r that compiled, under keepDir/base
+// and keepDir/head; an empty keepDir keeps nothing. A side that failed is
+// skipped: its file in work is the previous paper's.
+func keepSides(work, keepDir string, r result) error {
+	if keepDir == "" {
+		return nil
+	}
+	var errs error
+	if r.baseErr == nil {
+		errs = errors.Join(errs, keepPDF(filepath.Join(work, "b.pdf"), filepath.Join(keepDir, "base"), r.paper.ID))
+	}
+	if r.headErr == nil {
+		errs = errors.Join(errs, keepPDF(filepath.Join(work, "h.pdf"), filepath.Join(keepDir, "head"), r.paper.ID))
+	}
+	return errs
 }
 
 // rank measures ONE revision and lists the papers worst-first by how far their

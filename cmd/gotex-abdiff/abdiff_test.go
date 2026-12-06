@@ -5,6 +5,7 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -319,6 +320,49 @@ func TestKeepPDF(t *testing.T) {
 	}
 	if err := keepPDF(filepath.Join(dst, "missing.pdf"), dst, "x"); err == nil {
 		t.Error("a missing source must be an error")
+	}
+	// a directory that cannot be created (a file stands where it should be) refuses
+	if err := keepPDF(src, filepath.Join(src, "sub"), "x"); err == nil {
+		t.Error("an uncreatable destination directory must be an error")
+	}
+}
+
+// keepSides keeps each side that compiled and only that side, and nothing when
+// no directory is asked for; a copy that fails comes back as an error.
+func TestKeepSides(t *testing.T) {
+	work, keep := t.TempDir(), filepath.Join(t.TempDir(), "k")
+	for _, f := range []string{"b.pdf", "h.pdf"} {
+		if err := os.WriteFile(filepath.Join(work, f), []byte(f), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r := result{paper: Paper{ID: "p1"}}
+	if err := keepSides(work, "", r); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(keep); err == nil {
+		t.Fatal("empty keepDir must keep nothing")
+	}
+	r.headErr = errors.New("compile failed")
+	if err := keepSides(work, keep, r); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := os.ReadFile(filepath.Join(keep, "base", "p1.pdf")); err != nil || string(b) != "b.pdf" {
+		t.Errorf("base kept = %q, %v", b, err)
+	}
+	if _, err := os.Stat(filepath.Join(keep, "head", "p1.pdf")); err == nil {
+		t.Error("a head that failed to compile must not be kept")
+	}
+	r.headErr, r.baseErr = nil, errors.New("compile failed")
+	if err := keepSides(work, keep, r); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := os.ReadFile(filepath.Join(keep, "head", "p1.pdf")); err != nil || string(b) != "h.pdf" {
+		t.Errorf("head kept = %q, %v", b, err)
+	}
+	r.baseErr = nil
+	if err := keepSides(filepath.Join(work, "nowhere"), keep, r); err == nil {
+		t.Error("unreadable PDFs must come back as an error")
 	}
 }
 
