@@ -189,3 +189,25 @@ func TestLstinputlistingMissingEmptyAndOutOfRange(t *testing.T) {
 		}
 	}
 }
+
+// Inside a figure the body is captured as tokens before it is typeset, so the
+// arguments must come from the token lists, not the character buffer — the shape
+// 2402.02523 actually has (every listing is in a figure).
+func TestLstinputlistingInsideFigure(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "mixed_poisson.py"), []byte("a\nb\nc\nd\ne\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	src := "\\begin{figure}\n\\lstinputlisting[language=python,linerange={2-3,5-5},firstnumber=2]{mixed_poisson.py}\n" +
+		"\\caption{CAP}\n\\end{figure}\nAFTER\n"
+	e := runInputListing(t, dir, src)
+	got := mvlText(e.mvl)
+	for _, bad := range []string{"language", "linerange", "mixed"} {
+		if strings.Contains(got, bad) {
+			t.Errorf("text %q leaks %q", got, bad)
+		}
+	}
+	if !strings.Contains(got, "bce") || !strings.Contains(got, "AFTER") {
+		t.Errorf("text %q lacks the selected lines bce or AFTER", got)
+	}
+}

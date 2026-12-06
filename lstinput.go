@@ -118,8 +118,18 @@ func selectListingLines(all []string, o lstOptions) ([]string, []int) {
 // lines. A file the document may not read, or that is not there, typesets nothing
 // (and is tallied as a missing file) — the same shape \input gives.
 func (e *Engine) doLstinputlisting() {
-	opts, _ := e.scanRawOptBracket()
-	file := strings.TrimSpace(e.scanRawBraceArg())
+	var opts, file string
+	if len(e.lists) > 0 {
+		// Inside a float, a minipage or a macro body the text was captured as TOKENS
+		// and the character buffer's cursor sits past it: read the arguments from the
+		// token lists (2402.02523 puts every listing in a figure).
+		ts, _ := e.scanOptBracketToksNoExpand()
+		opts = e.toksToString(ts)
+		file = strings.TrimSpace(e.scanFileName())
+	} else {
+		opts, _ = e.scanRawOptBracket()
+		file = strings.TrimSpace(e.scanRawBraceArg())
+	}
 	if file == "" {
 		return
 	}
