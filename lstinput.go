@@ -72,6 +72,9 @@ func parseLstLineRange(v string) []lstRange {
 // one (a file ending in "\n" has no extra empty line) and any "\r".
 func splitFileLines(s string) []string {
 	s = strings.ReplaceAll(s, "\r\n", "\n")
+	if s == "" {
+		return nil // an empty file has no line (a lone "\n" is one empty line, kept)
+	}
 	s = strings.TrimSuffix(s, "\n")
 	return strings.Split(s, "\n")
 }
@@ -93,23 +96,34 @@ func selectListingLines(all []string, o lstOptions) ([]string, []int) {
 	}
 	var lines []string
 	var nums []int
+	// listings reads the file in ONE pass (\lst@MSkipToFirst, listings.dtx 3947-3954):
+	// a range whose first line is already behind the cursor prints from the cursor
+	// on, so ranges never overlap and the output is bounded by the file's length.
+	cursor := 1 // next source line not yet passed
 	start := ranges[0].first
 	if o.hasFirstNumber {
 		start = o.firstNumber
+	}
+	const maxNum = 1 << 30 // a number listings' TeX counter could not hold is refused
+	if start < 0 || start > maxNum-len(all) {
+		start = 1
 	}
 	for _, r := range ranges {
 		last := r.last
 		if last == 0 || last > len(all) {
 			last = len(all)
 		}
-		for n := r.first; n <= last; n++ {
+		first := max(r.first, cursor)
+		for n := first; n <= last; n++ {
 			lines = append(lines, all[n-1])
 			if o.nonConsecutive {
-				nums = append(nums, start+n-ranges[0].first)
+				// source line numbers (\lst@DisplayConsecutiveNumbersOrNot)
+				nums = append(nums, n)
 			} else {
 				nums = append(nums, start+len(nums))
 			}
 		}
+		cursor = max(cursor, last+1)
 	}
 	return lines, nums
 }

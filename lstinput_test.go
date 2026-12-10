@@ -52,6 +52,29 @@ func TestSelectListingLines(t *testing.T) {
 	if got, want := run("linerange={2-3,5-6},consecutivenumbers=false"), (res{"bcef", []int{2, 3, 5, 6}}); !reflect.DeepEqual(got, want) {
 		t.Errorf("nonconsecutive = %v, want %v", got, want)
 	}
+	// One pass (listings.dtx 3947-3954): a range starting behind the cursor is clamped.
+	if got := run("linerange={3-4,1-2}"); got.lines != "cd" {
+		t.Errorf("unsorted ranges = %q, want cd", got.lines)
+	}
+	if got := run("linerange={1-3,2-4}"); got.lines != "abcd" {
+		t.Errorf("overlapping ranges = %q, want abcd", got.lines)
+	}
+	// Repeated open ranges print the file once: the output is bounded by the file.
+	if got := run("linerange={" + strings.Repeat("1-,", 1000) + "1-}"); got.lines != "abcdef" || len(got.nums) != 6 {
+		t.Errorf("repeated open ranges = %q (%d numbers), want abcdef once", got.lines, len(got.nums))
+	}
+	// consecutivenumbers=false follows the source line even with firstnumber.
+	if got, want := run("linerange={2-3,5-6},consecutivenumbers=false,firstnumber=42"), (res{"bcef", []int{2, 3, 5, 6}}); !reflect.DeepEqual(got, want) {
+		t.Errorf("nonconsecutive+firstnumber = %v, want %v", got, want)
+	}
+	// A huge firstnumber is refused (numbers restart at 1), never wrapped negative.
+	if got := run("linerange=1-2,firstnumber=9223372036854775807"); got.nums[0] != 1 || got.nums[1] != 2 {
+		t.Errorf("huge firstnumber numbers = %v, want 1 2", got.nums)
+	}
+	// An empty file has no line.
+	if l, _ := selectListingLines(splitFileLines(""), parseLstOptions("")); len(l) != 0 {
+		t.Errorf("empty file gave %q, want nothing", l)
+	}
 	// An explicit firstnumber wins.
 	if got, want := run("linerange=4-5,firstnumber=42"), (res{"de", []int{42, 43}}); !reflect.DeepEqual(got, want) {
 		t.Errorf("firstnumber = %v, want %v", got, want)
@@ -209,5 +232,32 @@ func TestLstinputlistingInsideFigure(t *testing.T) {
 	}
 	if !strings.Contains(got, "bce") || !strings.Contains(got, "AFTER") {
 		t.Errorf("text %q lacks the selected lines bce or AFTER", got)
+	}
+}
+
+// The token-list branch of doLstinputlisting (e.lists non-empty) is reached when the
+// command comes out of a macro body or a captured float: the arguments are then
+// tokens, and reading the character buffer instead typesets the option text. Every
+// shape below must list the chosen lines and never the option text.
+func TestLstinputlistingFromTokenLists(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "f.py"), []byte("a\nb\nc\nd\ne\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for name, src := range map[string]string{
+		"macro body":  "\\newcommand{\\L}{\\lstinputlisting[language=python,linerange={2-3,5-5}]{f.py}}\n\\L\nAFTER\n",
+		"in a figure": "\\newcommand{\\L}{\\lstinputlisting[language=python,linerange={2-3,5-5}]{f.py}}\n\\begin{figure}\n\\L\n\\caption{CAP}\n\\end{figure}\nAFTER\n",
+		"in minipage": "\\begin{minipage}{5cm}\n\\lstinputlisting[language=python,linerange={2-3,5-5}]{f.py}\n\\end{minipage}\nAFTER\n",
+	} {
+		e := runInputListing(t, dir, src)
+		got := mvlText(e.mvl)
+		for _, bad := range []string{"language", "linerange", "f.py"} {
+			if strings.Contains(got, bad) {
+				t.Errorf("%s: text %q leaks %q", name, got, bad)
+			}
+		}
+		if !strings.Contains(got, "bce") || !strings.Contains(got, "AFTER") {
+			t.Errorf("%s: text %q lacks the selected lines bce or AFTER", name, got)
+		}
 	}
 }
