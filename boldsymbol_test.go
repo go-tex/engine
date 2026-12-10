@@ -12,8 +12,8 @@ import (
 
 var bmWidthRe = regexp.MustCompile(`<tspan[^>]*textLength="([0-9.]+)"`)
 
-// firstWidth renders $f$ and returns the width of the first text run.
-func bmFirstWidth(t *testing.T, f string) float64 {
+// bmPages renders $f$ with bm loaded and returns the page markup.
+func bmPages(t *testing.T, f string) string {
 	t.Helper()
 	e, err := compile([]byte(`\documentclass{article}\usepackage{bm}\usepackage{amsmath}`+
 		`\begin{document}$`+f+`$\end{document}`), Options{Lenient: true})
@@ -23,7 +23,13 @@ func bmFirstWidth(t *testing.T, f string) float64 {
 	if sk := e.SkippedCommands(); sk["bm"] != 0 || sk["\\bm"] != 0 || sk["boldsymbol"] != 0 {
 		t.Errorf("$%s$ dropped a command: %v", f, sk)
 	}
-	m := bmWidthRe.FindStringSubmatch(strings.Join(e.RenderPages(e.renderMargin(0)), ""))
+	return strings.Join(e.RenderPages(e.renderMargin(0)), "")
+}
+
+// bmFirstWidth is the width of the first text run of $f$.
+func bmFirstWidth(t *testing.T, f string) float64 {
+	t.Helper()
+	m := bmWidthRe.FindStringSubmatch(bmPages(t, f))
 	if m == nil {
 		t.Fatalf("$%s$ drew no text run", f)
 	}
@@ -32,10 +38,10 @@ func bmFirstWidth(t *testing.T, f string) float64 {
 }
 
 // bm.dtx: \bm changes the family of a \mathchar symbol "to the bold slot", so
-// \bm{\alpha} is a bold italic alpha, \bm{\Gamma} an upright bold Gamma and
-// \bm{\nabla} a bold nabla (amsbsy.dtx's \boldsymbol is the same through
-// \mathversion{bold}). The maths layer only mapped letters and digits, so every
-// Greek symbol under \bm came out as wide as the light one.
+// \bm{\alpha} is a bold italic alpha (U+1D736), \bm{\Gamma} an upright bold
+// Gamma and \bm{\nabla} a bold nabla. The maths layer (go-tex/math v0.68.0,
+// go-tex/math#88) draws them; this pins that the engine reaches it, both for
+// the braced and the unbraced spelling and through \boldsymbol.
 func TestBmMakesGreekSymbolsBold(t *testing.T) {
 	for _, tc := range []struct{ bold, light string }{
 		{`\bm{\alpha}`, `\alpha`},
@@ -54,32 +60,32 @@ func TestBmMakesGreekSymbolsBold(t *testing.T) {
 	}
 }
 
-// Letters were already bold and must stay so; a bold group mixes both.
-func TestBmKeepsLettersBoldAndLeavesOtherCommands(t *testing.T) {
-	if b, l := bmFirstWidth(t, `\bm{x}`), bmFirstWidth(t, `x`); b <= l {
-		t.Errorf(`\bm{x} is %.2f wide, x is %.2f`, b, l)
+// \bm{\alpha}, \bm\alpha and \boldsymbol{\alpha} draw one and the same bold
+// italic alpha, and none of them is the light one.
+func TestBmAlphaIsTheBoldItalicGlyph(t *testing.T) {
+	want := bmPages(t, `\boldsymbol{\alpha}`)
+	if want == bmPages(t, `\alpha`) {
+		t.Fatal(`\boldsymbol{\alpha} drew the light alpha`)
 	}
-	// \bmod and \bmatrix are other commands whose names begin with bm.
-	if got := boldGreek(`a \bmod \alpha`); got != `a \bmod \alpha` {
-		t.Errorf(`\bmod rewritten: %q`, got)
+	if !sameInk(bmPages(t, `\bm{\alpha}`), want) {
+		t.Error(`$\bm{\alpha}$ does not draw what \boldsymbol{\alpha} draws`)
 	}
-	if got := boldGreek(`\bm{\alpha x}+\alpha`); got != "\\bm{\U0001D736x}+\\alpha" {
-		t.Errorf("got %q", got)
+	if b, w := bmFirstWidth(t, `\bm\alpha`), bmFirstWidth(t, `\boldsymbol{\alpha}`); b != w {
+		t.Errorf(`$\bm\alpha$ is %.2f wide, \boldsymbol{\alpha} %.2f`, b, w)
 	}
 }
 
-// Sources with no bold command are returned untouched and unallocated:
-// the guards are the observable, since every math string passes here.
-func TestBmFastPathsAllocateNothing(t *testing.T) {
-	for _, fn := range []struct {
-		name string
-		f    func() string
-	}{
-		{"boldGreek", func() string { return boldGreek(`a+\alpha`) }},
-		{"boldControlWords", func() string { return boldControlWords(`xyz`) }},
-	} {
-		if n := testing.AllocsPerRun(20, func() { _ = fn.f() }); n != 0 {
-			t.Errorf("%s allocated %v times on a plain source", fn.name, n)
-		}
+// sameInk compares two pages after dropping the source-offset attributes,
+// which differ with the length of each formula's spelling.
+func sameInk(a, b string) bool {
+	return bmOffsetRe.ReplaceAllString(a, "") == bmOffsetRe.ReplaceAllString(b, "")
+}
+
+var bmOffsetRe = regexp.MustCompile(` data-m="[^"]*"`)
+
+// Letters were already bold and must stay so.
+func TestBmKeepsLettersBold(t *testing.T) {
+	if b, l := bmFirstWidth(t, `\bm{x}`), bmFirstWidth(t, `x`); b <= l {
+		t.Errorf(`\bm{x} is %.2f wide, x is %.2f`, b, l)
 	}
 }

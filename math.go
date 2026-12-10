@@ -357,9 +357,6 @@ func (e *Engine) renderMathResolvingMacros(r *texmath.Renderer, src string, disp
 	// is often used NESTED (\prn{…\prn{…}}), so the same name must be expandable more
 	// than once as the outer occurrence exposes the inner ones.
 	for tries := 0; tries < 64; tries++ {
-		// Idempotent, and run every round: a document macro that expands to \bm{…}
-		// only shows its \bm after a retry has expanded it.
-		src = boldGreek(src)
 		if display {
 			svg, m, err = r.RenderDisplaySVGMetricsSizes(src, size)
 		} else {
