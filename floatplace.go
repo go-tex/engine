@@ -505,9 +505,20 @@ func (e *Engine) pagesWithFloats() []*boxNode {
 		topH, topUsed := 0, 0
 		flTrace("***Start page %d: %d flottant(s) en attente", len(pages)+1, len(deferred))
 		i := 0
+		topBlocked := map[string]bool{}
 		for i < len(deferred) && len(top) < topMax && len(top) < totalMax {
 			af := deferred[i]
+			// Same in-order rule as the bottom loop below: a float skipped here stays
+			// on \@deferlist, so a later float of its type must not take the top
+			// (\@bitor\@currtype\@deferlist, ltoutput.dtx:4185; \@xtryfc's
+			// \@failedlist for float pages, ltoutput.dtx:3871-3892). Types count
+			// separately: a table may pass a deferred figure.
+			if topBlocked[af.f.kind] {
+				i++
+				continue
+			}
 			if !af.c.allowTop {
+				topBlocked[af.f.kind] = true
 				i++
 				continue
 			}
@@ -541,13 +552,27 @@ func (e *Engine) pagesWithFloats() []*boxNode {
 		// \bottomnumber (1).
 		botH := 0
 		i = 0
+		blockedKind := map[string]bool{}
 		for i < len(deferred) && len(bottom) < botMax && len(top)+len(bottom) < totalMax {
 			af := deferred[i]
+			// ⛔ A float never overtakes an earlier one of its own type that stays
+			// deferred: \@addtocurcol tests \@bitor\@currtype\@deferlist
+			// (ltoutput.dtx:4185, 4204) and defers the float when its type is already
+			// on \@deferlist. The top loop above leaves its skipped floats in the queue,
+			// so they are met again here and block their type just the same.
+			if blockedKind[af.f.kind] {
+				i++
+				continue
+			}
 			if !af.c.allowBot {
+				blockedKind[af.f.kind] = true
 				i++
 				continue
 			}
 			if botH+fh(af) > botCap {
+				flTrace("Fail---no room: bottom %s + %s > %s; later %s floats wait",
+					spToStr(botH), spToStr(fh(af)), spToStr(botCap), af.f.kind)
+				blockedKind[af.f.kind] = true
 				i++
 				continue
 			}
