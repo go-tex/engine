@@ -607,6 +607,22 @@ func (e *Engine) pagesWithFloats() []*boxNode {
 				if len(top) > 0 {
 					topH -= e.floatSep()
 				}
+				// An evicted float is deferred again, so a later float of its type
+				// must not stay on this page's bottom ahead of it
+				// (\@bitor\@currtype\@deferlist, ltoutput.dtx:4185). Bottom floats
+				// were taken after every top float, so they follow it in the queue.
+				kept := bottom[:0]
+				var back []anchoredFloat
+				for _, b := range bottom {
+					if b.f.kind == af.f.kind {
+						botH -= fh(b)
+						back = append(back, b)
+					} else {
+						kept = append(kept, b)
+					}
+				}
+				bottom = kept
+				deferred = append(append([]anchoredFloat{deferred[0]}, back...), deferred[1:]...)
 			} else {
 				af := bottom[len(bottom)-1]
 				bottom = bottom[:len(bottom)-1]

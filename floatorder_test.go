@@ -114,3 +114,19 @@ func TestTopFloatDoesNotOvertakeASkippedFloatOfItsType(t *testing.T) {
 			pages[iSmall]+1, pages[iTall]+1, hs)
 	}
 }
+
+// The \textfraction eviction defers the last top float again; a later float of its
+// type that stayed on the bottom must go back with it (ltoutput.dtx:4185), or it
+// lands ahead of the float it follows.
+func TestEvictedTopFloatTakesLaterBottomFloatOfItsTypeBack(t *testing.T) {
+	line := `\noindent\rule{1pt}{10pt}\par `
+	iTall, iSmall, pages, hs := tallAndSmall(t,
+		`\documentclass{article}\begin{document}`+strings.Repeat(line, 38)+
+			`\begin{figure}[t]\rule{10pt}{340pt}\caption{two}\end{figure}`+
+			`\begin{figure}[b]\rule{10pt}{40pt}\caption{three}\end{figure}`+
+			strings.Repeat(line, 120))
+	if iSmall < iTall {
+		t.Errorf("figure 3 (page %d) was placed before the evicted figure 2 (page %d): %v",
+			pages[iSmall]+1, pages[iTall]+1, hs)
+	}
+}
