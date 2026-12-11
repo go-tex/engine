@@ -23,6 +23,9 @@ func TestMathAlphabetWrappersAreUnwrapped(t *testing.T) {
 		// and duplicating it here would put one truth in two places.
 		{`\alpha+\Omega`, `\alpha+\Omega`},
 		{`\frac{a}{b}`, `\frac{a}{b}`},
+		{`\bm{x}+\boldsymbol{y}`, `x+y`},
+		{`\bm x+\boldsymbol\alpha`, `x+\alpha`}, // a bare token: the command is dropped
+		{`\bm`, ``},
 		{`\mathrm`, `\mathrm`},                   // no group: unchanged
 		{`\mathrm{unclosed`, `\mathrm{unclosed`}, // unclosed brace: unchanged
 		{`plain text`, `plain text`},
