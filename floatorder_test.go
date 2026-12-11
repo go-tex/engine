@@ -130,3 +130,28 @@ func TestEvictedTopFloatTakesLaterBottomFloatOfItsTypeBack(t *testing.T) {
 			pages[iSmall]+1, pages[iTall]+1, hs)
 	}
 }
+
+// A float that allows only the top never rides the bottom: with \topnumber 1 a
+// deferred [t] float waits for the next page instead of taking the bottom slot it
+// is not allowed.
+func TestTopOnlyFloatNeverTakesTheBottom(t *testing.T) {
+	line := `\noindent\rule{1pt}{10pt}\par `
+	fig := `\begin{figure}[t]\rule{10pt}{40pt}\caption{f}\end{figure}`
+	var hs, pages []int
+	for p, page := range floatLandings(t,
+		`\documentclass{article}\begin{document}\setcounter{topnumber}{1}`+strings.Repeat(line, 49)+
+			fig+fig+fig+fig+strings.Repeat(line, 120), 40) {
+		for _, h := range page {
+			hs = append(hs, h)
+			pages = append(pages, p)
+		}
+	}
+	if len(hs) != 4 {
+		t.Fatalf("want 4 floats, got heights %v", hs)
+	}
+	// The first pair is placed in the page being built; the last two are deferred to a
+	// page start, where \topnumber 1 admits one and the bottom is closed to a [t] float.
+	if pages[2] == pages[3] {
+		t.Errorf("the last two top-only floats share page %d: pages %v", pages[2]+1, pages)
+	}
+}
