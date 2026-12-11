@@ -193,7 +193,18 @@ func (e *Engine) queueFootnoteText(mark string, text []tok) {
 func (e *Engine) footnoteTextBody(mark string, text []tok) []tok {
 	// gotex@singlespace first: setspace.sty:449-453 sets \baselinestretch before
 	// \footnotesize, so the note's leading is the font's own.
-	body := []tok{chTok('{', catBegin), csTok("gotex@singlespace"), csTok("footnotesize")}
+	//
+	// ⛔ \reset@font before \footnotesize, as latex.ltx's \@footnotetext does
+	// (\insert\footins{\reset@font\footnotesize …}). A note is set in the document's
+	// normal face, not the face around its mark: {\itshape a\footnote{n}} has an
+	// upright note. \gotexsize used to rebuild the roman itself, which hid this
+	// missing reset; once a size command kept the current face (#1005), the note
+	// took the italic, bold or sans of the text around the mark.
+	//
+	// \normalfont and not \reset@font, which is \normalfont in latex.ltx: here the
+	// class kernel's \let\reset@font\normalfont copies a meaning that selects
+	// nothing ({\itshape\reset@font X} stays italic), a defect of its own.
+	body := []tok{chTok('{', catBegin), csTok("gotex@singlespace"), csTok("normalfont"), csTok("footnotesize")}
 	body = append(body, csTok("def"), csTok("@thefnmark"), chTok('{', catBegin))
 	body = append(body, stringToToks(mark)...)
 	body = append(body, chTok('}', catEnd))

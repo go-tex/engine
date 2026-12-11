@@ -485,11 +485,7 @@ func (e *Engine) doFontSize() {
 	if e.baseFont == nil || e.baseFontPt == 0 {
 		return
 	}
-	f := e.curFont
-	if f == nil {
-		f = e.baseFont
-	}
-	sf, ok := f.(scalableFont)
+	sf, ok := e.sizeSource()
 	if !ok {
 		return
 	}
@@ -498,6 +494,19 @@ func (e *Engine) doFontSize() {
 		pt = 1
 	}
 	e.selectFont(sf.atSize(pt))
+}
+
+// sizeSource is the face a size command rescales: the current one, or the base
+// roman when the current face cannot rescale (none, \nullfont, a mock). That is
+// \selectfont's own rule (amssubstrate.go, nfss.go): a package that switches to
+// \nullfont around material it measures gets the roman back with the next size
+// command, so {\nullfont\small X} sets X in lmroman9 rather than in nothing.
+func (e *Engine) sizeSource() (scalableFont, bool) {
+	if sf, ok := e.curFont.(scalableFont); ok {
+		return sf, true
+	}
+	sf, ok := e.baseFont.(scalableFont)
+	return sf, ok
 }
 
 // mathScriptSizes is fontmath.ltx:75-86, the \DeclareMathSizes table that gives \sf@size
@@ -689,11 +698,7 @@ func (e *Engine) doFontSizeAt() {
 	if norm <= 0 {
 		norm = 10 // the design size the kernel's number macros are stated against
 	}
-	f := e.curFont
-	if f == nil {
-		f = e.baseFont
-	}
-	sf, sok := f.(scalableFont)
+	sf, sok := e.sizeSource()
 	if !sok {
 		return
 	}
