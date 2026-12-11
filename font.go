@@ -471,15 +471,25 @@ func (e *Engine) renderFont() fontFace {
 }
 
 // doFontSize implements the \gotexsize primitive: it reads a permille factor and
-// switches the current font to the base (\normalsize) font scaled by that factor,
-// so \large (1200) is 1.2× the base size. selectFont scopes the change to the
+// puts the CURRENT face at the base (\normalsize) size scaled by that factor, so
+// \large (1200) is 1.2× the base size. selectFont scopes the change to the
 // current group. A font that can't rescale leaves the size unchanged.
+//
+// ⛔ The size is the base's, the FACE is the current one. A size command changes
+// the size and nothing else (\@setfontsize is \fontsize..\selectfont, which reads
+// \f@family, \f@series and \f@shape back), as doFontSizeAt below already does for
+// a class with a size table. This rebuilt e.baseFont, the roman: under the kernel's
+// own \tiny…\Huge, \sffamily\small was lmroman9 and \bfseries\large lost the bold.
 func (e *Engine) doFontSize() {
 	permille := e.scanInt()
 	if e.baseFont == nil || e.baseFontPt == 0 {
 		return
 	}
-	sf, ok := e.baseFont.(scalableFont)
+	f := e.curFont
+	if f == nil {
+		f = e.baseFont
+	}
+	sf, ok := f.(scalableFont)
 	if !ok {
 		return
 	}
