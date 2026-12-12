@@ -523,11 +523,15 @@ const LaTeX2eKernelHelpers = `
 % Then the family is \familydefault's at medium upright (\process@table,
 % latex.ltx:9000): beamer sets \familydefault to \sfdefault, and its body is sans.
 % It comes AFTER \normalsize, at the size that set, so the family switch is the
-% last word whatever face the preamble left current.
+% last word whatever face the preamble left current. With no \familydefault at all
+% (a document with no class) the family is the roman, as in LaTeX, where
+% \familydefault is always defined (fontdef.dtx:593) and \process@table sets
+% \f@family from it (ltfssdcl.dtx:910): {\sffamily\begin{document} is roman text.
+% \gotex@normalfont reads a missing \familydefault as the roman without expanding it.
 \def\document{\gotex@bodybegins\gotex@wrapappendix\gotex@applybaselinestretch\gotex@setmeasure
   \catcode64=11 \@input{\jobname.aux}\if1\gotexatasked\else\catcode64=12 \fi\immediate\openout\@auxout=\jobname.aux
   \ifx\normalsize\@undefined\else\normalsize\fi
-  \ifx\familydefault\@undefined\else\gotex@normalfont\fi
+  \gotex@normalfont
   \UseHook{begindocument/before}\@begindocumenthook
   \UseHook{begindocument}\UseHook{begindocument/end}\UseHook{env/document/begin}}
 % \enddocument also plants the LastPage label the lastpage package is loaded for,

@@ -238,6 +238,12 @@ var (
 		{15.5, lmSans12Oblique, "lmsans12-oblique"},
 		{0, lmSans17Oblique, "lmsans17-oblique"},
 	}
+	// bx/n and bx/sl of tulmss.fd: one file each at every size ("<-> lmsans10-bold",
+	// "<-> lmsans10-boldoblique"), so the table is a single entry. It is there for the
+	// name: without one the face had no fileName and \fontname printed "unknown"
+	// for \bfseries under a sans \familydefault (the face itself was already set).
+	lmSansBoldSizes        = opticalFamily{{0, lmSansBold, "lmsans10-bold"}}
+	lmSansBoldObliqueSizes = opticalFamily{{0, lmSansBoldOblique, "lmsans10-boldoblique"}}
 )
 
 // opticalDesignPt is the size a Latin Modern file was DRAWN for, read out of
@@ -294,6 +300,10 @@ func opticalOf(b []byte) opticalFamily {
 		return lmSansSizes
 	case sameBytes(b, lmSansOblique):
 		return lmSansObliqueSizes
+	case sameBytes(b, lmSansBold):
+		return lmSansBoldSizes
+	case sameBytes(b, lmSansBoldOblique):
+		return lmSansBoldObliqueSizes
 	}
 	return nil
 }
