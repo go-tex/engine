@@ -72,6 +72,43 @@ func TestEvictedFloatsRejoinTheQueueByAnchor(t *testing.T) {
 	}
 }
 
+// \@flsetnum raises a zero \@topnum to 1 for a "!" float (ltoutput.dtx:5947-5953), so
+// \topnumber 1 does not keep a second [!t] float off the page's top.
+func TestUrgentTopFloatsIgnoreTopnumber(t *testing.T) {
+	line := `\noindent\rule{1pt}{10pt}\par `
+	fig := `\begin{figure}[!t]\rule{10pt}{40pt}\caption{f}\end{figure}`
+	hs, pages := flatLandings(t,
+		`\documentclass{article}\begin{document}\setcounter{topnumber}{1}`+strings.Repeat(line, 20)+
+			fig+fig+strings.Repeat(line, 120), 40)
+	if len(hs) != 2 {
+		t.Fatalf("want 2 floats, got heights %v", hs)
+	}
+	if pages[0] != pages[1] {
+		t.Errorf("two [!t] floats were split over pages %v with \\topnumber 1", pages)
+	}
+}
+
+// \@addtotoporbot: a type already on \@midlist is sent to \@addtobot, not the top
+// (ltoutput.dtx:4072-4079). The [h] figure is set in the text; the [t] figure after it
+// must not be drawn above it.
+func TestTopFloatDoesNotPassAnHereFloatOfItsType(t *testing.T) {
+	line := `\noindent\rule{1pt}{10pt}\par `
+	hs, pages := flatLandings(t,
+		`\documentclass{article}\begin{document}`+strings.Repeat(line, 10)+
+			`\begin{figure}[h]\rule{10pt}{40pt}\caption{here}\end{figure}`+
+			strings.Repeat(line, 5)+
+			`\begin{figure}[t]\rule{10pt}{30pt}\caption{top}\end{figure}`+
+			strings.Repeat(line, 120), 40)
+	here, top := indexOfHeight(hs, 64), indexOfHeight(hs, 54)
+	if here < 0 || top < 0 {
+		t.Fatalf("floats not found: heights %v", hs)
+	}
+	if top < here {
+		t.Errorf("the [t] figure (page %d) was drawn before the [h] figure of its type (page %d): %v",
+			pages[top]+1, pages[here]+1, hs)
+	}
+}
+
 // #1009.\@addtotoporbot tests \@topnum>0 and \@flupdates decrements it
 // (ltoutput.dtx:4066-4082): with \topnumber 1 the second [t] float anchored in the
 // page being built is refused its top.

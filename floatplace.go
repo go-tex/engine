@@ -506,8 +506,15 @@ func (e *Engine) pagesWithFloats() []*boxNode {
 		flTrace("***Start page %d: %d flottant(s) en attente", len(pages)+1, len(deferred))
 		i := 0
 		topBlocked := map[string]bool{}
-		for i < len(deferred) && len(top) < topMax && len(top) < totalMax {
+		for i < len(deferred) {
 			af := deferred[i]
+			// \@flsetnum raises a zero \@topnum or \@colnum to 1 for a "!" float
+			// (ltoutput.dtx:5947-5953), so only a float without "!" meets the counts.
+			if !af.c.urgent && (len(top) >= topMax || len(top) >= totalMax) {
+				topBlocked[af.f.kind] = true
+				i++
+				continue
+			}
 			// Same in-order rule as the bottom loop below: a float skipped here stays
 			// on \@deferlist, so a later float of its type must not take the top
 			// (\@bitor\@currtype\@deferlist, \@addtonextcol, ltoutput.dtx:4767; \@xtryfc's
@@ -553,8 +560,14 @@ func (e *Engine) pagesWithFloats() []*boxNode {
 		botH := 0
 		i = 0
 		blockedKind := map[string]bool{}
-		for i < len(deferred) && len(bottom) < botMax && len(top)+len(bottom) < totalMax {
+		for i < len(deferred) {
 			af := deferred[i]
+			// "!" floats are exempt from the counts (\@flsetnum, ltoutput.dtx:5947-5953).
+			if !af.c.urgent && (len(bottom) >= botMax || len(top)+len(bottom) >= totalMax) {
+				blockedKind[af.f.kind] = true
+				i++
+				continue
+			}
 			// ⛔ A float never overtakes an earlier one of its own type that stays
 			// deferred: \@addtocurcol tests \@bitor\@currtype\@deferlist
 			// (\@addtonextcol, ltoutput.dtx:4767; \@addtocurcol, 4199) and defers the float when its type is already
@@ -740,7 +753,8 @@ func (e *Engine) pagesWithFloats() []*boxNode {
 			// page breaker pushed the [h] float's box (already spliced in) onto the next
 			// page: the pages around it packed differently and a page was lost (#966).
 			baseOK, reqBase := false, 0
-			if af.at >= start && af.at <= len(text) && totalMax-len(top)-len(bottom)-hereN > 0 {
+			if af.at >= start && af.at <= len(text) &&
+				(af.c.urgent || totalMax-len(top)-len(bottom)-hereN > 0) { // \@flsetnum\@colnum, ltoutput.dtx:5947-5953
 				pg := pageSoFar{total: e.topskipHeightAt(text, start)}
 				for k := start; k < af.at && k < len(text); k++ {
 					pg.add(text[k], e.pageMaxDepth())
@@ -828,7 +842,8 @@ func (e *Engine) pagesWithFloats() []*boxNode {
 			// \@toplist) must stay above zero (ltoutput.dtx:4066-4068), \@flsetnum
 			// takes \totalnumber into \@colnum (4765-4766), and a type already on
 			// \@midlist or \@botlist is sent to \@addtobot (4072-4079).
-			if len(top) < topMax && len(top)+len(bottom)+hereN < totalMax && af.c.allowTop &&
+			// \@colnum (\totalnumber) is already tested by baseOK above.
+			if (af.c.urgent || len(top) < topMax) && af.c.allowTop &&
 				!kindDeferred(deferred, af.f.kind) && !onBot && !hereKinds[af.f.kind] {
 				need := fh(af)
 				if len(top) > 0 {
