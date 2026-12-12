@@ -1,0 +1,40 @@
+name: measure
+on:
+  push:
+    branches: [ci812-measure]
+jobs:
+  measure:
+    name: measure ${{ matrix.race }} ${{ matrix.n }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { race: '-race', n: 1 }
+          - { race: '', n: 1 }
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with: { go-version: '1.27.4' }
+      - name: warm the texmf cache
+        shell: bash
+        run: |
+          mkdir -p .texmfwarm
+          printf '%s\n' '\documentclass{article}' '\usepackage{tikz}' \
+            '\begin{document}warm\end{document}' > .texmfwarm/pgf.tex
+          printf '%s\n' '\documentclass{beamer}' \
+            '\begin{document}\begin{frame}warm\end{frame}\end{document}' > .texmfwarm/beamer.tex
+          go run ./cmd/gotex -lenient .texmfwarm/pgf.tex
+          go run ./cmd/gotex -lenient .texmfwarm/beamer.tex
+          rm -rf .texmfwarm pgf.pdf beamer.pdf
+          echo "GOTEX_TEXMF_WARMED=1" >> "$GITHUB_ENV"
+      - name: json run
+        shell: bash
+        run: |
+          nproc; uptime
+          go test -json -timeout 100m ${{ matrix.race }} -coverprofile=cover.out ./... > test.json || true
+          go run ./internal/slowtests test.json 60 > slow.txt
+          cat slow.txt
+      - uses: actions/upload-artifact@v4
+        with: { name: "slow${{ matrix.race }}", path: "slow.txt" }
