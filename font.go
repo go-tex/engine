@@ -471,15 +471,21 @@ func (e *Engine) renderFont() fontFace {
 }
 
 // doFontSize implements the \gotexsize primitive: it reads a permille factor and
-// switches the current font to the base (\normalsize) font scaled by that factor,
-// so \large (1200) is 1.2× the base size. selectFont scopes the change to the
+// puts the CURRENT face at the base (\normalsize) size scaled by that factor, so
+// \large (1200) is 1.2× the base size. selectFont scopes the change to the
 // current group. A font that can't rescale leaves the size unchanged.
+//
+// ⛔ The size is the base's, the FACE is the current one. A size command changes
+// the size and nothing else (\@setfontsize is \fontsize..\selectfont, which reads
+// \f@family, \f@series and \f@shape back), as doFontSizeAt below already does for
+// a class with a size table. This rebuilt e.baseFont, the roman: under the kernel's
+// own \tiny…\Huge, \sffamily\small was lmroman9 and \bfseries\large lost the bold.
 func (e *Engine) doFontSize() {
 	permille := e.scanInt()
 	if e.baseFont == nil || e.baseFontPt == 0 {
 		return
 	}
-	sf, ok := e.baseFont.(scalableFont)
+	sf, ok := e.sizeSource()
 	if !ok {
 		return
 	}
@@ -488,6 +494,19 @@ func (e *Engine) doFontSize() {
 		pt = 1
 	}
 	e.selectFont(sf.atSize(pt))
+}
+
+// sizeSource is the face a size command rescales: the current one, or the base
+// roman when the current face cannot rescale (none, \nullfont, a mock). That is
+// \selectfont's own rule (amssubstrate.go, nfss.go): a package that switches to
+// \nullfont around material it measures gets the roman back with the next size
+// command, so {\nullfont\small X} sets X in lmroman9 rather than in nothing.
+func (e *Engine) sizeSource() (scalableFont, bool) {
+	if sf, ok := e.curFont.(scalableFont); ok {
+		return sf, true
+	}
+	sf, ok := e.baseFont.(scalableFont)
+	return sf, ok
 }
 
 // mathScriptSizes is fontmath.ltx:75-86, the \DeclareMathSizes table that gives \sf@size
@@ -679,11 +698,7 @@ func (e *Engine) doFontSizeAt() {
 	if norm <= 0 {
 		norm = 10 // the design size the kernel's number macros are stated against
 	}
-	f := e.curFont
-	if f == nil {
-		f = e.baseFont
-	}
-	sf, sok := f.(scalableFont)
+	sf, sok := e.sizeSource()
 	if !sok {
 		return
 	}

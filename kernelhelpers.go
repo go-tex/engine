@@ -522,8 +522,8 @@ const LaTeX2eKernelHelpers = `
 % (size10.clo:47-53), over a style's preamble \def\@listi like tmlr.sty's.
 % Then the family is \familydefault's at medium upright (\process@table,
 % latex.ltx:9000): beamer sets \familydefault to \sfdefault, and its body is sans.
-% It comes AFTER \normalsize, at the size that set: the kernel's fallback
-% \normalsize (\gotexsize, for a class that defines none) rebuilds the roman.
+% It comes AFTER \normalsize, at the size that set, so the family switch is the
+% last word whatever face the preamble left current.
 \def\document{\gotex@bodybegins\gotex@wrapappendix\gotex@applybaselinestretch\gotex@setmeasure
   \catcode64=11 \@input{\jobname.aux}\if1\gotexatasked\else\catcode64=12 \fi\immediate\openout\@auxout=\jobname.aux
   \ifx\normalsize\@undefined\else\normalsize\fi
