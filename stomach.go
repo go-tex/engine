@@ -144,6 +144,9 @@ type boxNode struct {
 	// not the page, and inferring it from the page's shape is how a walker ends
 	// up measuring the folio.
 	textBlock bool
+	// pageRotate is the page's /Rotate in degrees, set on a page box shipped inside
+	// \begin{landscape} when pdflscape (or lscape[pdftex]) is loaded (landscape.go).
+	pageRotate int
 	// pageShift is, on a PAGE box, how far right its content sits from where an odd
 	// page's does: \evensidemargin - \oddsidemargin on an even page of a twoside
 	// document, 0 everywhere else (see pageMarginShift).

@@ -1,0 +1,163 @@
+// Copyright (c) the go-tex/engine authors.
+// SPDX-License-Identifier: BSD-3-Clause
+
+package engine
+
+import (
+	"strings"
+	"testing"
+)
+
+// lsChars collects the characters of a page. With inside false it stops at a
+// rotation, so what it returns is what the quarter turn left alone; with inside true it
+// reads through it.
+func lsChars(nodes []node, b *strings.Builder, inside bool) {
+	for _, n := range nodes {
+		switch v := n.(type) {
+		case charNode:
+			b.WriteRune(rune(v.ch))
+		case *boxNode:
+			lsChars(v.list, b, inside)
+		case transformNode:
+			if inside {
+				lsChars(v.inner.list, b, inside)
+			}
+		}
+	}
+}
+
+func lsText(p *boxNode, inside bool) string {
+	var b strings.Builder
+	lsChars([]node{p}, &b, inside)
+	return b.String()
+}
+
+func lsHasTransform(nodes []node) bool {
+	for _, n := range nodes {
+		switch v := n.(type) {
+		case transformNode:
+			return true
+		case *boxNode:
+			if lsHasTransform(v.list) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func lsPages(t *testing.T, pkg, body string) []*boxNode {
+	t.Helper()
+	e := New()
+	e.LoadLaTeX()
+	e.SetFont(spMock{})
+	src := `\documentclass{article}
+` + pkg + `
+\begin{document}
+` + body + `
+\end{document}`
+	if _, err := e.Run(src); err != nil {
+		t.Fatal(err)
+	}
+	return e.Pages()
+}
+
+const lsDoc = `PORTRAITONE
+\begin{landscape}
+SIDEWAYS
+\end{landscape}
+PORTRAITTWO`
+
+// The environment exists under both packages, and under both it makes a page of its
+// own: three pages, each holding only its own text.
+func TestLandscapeDefinedByBothPackages(t *testing.T) {
+	for _, pkg := range []string{`\usepackage{lscape}`, `\usepackage{pdflscape}`} {
+		pages := lsPages(t, pkg, lsDoc)
+		if len(pages) != 3 {
+			t.Fatalf("%s: %d pages, want 3", pkg, len(pages))
+		}
+		for i, want := range []string{"PORTRAITONE", "SIDEWAYS", "PORTRAITTWO"} {
+			if got := lsText(pages[i], true); !strings.Contains(got, want) {
+				t.Errorf("%s: page %d holds %q, want %q", pkg, i+1, got, want)
+			}
+		}
+	}
+}
+
+// \landscape and \endlandscape both \clearpage, so the text before and after never
+// shares a page with the sideways one, however short it is.
+func TestLandscapeForcesPageBreaksAround(t *testing.T) {
+	pages := lsPages(t, `\usepackage{lscape}`, lsDoc)
+	if len(pages) != 3 {
+		t.Fatalf("%d pages, want 3", len(pages))
+	}
+	if got := lsText(pages[1], true); strings.Contains(got, "PORTRAIT") {
+		t.Errorf("landscape page holds portrait text: %q", got)
+	}
+}
+
+// Inside the environment \hsize is the portrait text height and \vsize the portrait
+// text width; outside they are as before.
+func TestLandscapeSwapsTheDimensions(t *testing.T) {
+	body := `\ifdim\hsize>\vsize OUTSWAP\else OUTPLAIN\fi
+\begin{landscape}
+\ifdim\hsize>\vsize INSWAP\else INPLAIN\fi
+\end{landscape}
+\ifdim\hsize>\vsize BACKSWAP\else BACKPLAIN\fi`
+	pages := lsPages(t, `\usepackage{lscape}`, body)
+	if len(pages) != 3 {
+		t.Fatalf("%d pages, want 3", len(pages))
+	}
+	for i, want := range []string{"OUTPLAIN", "INSWAP", "BACKPLAIN"} {
+		if got := lsText(pages[i], true); !strings.Contains(got, want) {
+			t.Errorf("page %d holds %q, want %q", i+1, got, want)
+		}
+	}
+}
+
+// \LS@rot turns the text block and nothing else: the foot (the folio of a plain page)
+// stays upright where the portrait page keeps it.
+func TestLandscapeRotatesTheBodyNotTheFoot(t *testing.T) {
+	pages := lsPages(t, `\usepackage{lscape}`, lsDoc)
+	land := pages[1]
+	if !lsHasTransform(land.list) {
+		t.Fatal("the landscape page carries no rotation")
+	}
+	if lsHasTransform(pages[0].list) || lsHasTransform(pages[2].list) {
+		t.Error("a portrait page carries a rotation")
+	}
+	if got := lsText(land, false); strings.Contains(got, "SIDEWAYS") {
+		t.Errorf("the body is outside the rotation: %q", got)
+	}
+	if got := lsText(land, false); !strings.Contains(got, "2") {
+		t.Errorf("the folio is not left upright: %q", got)
+	}
+}
+
+// pdflscape sets /Rotate 90 on the pages shipped inside the environment, and so does
+// lscape under its pdftex option; plain lscape does not.
+func TestLandscapePageRotateAttribute(t *testing.T) {
+	cases := []struct {
+		pkg  string
+		want int
+	}{
+		{`\usepackage{pdflscape}`, 90},
+		{`\usepackage[pdftex]{lscape}`, 90},
+		{`\usepackage{lscape}`, 0},
+	}
+	for _, c := range cases {
+		pages := lsPages(t, c.pkg, lsDoc)
+		if len(pages) != 3 {
+			t.Fatalf("%s: %d pages, want 3", c.pkg, len(pages))
+		}
+		for i, p := range pages {
+			want := 0
+			if i == 1 {
+				want = c.want
+			}
+			if p.pageRotate != want {
+				t.Errorf("%s: page %d /Rotate = %d, want %d", c.pkg, i+1, p.pageRotate, want)
+			}
+		}
+	}
+}

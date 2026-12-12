@@ -202,6 +202,15 @@ func (e *Engine) Pages() []*boxNode {
 	// Every pagination starts from the document's own numbering: page 1, arabic, until
 	// a pageCounterSetNode on the list says otherwise.
 	e.folioDelta, e.pageNumStyle, e.carrySets = 0, 'a', nil
+	if len(e.landscapeSpans) > 0 {
+		return e.pagesByLandscape()
+	}
+	return e.pagesPlain()
+}
+
+// pagesPlain is the pagination of the whole main list: regions, the float placer, or
+// the single-column breaker.
+func (e *Engine) pagesPlain() []*boxNode {
 	// \onecolumn / \twocolumn split the document into page-aligned regions (both
 	// commands \clearpage first — verified against the reference), each paginated in
 	// its own column mode; see twocolumn.go.

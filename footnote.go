@@ -457,10 +457,13 @@ func (e *Engine) assemblePageTopskip(page []node, pageNum int, addTopskip bool) 
 	// holds when it ships, which a \setcounter{page} or \pagenumbering on this page
 	// or an earlier one has changed (latex.ltx:10818-10820).
 	sets, page := takePageCounterSets(page)
-	pageNum = e.folioFor(pageNum, append(e.carrySets, sets...))
+	pageNum = e.folioFor(e.pageBase+pageNum, append(e.carrySets, sets...))
 	e.carrySets = nil
 	b := e.assemblePageBox(page, pageNum, addTopskip)
 	if b != nil {
+		if e.landscapeRot && e.landscapeOn {
+			b.pageRotate = 90
+		}
 		b.pageShift = e.pageMarginShift(pageNum)
 		e.attachShipPics(b, pics, pageNum)
 	}
@@ -541,7 +544,7 @@ func (e *Engine) assemblePageBox(page []node, pageNum int, addTopskip bool) *box
 	// silence, it is not a warning. vpackSP must stay as quiet here as it is for "plain".
 	if style == "empty" {
 		if e.vsize > 0 {
-			return vpackSP(vlist, packTo, e.vsize)
+			return e.rotateTextBlock(vpackSP(vlist, packTo, e.vsize))
 		}
 		// No \vsize is not "pack to zero": with no page goal there is nothing to pack
 		// to, and natural height is the only answer that does not invent one. The same
@@ -632,9 +635,9 @@ func (e *Engine) assemblePageBox(page []node, pageNum int, addTopskip bool) *box
 	// the rest of the page model can tell the two apart.
 	var out *boxNode
 	if e.vsize > 0 {
-		out = e.withFootAtFootskip(vpackSP(vlist, packTo, e.vsize), pageNum, style)
+		out = e.withFootAtFootskip(e.rotateTextBlock(vpackSP(vlist, packTo, e.vsize)), pageNum, style)
 	} else {
-		out = e.withFootAtFootskip(vpackSP(vlist, packNatural, 0), pageNum, style)
+		out = e.withFootAtFootskip(e.rotateTextBlock(vpackSP(vlist, packNatural, 0)), pageNum, style)
 	}
 	if band := e.headBand(); band > 0 {
 		// An empty head box of \headheight, then \headsep — the reference's own two
@@ -769,6 +772,7 @@ func (e *Engine) assembleFancyPage(body []node, style string) *boxNode {
 	} else {
 		block = vpackSP(body, packNatural, 0)
 	}
+	block = e.rotateTextBlock(block)
 	block.textBlock = true
 	page := append(top, block)
 	if f := e.pageFoot(style); f != nil {
