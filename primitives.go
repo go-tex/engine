@@ -2575,6 +2575,7 @@ func (e *Engine) loadMore() {
 	e.prim("lstset", func(e *Engine) { e.doLstset() })
 	e.prim("lstdefinestyle", func(e *Engine) { e.doLstdefinestyle() })
 	e.prim("lstinline", func(e *Engine) { e.doLstinline() })
+	e.prim("lstinputlisting", func(e *Engine) { e.doLstinputlisting() })
 	// minted package: Pygments-highlighted code (see minted.go). With no shell-escape
 	// / Pygments available the faithful fallback is verbatim, exactly as minted's own
 	// draft mode does — the \begin{minted}[opts]{lang} block and the \mintinline /

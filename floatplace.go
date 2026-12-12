@@ -517,7 +517,7 @@ func (e *Engine) pagesWithFloats() []*boxNode {
 			}
 			// Same in-order rule as the bottom loop below: a float skipped here stays
 			// on \@deferlist, so a later float of its type must not take the top
-			// (\@bitor\@currtype\@deferlist, \@addtonextcol, ltoutput.dtx:4767; \@xtryfc's
+			// (\@bitor\@currtype\@deferlist, ltoutput.dtx:4185; \@xtryfc's
 			// \@failedlist for float pages, ltoutput.dtx:3871-3892). Types count
 			// separately: a table may pass a deferred figure.
 			if topBlocked[af.f.kind] {
@@ -570,7 +570,7 @@ func (e *Engine) pagesWithFloats() []*boxNode {
 			}
 			// ⛔ A float never overtakes an earlier one of its own type that stays
 			// deferred: \@addtocurcol tests \@bitor\@currtype\@deferlist
-			// (\@addtonextcol, ltoutput.dtx:4767; \@addtocurcol, 4199) and defers the float when its type is already
+			// (ltoutput.dtx:4185, 4204) and defers the float when its type is already
 			// on \@deferlist. The top loop above leaves its skipped floats in the queue,
 			// so they are met again here and block their type just the same.
 			if blockedKind[af.f.kind] {
@@ -622,9 +622,9 @@ func (e *Engine) pagesWithFloats() []*boxNode {
 				}
 				// An evicted float is deferred again, so a later float of its type
 				// must not stay on this page's bottom ahead of it
-				// (\@bitor\@currtype\@deferlist, \@addtonextcol, ltoutput.dtx:4767).
-				// Bottom floats were taken after every top float, so they follow it in
-				// the queue, each at the place its anchor gives (below), not ahead of the
+				// (\@bitor\@currtype\@deferlist, ltoutput.dtx:4185). Bottom floats
+				// were taken after every top float, so they follow it in the queue,
+				// each at the place its anchor gives (below), not ahead of the
 				// floats of other types queued between them.
 				kept := bottom[:0]
 				var back []anchoredFloat

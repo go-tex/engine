@@ -464,10 +464,14 @@ func squeezeSpace(s string) string {
 var mathAlphabetWrappers = map[string]bool{
 	"mathrm": true, "mathbf": true, "mathit": true, "mathbb": true,
 	"mathcal": true, "mathsf": true, "mathtt": true, "mathfrak": true,
-	"mathnormal": true, "boldsymbol": true, "operatorname": true,
+	"mathnormal": true, "boldsymbol": true, "bm": true, "operatorname": true,
 	"text": true, "textrm": true, "textbf": true, "textit": true, "textsf": true,
 	"mbox": true, "hbox": true,
 }
+
+// mathFaceSwitches are the bold-math commands that may take a single token instead
+// of a group (\bm x, \boldsymbol\alpha): without braces they are simply dropped.
+var mathFaceSwitches = map[string]bool{"bm": true, "boldsymbol": true}
 
 // unwrapMathAlphabets replaces \mathrm{abc} by abc in the phrase that stands for a
 // formula in the text layer.
@@ -503,6 +507,11 @@ func unwrapMathAlphabets(s string) string {
 		k := j
 		for k < len(r) && r[k] == ' ' {
 			k++
+		}
+		if mathFaceSwitches[name] && (k >= len(r) || r[k] != '{') {
+			// \bm x and \boldsymbol\alpha: the page shows the token, never the command.
+			i = k
+			continue
 		}
 		if !mathAlphabetWrappers[name] || k >= len(r) || r[k] != '{' {
 			b.WriteString(string(r[i:j]))
