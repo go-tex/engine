@@ -506,8 +506,15 @@ func (e *Engine) pagesWithFloats() []*boxNode {
 		flTrace("***Start page %d: %d flottant(s) en attente", len(pages)+1, len(deferred))
 		i := 0
 		topBlocked := map[string]bool{}
-		for i < len(deferred) && len(top) < topMax && len(top) < totalMax {
+		for i < len(deferred) {
 			af := deferred[i]
+			// \@flsetnum raises a zero \@topnum or \@colnum to 1 for a "!" float
+			// (ltoutput.dtx:5947-5953), so only a float without "!" meets the counts.
+			if !af.c.urgent && (len(top) >= topMax || len(top) >= totalMax) {
+				topBlocked[af.f.kind] = true
+				i++
+				continue
+			}
 			// Same in-order rule as the bottom loop below: a float skipped here stays
 			// on \@deferlist, so a later float of its type must not take the top
 			// (\@bitor\@currtype\@deferlist, ltoutput.dtx:4185; \@xtryfc's
@@ -553,8 +560,14 @@ func (e *Engine) pagesWithFloats() []*boxNode {
 		botH := 0
 		i = 0
 		blockedKind := map[string]bool{}
-		for i < len(deferred) && len(bottom) < botMax && len(top)+len(bottom) < totalMax {
+		for i < len(deferred) {
 			af := deferred[i]
+			// "!" floats are exempt from the counts (\@flsetnum, ltoutput.dtx:5947-5953).
+			if !af.c.urgent && (len(bottom) >= botMax || len(top)+len(bottom) >= totalMax) {
+				blockedKind[af.f.kind] = true
+				i++
+				continue
+			}
 			// ⛔ A float never overtakes an earlier one of its own type that stays
 			// deferred: \@addtocurcol tests \@bitor\@currtype\@deferlist
 			// (ltoutput.dtx:4185, 4204) and defers the float when its type is already
@@ -610,7 +623,9 @@ func (e *Engine) pagesWithFloats() []*boxNode {
 				// An evicted float is deferred again, so a later float of its type
 				// must not stay on this page's bottom ahead of it
 				// (\@bitor\@currtype\@deferlist, ltoutput.dtx:4185). Bottom floats
-				// were taken after every top float, so they follow it in the queue.
+				// were taken after every top float, so they follow it in the queue,
+				// each at the place its anchor gives (below), not ahead of the
+				// floats of other types queued between them.
 				kept := bottom[:0]
 				var back []anchoredFloat
 				for _, b := range bottom {
@@ -622,7 +637,15 @@ func (e *Engine) pagesWithFloats() []*boxNode {
 					}
 				}
 				bottom = kept
-				deferred = append(append([]anchoredFloat{deferred[0]}, back...), deferred[1:]...)
+				for _, b := range back {
+					j := 1
+					for j < len(deferred) && deferred[j].at <= b.at {
+						j++
+					}
+					deferred = append(deferred, anchoredFloat{})
+					copy(deferred[j+1:], deferred[j:])
+					deferred[j] = b
+				}
 			} else {
 				af := bottom[len(bottom)-1]
 				bottom = bottom[:len(bottom)-1]
@@ -698,7 +721,8 @@ func (e *Engine) pagesWithFloats() []*boxNode {
 		// at the top of THAT page. Taking only the floats anchored before the page
 		// began pushed every one of them a page later, and at the end of the document
 		// onto float pages of their own.
-		hereN, hereTfh := 0, 0 // floats set in this column and their \@textfloatsheight
+		hereN, hereTfh := 0, 0         // floats set in this column and their \@textfloatsheight
+		hereKinds := map[string]bool{} // types on \@midlist
 		// A float written just before a \clearpage belongs to the page the \clearpage
 		// ends (its anchor is the barrier's own index), so it is tried here too.
 		for fi < len(floats) && (floats[fi].at < end || (floats[fi].at == end && isClearBarrierAt(text, end))) {
@@ -729,7 +753,8 @@ func (e *Engine) pagesWithFloats() []*boxNode {
 			// page breaker pushed the [h] float's box (already spliced in) onto the next
 			// page: the pages around it packed differently and a page was lost (#966).
 			baseOK, reqBase := false, 0
-			if af.at >= start && af.at <= len(text) && totalMax-len(top)-len(bottom)-hereN > 0 {
+			if af.at >= start && af.at <= len(text) &&
+				(af.c.urgent || totalMax-len(top)-len(bottom)-hereN > 0) { // \@flsetnum\@colnum, ltoutput.dtx:5947-5953
 				pg := pageSoFar{total: e.topskipHeightAt(text, start)}
 				for k := start; k < af.at && k < len(text); k++ {
 					pg.add(text[k], e.pageMaxDepth())
@@ -748,7 +773,13 @@ func (e *Engine) pagesWithFloats() []*boxNode {
 				flTrace("addtocurcol: pageht = %s, textmin+tfh = %s, reqcolroom = %s, colroom = %s, ok = %v",
 					spToStr(pg.total), spToStr(tm), spToStr(reqBase), spToStr(pageVsize), baseOK)
 			}
-			if canGoHere(af.f.place) && !kindDeferred(deferred, af.f.kind) && af.at >= start && af.at <= len(text) {
+			// \@addtocurcol sends a float whose type is already on \@botlist to
+			// \@addtobot before it tries the running column (ltoutput.dtx:4204-4212);
+			// \@addtotoporbot then refuses the top to a type on \@midlist or
+			// \@botlist (ltoutput.dtx:4072-4079); \@midlist holds the [h] floats set
+			// on this page.
+			onBot := kindDeferred(bottom, af.f.kind)
+			if canGoHere(af.f.place) && !kindDeferred(deferred, af.f.kind) && !onBot && af.at >= start && af.at <= len(text) {
 				sep := glueNode{spec: glueSpec{width: e.namedSkip("intextsep").width}}
 				at := af.at
 				// ⛔⛔ \@addtocurcol's OWN ARITHMETIC COMES FIRST, in NATURAL sizes
@@ -783,6 +814,7 @@ func (e *Engine) pagesWithFloats() []*boxNode {
 				}
 				if roomOK && trialEnd > at+1 {
 					hereN++
+					hereKinds[af.f.kind] = true
 					hereTfh += fh(af) + 2*e.namedSkip("intextsep").width
 					flTrace("Success: here (h) at %d, page now ends at %d", at, trialEnd)
 					text, end = trial, trialEnd
@@ -806,7 +838,13 @@ func (e *Engine) pagesWithFloats() []*boxNode {
 				deferred = append(deferred, af)
 				continue
 			}
-			if len(top) < 2 && af.c.allowTop && !kindDeferred(deferred, af.f.kind) {
+			// \@addtotoporbot: \@topnum (\topnumber less the floats already on
+			// \@toplist) must stay above zero (ltoutput.dtx:4066-4068), \@flsetnum
+			// takes \totalnumber into \@colnum (4765-4766), and a type already on
+			// \@midlist or \@botlist is sent to \@addtobot (4072-4079).
+			// \@colnum (\totalnumber) is already tested by baseOK above.
+			if (af.c.urgent || len(top) < topMax) && af.c.allowTop &&
+				!kindDeferred(deferred, af.f.kind) && !onBot && !hereKinds[af.f.kind] {
 				need := fh(af)
 				if len(top) > 0 {
 					need += e.floatSep()
