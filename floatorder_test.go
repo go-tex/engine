@@ -76,7 +76,7 @@ func tallAndSmall(t *testing.T, doc string) (iTall, iSmall int, pages []int, hs 
 	return
 }
 
-// ltoutput.dtx:4185, 4204: \@addtocurcol defers a float whose type is already on
+// ltoutput.dtx:4767 (\@addtonextcol), 4199: \@addtocurcol defers a float whose type is already on
 // \@deferlist. Figure 2 is [b] and taller than \bottomfraction of the column, so it
 // cannot go to the bottom and is deferred; figure 3 is [b] and small, would fit the
 // bottom, and must NOT overtake it.
@@ -116,7 +116,7 @@ func TestTopFloatDoesNotOvertakeASkippedFloatOfItsType(t *testing.T) {
 }
 
 // The \textfraction eviction defers the last top float again; a later float of its
-// type that stayed on the bottom must go back with it (ltoutput.dtx:4185), or it
+// type that stayed on the bottom must go back with it (ltoutput.dtx:4767), or it
 // lands ahead of the float it follows.
 func TestEvictedTopFloatTakesLaterBottomFloatOfItsTypeBack(t *testing.T) {
 	line := `\noindent\rule{1pt}{10pt}\par `

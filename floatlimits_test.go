@@ -1,0 +1,90 @@
+// Copyright (c) the go-tex/engine authors.
+// SPDX-License-Identifier: BSD-3-Clause
+
+package engine
+
+import (
+	"strings"
+	"testing"
+)
+
+// flatLandings flattens floatLandings into reading order, with the page of each box.
+func flatLandings(t *testing.T, src string, minPt int) (hs, pages []int) {
+	t.Helper()
+	for p, page := range floatLandings(t, src, minPt) {
+		for _, h := range page {
+			hs = append(hs, h)
+			pages = append(pages, p)
+		}
+	}
+	return hs, pages
+}
+
+func indexOfHeight(hs []int, h int) int {
+	for i, v := range hs {
+		if v == h {
+			return i
+		}
+	}
+	return -1
+}
+
+// #1011. \@addtocurcol sends a float whose type is on \@botlist to \@addtobot
+// (ltoutput.dtx:4204-4212) and \@addtotoporbot refuses it the top (4072-4079).
+// Figure 1 is [b], leaves page 1 and takes the bottom of page 2 at its start;
+// figure 2 [t] is anchored in page 2 and must not print above it.
+func TestInPageTopFloatDoesNotPassAnEarlierFloatOfItsTypeOnTheBottom(t *testing.T) {
+	line := `\noindent\rule{1pt}{10pt}\par `
+	hs, pages := flatLandings(t,
+		`\documentclass{article}\begin{document}`+strings.Repeat(line, 4)+
+			`\begin{figure}[b]\rule{10pt}{60pt}\caption{one}\end{figure}`+
+			strings.Repeat(line, 50)+
+			`\begin{figure}[t]\rule{10pt}{30pt}\caption{two}\end{figure}`+
+			strings.Repeat(line, 120), 40)
+	one, two := indexOfHeight(hs, 84), indexOfHeight(hs, 54)
+	if one < 0 || two < 0 {
+		t.Fatalf("floats not found: heights %v", hs)
+	}
+	if two < one {
+		t.Errorf("figure 2 (page %d) was drawn before figure 1 (page %d): %v", pages[two]+1, pages[one]+1, hs)
+	}
+}
+
+// #1003 review: floats sent back by the \textfraction eviction rejoin the queue at the
+// place their anchor gives, not ahead of the floats of other types queued between
+// them. Figure 2 [t] is evicted; the [p] table was anchored before figure 3 [b], so
+// the end-of-document float page must draw figure 2, the table, figure 3.
+func TestEvictedFloatsRejoinTheQueueByAnchor(t *testing.T) {
+	line := `\noindent\rule{1pt}{10pt}\par `
+	hs, pages := flatLandings(t,
+		`\documentclass{article}\begin{document}`+strings.Repeat(line, 38)+
+			`\begin{figure}[t]\rule{10pt}{340pt}\caption{two}\end{figure}`+
+			`\begin{table}[p]\rule{10pt}{100pt}\caption{tab}\end{table}`+
+			`\begin{figure}[b]\rule{10pt}{40pt}\caption{three}\end{figure}`+
+			strings.Repeat(line, 120), 40)
+	t.Logf("heights %v pages %v", hs, pages)
+	fig2, tab, fig3 := indexOfHeight(hs, 364), indexOfHeight(hs, 124), indexOfHeight(hs, 64)
+	if fig2 < 0 || tab < 0 || fig3 < 0 {
+		t.Fatalf("floats not found: heights %v", hs)
+	}
+	if fig3 < tab {
+		t.Errorf("figure 3 (page %d) was drawn before the earlier table (page %d): %v", pages[fig3]+1, pages[tab]+1, hs)
+	}
+}
+
+// #1009.\@addtotoporbot tests \@topnum>0 and \@flupdates decrements it
+// (ltoutput.dtx:4066-4082): with \topnumber 1 the second [t] float anchored in the
+// page being built is refused its top.
+func TestInPageTopFloatsHonourTopnumber(t *testing.T) {
+	line := `\noindent\rule{1pt}{10pt}\par `
+	fig := `\begin{figure}[t]\rule{10pt}{40pt}\caption{f}\end{figure}`
+	hs, pages := flatLandings(t,
+		`\documentclass{article}\begin{document}\setcounter{topnumber}{1}`+strings.Repeat(line, 49)+
+			fig+fig+fig+fig+strings.Repeat(line, 120), 40)
+	if len(hs) != 4 {
+		t.Fatalf("want 4 floats, got heights %v", hs)
+	}
+	if pages[0] == pages[1] {
+		t.Errorf("the first two floats share page %d with \\topnumber 1: pages %v", pages[0]+1, pages)
+	}
+}
