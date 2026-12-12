@@ -4,6 +4,7 @@
 package engine
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -123,5 +124,40 @@ func TestInPageTopFloatsHonourTopnumber(t *testing.T) {
 	}
 	if pages[0] == pages[1] {
 		t.Errorf("the first two floats share page %d with \\topnumber 1: pages %v", pages[0]+1, pages)
+	}
+}
+
+// pageStartFloats queues three floats at the foot of page 1, none of which fits there,
+// so all three are on \@deferlist when page 2 starts: figures a and b without "!",
+// then a table c with it. c is another type, so only the counts can keep it off.
+// lines is the text above them, ha, hb, hc their rule heights in pt (the box adds 24).
+func pageStartFloats(t *testing.T, pos, count string, lines, ha, hb, hc int) (a, b, c int) {
+	t.Helper()
+	line := `\noindent\rule{1pt}{10pt}\par `
+	hs, pages := flatLandings(t,
+		`\documentclass{article}\begin{document}\setcounter{`+count+`}{1}`+strings.Repeat(line, lines)+
+			fmt.Sprintf(`\begin{figure}[%s]\rule{10pt}{%dpt}\caption{a}\end{figure}`, pos, ha)+
+			fmt.Sprintf(`\begin{figure}[%s]\rule{10pt}{%dpt}\caption{b}\end{figure}`, pos, hb)+
+			fmt.Sprintf(`\begin{table}[!%s]\rule{10pt}{%dpt}\caption{c}\end{table}`, pos, hc)+
+			strings.Repeat(line, 120), 40)
+	ia, ib, ic := indexOfHeight(hs, ha+24), indexOfHeight(hs, hb+24), indexOfHeight(hs, hc+24)
+	if ia < 0 || ib < 0 || ic < 0 {
+		t.Fatalf("floats not found: heights %v", hs)
+	}
+	t.Logf("heights %v pages %v", hs, pages)
+	return pages[ia], pages[ib], pages[ic]
+}
+
+func TestPageStartUrgentTopFloatPassesFullTopnumber(t *testing.T) {
+	a, b, c := pageStartFloats(t, "t", "topnumber", 44, 100, 110, 120)
+	if a != c || b <= a {
+		t.Errorf("pages a=%d b=%d c=%d, want a and c together and b later", a, b, c)
+	}
+}
+
+func TestPageStartUrgentBottomFloatPassesFullBottomnumber(t *testing.T) {
+	a, b, c := pageStartFloats(t, "b", "bottomnumber", 42, 60, 70, 54)
+	if a != c || b <= a {
+		t.Errorf("pages a=%d b=%d c=%d, want a and c together and b later", a, b, c)
 	}
 }
