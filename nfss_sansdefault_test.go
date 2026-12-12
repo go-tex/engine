@@ -70,14 +70,18 @@ func TestSansBoldIsNamedWhicheverWayItIsReached(t *testing.T) {
 	}
 }
 
-// Without a class nothing defines \familydefault (the kernel layers that do are the
-// class's, classkernel.go), so \document skips its \normalfont (kernelhelpers.go:
-// 529-530) and the body is set in whatever \begin{document} finds.
+// LoadLaTeX always loads LaTeX2eClassKernel (latex.go:2581), which defines
+// \familydefault (classkernel.go:597), so this test deletes the entry to reach the
+// path the class kernel normally covers. Before the change \document guarded its
+// \normalfont with \ifx\familydefault\@undefined and skipped it, leaving the body
+// in whatever \begin{document} found; the change removes that guard, which
+// defaultFamily already covers (an undefined entry reads as rm).
 //
 // LaTeX: \familydefault is ALWAYS defined (fontdef.dtx:593) and \begin{document}
 // (\document → \process@table) sets \f@family from it whatever the preamble left
-// (ltfssdcl.dtx:909-912, no \selectfont: the next switch installs it). So
-// {\sffamily\begin{document} is ROMAN text in LaTeX, and here: lmroman10-regular.
+// (ltfssdcl.dtx:909-912; no \selectfont there, the next \normalsize installs it,
+// ltfiles.dtx:302). So \sffamily\begin{document} is ROMAN text in LaTeX, and here:
+// lmroman10-regular.
 func TestClasslessBeginDocumentResetsTheFamily(t *testing.T) {
 	e, err := buildEngine(Options{Lenient: true}, true)
 	if err != nil {
@@ -91,7 +95,7 @@ func TestClasslessBeginDocumentResetsTheFamily(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The premise: this is the path kernelhelpers.go:529-530 guards.
+	// The premise: \familydefault really is undefined here.
 	if !strings.Contains(out, "[U=yes]") {
 		t.Fatalf("\\familydefault is defined without a class (%q): the classless path is not under test", out)
 	}
