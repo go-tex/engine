@@ -12,7 +12,7 @@ require (
 	github.com/go-tex/texmf v0.9.0
 	github.com/go-typeset/hyphenation v1.0.1
 	github.com/go-typeset/linebreak v1.13.0
-	golang.org/x/text v0.44.0
+	golang.org/x/text v0.45.0
 )
 
 require (
