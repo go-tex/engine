@@ -1079,15 +1079,18 @@ func (e *Engine) floatFraction(name string, def float64) float64 {
 	return v
 }
 
-// floatCount reads a float-placement counter, or the article default when the
-// counter does not exist or holds a value that cannot bound anything.
+// floatCount reads a float-placement counter, or the default when the counter
+// does not exist. A counter that EXISTS is honoured as set, zero included: every
+// test of it in ltoutput.dtx is `\ifnum \@topnum>\z@` (4068; \@botnum 4020,
+// \@colnum 4184 and 4766, \@dbltopnum 5026), so 0 -- and a negative value --
+// refuses that area outright. Only a "!" float is lifted, \@flsetnum raising a
+// zero to one (5947-5953), and the placer exempts urgent floats from these
+// counts where it consults them. A count below zero is clamped to zero, since
+// nothing in LaTeX distinguishes the two.
 func (e *Engine) floatCount(name string, def int) int {
 	m := e.eq["c@"+name]
 	if m == nil || m.kind != mCountRef || m.code < 0 || m.code >= registerPoolSize {
 		return def
 	}
-	if v := e.getCount(m.code); v > 0 {
-		return v
-	}
-	return def
+	return max(e.getCount(m.code), 0)
 }

@@ -161,3 +161,88 @@ func TestPageStartUrgentBottomFloatPassesFullBottomnumber(t *testing.T) {
 		t.Errorf("pages a=%d b=%d c=%d, want a and c together and b later", a, b, c)
 	}
 }
+
+// floatPageOf returns the page (0-based) the 54pt figure lands on, for a run
+// that sets `pre` in the preamble and anchors one float of `place` after four
+// lines of a long document; -1 when it is nowhere.
+func floatPageOf(t *testing.T, pre, place string) int {
+	t.Helper()
+	line := `\noindent\rule{1pt}{10pt}\par `
+	hs, pages := flatLandings(t,
+		`\documentclass{article}`+pre+`\begin{document}`+strings.Repeat(line, 4)+
+			`\begin{figure}[`+place+`]\rule{10pt}{30pt}\caption{one}\end{figure}`+
+			strings.Repeat(line, 120), 40)
+	i := indexOfHeight(hs, 54)
+	if i < 0 {
+		return -1
+	}
+	return pages[i]
+}
+
+// A count set to 0 refuses its area: ltoutput.dtx tests `\ifnum \@topnum>\z@`
+// (4068), `\@botnum>\z@` (4020) and `\@colnum>\z@` (4184, 4766). floatCount read
+// 0 as "unset" and gave the class default back, so `\setcounter{topnumber}{0}`
+// changed nothing.
+func TestFloatCountsSetToZeroRefuseTheirArea(t *testing.T) {
+	for _, c := range []struct{ name, pre string }{
+		{"topnumber", `\setcounter{topnumber}{0}`},
+		{"totalnumber", `\setcounter{totalnumber}{0}`},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if got := floatPageOf(t, "", "t"); got != 0 {
+				t.Fatalf("control: the [t] float is on page %d, want 0", got+1)
+			}
+			// totalnumber = 0 leaves the float nowhere (-1): \@colnum>\z@ never
+			// holds, and LaTeX ends that run with "Float(s) lost".
+			if got := floatPageOf(t, c.pre, "t"); got == 0 {
+				t.Errorf("%s = 0 and the [t] float is still on page 1", c.name)
+			}
+		})
+	}
+}
+
+// \@flsetnum raises a zero to one for a "!" float only (5947-5953): the other
+// floats stay refused, this one does not.
+func TestFloatCountZeroDoesNotRefuseABangFloat(t *testing.T) {
+	if got := floatPageOf(t, `\setcounter{topnumber}{0}`, "!t"); got != 0 {
+		t.Errorf("a [!t] float with topnumber = 0 is on page %d, want 1", got+1)
+	}
+}
+
+// Zero is honoured, a counter that does not exist keeps the default, and a
+// negative count is no looser than zero (\ifnum \@topnum>\z@ fails for both).
+func TestFloatCountValues(t *testing.T) {
+	for _, c := range []struct {
+		pre  string
+		want int
+	}{
+		{``, 2},
+		{`\setcounter{topnumber}{0}`, 0},
+		{`\setcounter{topnumber}{-3}`, 0},
+		{`\setcounter{topnumber}{5}`, 5},
+	} {
+		e := compiledPre(t, c.pre)
+		if got := e.floatCount("topnumber", 99); got != c.want {
+			t.Errorf("%q: topnumber = %d, want %d", c.pre, got, c.want)
+		}
+	}
+	// Every counter on the path, not only topnumber.
+	for _, name := range []string{"topnumber", "bottomnumber", "totalnumber"} {
+		e := compiledPre(t, `\setcounter{`+name+`}{0}`)
+		if got := e.floatCount(name, 99); got != 0 {
+			t.Errorf("%s set to 0 reads %d", name, got)
+		}
+	}
+	if got := compiledPre(t, ``).floatCount("nosuchcounter", 7); got != 7 {
+		t.Errorf("a counter that does not exist = %d, want the default 7", got)
+	}
+}
+
+func compiledPre(t *testing.T, pre string) *Engine {
+	t.Helper()
+	e, err := compile([]byte("\\documentclass{article}"+pre+"\n\\begin{document}x\\end{document}"), Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return e
+}
