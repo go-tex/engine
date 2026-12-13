@@ -601,11 +601,13 @@ func (e *Engine) pagesWithFloats() []*boxNode {
 			if len(bottom) > 0 {
 				sepB = e.floatSep()
 			}
-			tmB := textMin
-			if af.c.urgent {
-				tmB = 0
-			}
-			if vsize-topUsed-usedB <= fh(af)+tmB+sepB {
+			tmB := 0 // \@textmin of a "!" float
+			//
+			// Only "!" floats take this test here: an ordinary float is bounded by
+			// \bottomfraction, and the \textfraction eviction below stands in for this
+			// test with its own order of eviction (TestEvictedFloatsRejoinTheQueueByAnchor
+			// pins it); moving that to the LaTeX test is a separate change.
+			if af.c.urgent && vsize-topUsed-usedB <= fh(af)+tmB+sepB {
 				flTrace("Fail---no room: colroom %s <= reqcolroom %s (addtobot)",
 					spToStr(vsize-topUsed-usedB), spToStr(fh(af)+tmB+sepB))
 				blockedKind[af.f.kind] = true
