@@ -498,3 +498,27 @@ func TestHereFloatThatDoesNotFitFallsThroughToTheOtherAreas(t *testing.T) {
 		}
 	}
 }
+
+// #1024 review. The top branch needs \@colroom > page so far + float + \textfloatsep
+// (ltoutput.dtx:6007-6016) besides \@toproom. The last anchor line for which an [ht]
+// float still takes the top of page 1 must therefore stop earlier with the default
+// 20pt \textfloatsep than with none.
+func TestHereFloatTopNeedsTheTextFloatSepInColroom(t *testing.T) {
+	last := func(pre string) int {
+		best := -1
+		for lines := 30; lines <= 52; lines++ {
+			_, pages, at := bottomFloatPage(t, pre, "ht", "30", lines, 54)
+			if pages[at] == 0 {
+				best = lines
+			}
+		}
+		return best
+	}
+	withSep, noSep := last(""), last(`\setlength{\textfloatsep}{0pt}`)
+	if withSep < 30 {
+		t.Fatalf("[ht] never took the top of page 1 (last line %d)", withSep)
+	}
+	if noSep <= withSep {
+		t.Errorf("last anchor line with the top taken: %d with 20pt \\textfloatsep, %d with 0pt; the separation must cost room", withSep, noSep)
+	}
+}

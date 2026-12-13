@@ -883,7 +883,18 @@ func (e *Engine) pagesWithFloats() []*boxNode {
 				if af.c.urgent {
 					room = vsize - topUsed // "!" drops \topfraction
 				}
-				if room <= fh(af) {
+				// \@flcheckspace\@toproom\@toplist also needs \@colroom to exceed the page
+				// so far plus the float plus \textfloatsep (\floatsep once the top list is
+				// not empty), ltoutput.dtx:6007-6016, as the bottom branch below does.
+				sepT := e.textFloatSep()
+				if len(top) > 0 {
+					sepT = e.floatSep()
+				}
+				colroomOK := pageVsize > reqBase+sepT
+				if !colroomOK {
+					flTrace("Fail---no room: colroom %s <= reqcolroom %s + sep (addtotop)",
+						spToStr(pageVsize), spToStr(reqBase))
+				} else if room <= fh(af) {
 					// \@flcheckspace failed: \@addtotoporbot sends the float to
 					// \@addtobot (ltoutput.dtx:4102-4108), tried below.
 					flTrace("Fail---no room: toproom = %s. Ht float: %s (dans la page)",
@@ -892,7 +903,7 @@ func (e *Engine) pagesWithFloats() []*boxNode {
 					flTrace("Space OK: toproom = %s > %s (dans la page)",
 						spToStr(room), spToStr(fh(af)))
 				}
-				if room > fh(af) && wantReserve <= vsize-textMin {
+				if colroomOK && room > fh(af) && wantReserve <= vsize-textMin {
 					top = append(top, af)
 					topH, topUsed, reserve = want, used, wantReserve
 					pageVsize = vsize - reserve
