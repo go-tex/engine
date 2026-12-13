@@ -46,11 +46,15 @@ func (e *Engine) registerLandscape(name string, opts []string) {
 
 func (e *Engine) registerLandscapePrims() {
 	e.prim("gotex@lsbegin", func(e *Engine) {
-		// A landscape inside a landscape. lscape.dtx:102-118 swaps the measure and
-		// the page height again and wraps \@makecol in a second \LS@rot, so the page
-		// turns twice and the text of the inner span is part of the outer one: there
-		// is ONE run of sideways text, which the outermost \end closes (:124-132).
-		// Opening a second span laid the inner range out twice.
+		// A landscape inside a landscape. DELIBERATE, DOCUMENTED DIVERGENCE: real
+		// LaTeX does not typeset this. Inside the outer environment \@makecol is
+		// already \LS@makecol\LS@rot (lscape.dtx v3.02:117), so the inner
+		// \let\LS@makecol=\@makecol (:103) makes \LS@makecol recursive, and LaTeX
+		// stops with "TeX capacity exceeded" at the next \@makecol; the inner
+		// geometry is never re-swapped. We do not reproduce the overflow: the text
+		// of the inner span is part of the outer one, as ONE run of sideways text,
+		// which the outermost \end closes (:124-132). Opening a second span laid
+		// the inner range out twice.
 		e.landscapeDepth++
 		if e.landscapeDepth > 1 {
 			return

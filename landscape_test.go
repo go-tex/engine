@@ -206,8 +206,12 @@ func TestLandscapeLoadedFromAnInputFileLeavesTheRestAlone(t *testing.T) {
 	}
 }
 
-// A landscape inside a landscape (lscape.dtx:102-132) is one run of sideways text:
-// the inner \end must not close the outer span, and the inner text is laid out once.
+// A landscape inside a landscape is one run of sideways text: the inner \end must
+// not close the outer span, and the inner text is laid out once. This is a
+// deliberate divergence, not TeX's behaviour: in real LaTeX the inner
+// \let\LS@makecol=\@makecol (lscape.dtx v3.02:103) meets \@makecol already being
+// \LS@makecol\LS@rot (:117), so \LS@makecol is recursive and LaTeX stops with
+// "TeX capacity exceeded" at the next \@makecol.
 func TestNestedLandscapeIsOneSidewaysRun(t *testing.T) {
 	body := `PONE
 \begin{landscape}
@@ -219,7 +223,8 @@ OUTERC
 \end{landscape}
 PTWO`
 	pages := lsPages(t, `\usepackage{lscape}`, body)
-	// each \landscape and \endlandscape is a \clearpage: five pages, as TeX gives
+	// each \landscape and \endlandscape is a \clearpage: five pages (our choice;
+	// LaTeX has no answer here, it overflows)
 	if len(pages) != 5 {
 		t.Fatalf("%d pages, want 5", len(pages))
 	}
