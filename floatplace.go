@@ -606,7 +606,8 @@ func (e *Engine) pagesWithFloats() []*boxNode {
 			// Only "!" floats take this test here: an ordinary float is bounded by
 			// \bottomfraction, and the \textfraction eviction below stands in for this
 			// test with its own order of eviction (TestEvictedFloatsRejoinTheQueueByAnchor
-			// pins it); moving that to the LaTeX test is a separate change.
+			// pins it); moving that to the LaTeX test is a separate change, filed as
+			// go-tex/engine#1029.
 			if af.c.urgent && vsize-topUsed-usedB <= fh(af)+tmB+sepB {
 				flTrace("Fail---no room: colroom %s <= reqcolroom %s (addtobot)",
 					spToStr(vsize-topUsed-usedB), spToStr(fh(af)+tmB+sepB))
@@ -641,7 +642,37 @@ func (e *Engine) pagesWithFloats() []*boxNode {
 		if allUrgent(top) && allUrgent(bottom) {
 			keep = 0
 		}
-		for reserve > vsize-keep && (len(top) > 0 || len(bottom) > 0) {
+		//
+		// LaTeX has no such eviction: \@textmin is tested once, per float, when it is
+		// admitted (\@flsettextmin, ltoutput.dtx:5963-5983), and a "!" float is admitted
+		// with \@textmin zero against the \@colroom the earlier floats left (the test
+		// above). Shortage that the "!" floats alone cause was therefore accepted by
+		// LaTeX; the eviction only applies when the ordinary floats already break the
+		// minimum without them, else it would take the earlier [t] float off a page
+		// LaTeX gives both.
+		ordReserve, nOrdTop, nOrdBot := 0, 0, 0
+		for _, af := range top {
+			if !af.c.urgent {
+				if nOrdTop > 0 {
+					ordReserve += e.floatSep()
+				}
+				ordReserve += fh(af)
+				nOrdTop++
+			}
+		}
+		if nOrdTop > 0 {
+			ordReserve += e.textFloatSep()
+		}
+		for _, af := range bottom {
+			if !af.c.urgent {
+				ordReserve += fh(af)
+				nOrdBot++
+			}
+		}
+		ordReserve += e.bottomSeps(nOrdBot)
+		urgentCaused := (nOrdTop < len(top) || nOrdBot < len(bottom)) &&
+			ordReserve <= vsize-textMin
+		for !urgentCaused && reserve > vsize-keep && (len(top) > 0 || len(bottom) > 0) {
 			if len(top) > 0 {
 				af := top[len(top)-1]
 				top = top[:len(top)-1]

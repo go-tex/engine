@@ -113,6 +113,59 @@ func TestPageStartUrgentBottomFloatStillFitsBesideTheTopFloats(t *testing.T) {
 	}
 }
 
+// topThenBangPages anchors a [t] float of height top (in environment topEnv) and a
+// [!b] figure of height bang after 31 lines of a 400pt column, so both wait for
+// page 2, and returns their 0-based pages.
+func topThenBangPages(t *testing.T, topEnv string, top, bang int) (int, int) {
+	t.Helper()
+	line := `\noindent\rule{1pt}{10pt}\par `
+	got, pages := flatLandings(t,
+		`\documentclass{article}\begin{document}`+
+			`\setlength{\textheight}{400pt}\renewcommand{\bottomfraction}{0.5}`+
+			`\setcounter{bottomnumber}{2}`+
+			strings.Repeat(line, 31)+
+			fmt.Sprintf(`\begin{%s}[t]\rule{10pt}{%dpt}\end{%s}`, topEnv, top, topEnv)+
+			fmt.Sprintf(`\begin{figure}[!b]\rule{10pt}{%dpt}\end{figure}`, bang)+
+			strings.Repeat(line, 150), 40)
+	a, b := indexOfHeight(got, top), indexOfHeight(got, bang)
+	if a < 0 || b < 0 {
+		t.Fatalf("floats not found: %v", got)
+	}
+	return pages[a], pages[b]
+}
+
+// \@colroom after a 150pt [t] float and its \textfloatsep is 400 - 150 - 20 = 230. A
+// [!b] float is admitted when 230 > height + \@textmin (0 for "!") + \textfloatsep
+// (6016, 6116-6125), so a 200pt one shares page 2 with the [t] float, as LaTeX does;
+// the \textfraction eviction must not take the [t] float off a page LaTeX gives both.
+func TestPageStartUrgentBottomFloatKeepsTheTopFloatLaTeXAdmitted(t *testing.T) {
+	for _, topEnv := range []string{"figure", "table"} {
+		a, b := topThenBangPages(t, topEnv, 150, 200)
+		if a != 1 || b != 1 {
+			t.Errorf("[t] %s 150pt and [!b] figure 200pt landed on pages %d and %d, want 2 and 2", topEnv, a+1, b+1)
+		}
+	}
+}
+
+// The separation is part of the colroom test: 230 is not > 220 + 20 (\textfloatsep),
+// so a 220pt [!b] float waits for page 3 although 230 > 220.
+func TestPageStartUrgentBottomFloatPaysItsSeparationAgainstColroom(t *testing.T) {
+	if a, b := topThenBangPages(t, "figure", 150, 220); a != 1 || b != 2 {
+		t.Errorf("[t] 150pt and [!b] 220pt landed on pages %d and %d, want 2 and 3", a+1, b+1)
+	}
+}
+
+// The colroom test is strict (ltoutput.dtx:6016): 230 is not > 210 + 20, so a 210pt
+// [!b] float, whose sum is exactly the room, waits for page 3.
+func TestPageStartUrgentBottomFloatNeedsColroomStrictlyAboveItsRequirement(t *testing.T) {
+	if a, b := topThenBangPages(t, "figure", 150, 210); a != 1 || b != 2 {
+		t.Errorf("[t] 150pt and [!b] 210pt landed on pages %d and %d, want 2 and 3", a+1, b+1)
+	}
+	if a, b := topThenBangPages(t, "figure", 150, 209); a != 1 || b != 1 {
+		t.Errorf("[t] 150pt and [!b] 209pt landed on pages %d and %d, want 2 and 2", a+1, b+1)
+	}
+}
+
 // "!" ignores the \@botroom half of the test (ltoutput.dtx:6028-6035), so a [!b]
 // float taller than \bottomfraction x \textheight takes the bottom at the page start,
 // as it does in the page being built.
