@@ -63,6 +63,9 @@ var paperSizes = map[string]paperSize{
 
 // paper returns a named paper size in scaled points.
 func (e *Engine) paper(name string) (w, h int, ok bool) {
+	if strings.HasPrefix(name, komaPaperPrefix) {
+		return e.komaPaperKey(name)
+	}
 	p, ok := paperSizes[name]
 	if !ok {
 		return 0, 0, false
