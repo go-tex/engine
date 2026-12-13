@@ -40,7 +40,13 @@ func (e *Engine) registerLandscape(name string, opts []string) {
 	if name == "pdflscape" || hasOption(opts, "pdftex") {
 		e.landscapePDF = true
 	}
+	// \usepackage has just peeked past its arguments (skipOptDateBracket), leaving the
+	// next tokens of the document — \begin{document} — on the pending lists. The format
+	// body's main loop would read them first and typeset "document".
+	pending := e.lists
+	e.lists = nil
 	_ = e.LoadFormat(landscapeFormat)
+	e.lists = pending
 }
 
 func (e *Engine) registerLandscapePrims() {

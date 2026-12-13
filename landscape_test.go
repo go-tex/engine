@@ -161,3 +161,17 @@ func TestLandscapePageRotateAttribute(t *testing.T) {
 		}
 	}
 }
+
+// Loading lscape or pdflscape must not print anything: the format body that defines
+// \landscape runs in the middle of \usepackage and leaked the word "document".
+func TestLandscapeLoadPrintsNothing(t *testing.T) {
+	for _, pkg := range []string{`\usepackage{lscape}`, `\usepackage{pdflscape}`} {
+		pages := lsPages(t, pkg, `Let $x \in \mathbb{R}$ hold.`)
+		if len(pages) == 0 {
+			t.Fatalf("%s: no page", pkg)
+		}
+		if got := lsText(pages[0], true); strings.Contains(got, "document") {
+			t.Errorf("%s: stray text on the page: %q", pkg, got)
+		}
+	}
+}
