@@ -4,6 +4,8 @@
 package engine
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -173,5 +175,33 @@ func TestLandscapeLoadPrintsNothing(t *testing.T) {
 		if got := lsText(pages[0], true); strings.Contains(got, "document") {
 			t.Errorf("%s: stray text on the page: %q", pkg, got)
 		}
+	}
+}
+
+// A preamble file that loads lscape must keep reading to its own end afterwards. The
+// format body's main loop used to run past the format, pop the \input level, and
+// execute the rest of that file — and the document — as package code.
+func TestLandscapeLoadedFromAnInputFileLeavesTheRestAlone(t *testing.T) {
+	dir := t.TempDir()
+	pre := "\\usepackage{lscape}\n\\newtheorem{lem}{Lemma}\n"
+	if err := os.WriteFile(filepath.Join(dir, "zzpre.tex"), []byte(pre), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("TEXINPUTS", dir)
+	e := New()
+	e.LoadLaTeX()
+	e.SetFont(spMock{})
+	src := "\\documentclass{article}\n\\input{zzpre}\n\\begin{document}\n" +
+		"\\begin{lem}Ceiling.\\end{lem}\n\\end{document}"
+	if _, err := e.Run(src); err != nil {
+		t.Fatal(err)
+	}
+	pages := e.Pages()
+	if len(pages) == 0 {
+		t.Fatal("no page")
+	}
+	got := lsText(pages[0], true)
+	if !strings.Contains(got, "Lemma1") || !strings.Contains(got, "Ceiling") || strings.Contains(got, "document") {
+		t.Errorf("preamble or lemma damaged: %q", got)
 	}
 }
