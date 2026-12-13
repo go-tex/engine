@@ -40,16 +40,8 @@ func (e *Engine) registerLandscape(name string, opts []string) {
 	if name == "pdflscape" || hasOption(opts, "pdftex") {
 		e.landscapePDF = true
 	}
-	// LoadFormat runs the main loop to the END of all input, not of the format: when the
-	// format is exhausted that loop pops the enclosing input levels and carries on
-	// reading whatever loaded this package (an \input preamble, the rest of the
-	// document) as package code. And \usepackage has just peeked past its arguments,
-	// leaving the next tokens of the document — \begin{document} — on the pending
-	// lists, which the loop reads first and typesets as "document". Hide both from it.
-	pending, levels := e.lists, e.levels
-	e.lists, e.levels = nil, nil
+	// LoadFormat parks the caller's pending lists and input levels itself.
 	_ = e.LoadFormat(landscapeFormat)
-	e.lists, e.levels = pending, levels
 }
 
 func (e *Engine) registerLandscapePrims() {
