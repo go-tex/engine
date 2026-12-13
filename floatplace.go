@@ -582,9 +582,19 @@ func (e *Engine) pagesWithFloats() []*boxNode {
 				i++
 				continue
 			}
-			if botH+fh(af) > botCap {
-				flTrace("Fail---no room: bottom %s + %s > %s; later %s floats wait",
-					spToStr(botH), spToStr(fh(af)), spToStr(botCap), af.f.kind)
+			// \@flcheckspace\@botroom\@botlist (ltoutput.dtx:6000-6051): \@botroom,
+			// already lowered by \@flupdates (6116-6125) with the height plus
+			// \textfloatsep (first) or \floatsep (later) of every float placed, must
+			// STRICTLY exceed the float (6016-6017); "!" ignores that half
+			// (6028-6035), as the in-page branch does.
+			usedB := botH + e.bottomSeps(len(bottom))
+			roomB := botCap - usedB
+			if af.c.urgent {
+				roomB = vsize - usedB
+			}
+			if roomB <= fh(af) {
+				flTrace("Fail---no room: botroom = %s. Ht float: %s; later %s floats wait",
+					spToStr(roomB), spToStr(fh(af)), af.f.kind)
 				blockedKind[af.f.kind] = true
 				i++
 				continue
