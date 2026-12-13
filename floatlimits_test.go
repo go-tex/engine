@@ -276,3 +276,51 @@ func compiledPre(t *testing.T, pre string) *Engine {
 	}
 	return e
 }
+
+// floatsOnPages runs a figure-only body and returns the page of every box of
+// height h, plus the number of pages.
+func floatsOnPages(t *testing.T, pre, body string, h int) (on []int, total int) {
+	t.Helper()
+	hs, pages := flatLandings(t, `\documentclass{article}`+pre+`\begin{document}`+body, 40)
+	for i, v := range hs {
+		if v == h {
+			on = append(on, pages[i])
+		}
+	}
+	for _, p := range pages {
+		total = max(total, p+1)
+	}
+	return on, total
+}
+
+// A float page is filled by height, not by \totalnumber: ltoutput.dtx
+// \@tryfcolumn..\@ztryfc (3792-3971) look at \@colht only. Five 61pt [p]
+// figures with the default counters share ONE float page (3+2 when capped).
+func TestFloatPageIsNotCappedByTotalnumber(t *testing.T) {
+	line := `\noindent\rule{1pt}{10pt}\par `
+	fig := `\begin{figure}[p]\rule{10pt}{61pt}\end{figure}`
+	on, _ := floatsOnPages(t, "", strings.Repeat(line, 2)+strings.Repeat(fig, 5)+strings.Repeat(line, 120), 61)
+	if len(on) != 5 {
+		t.Fatalf("figures present: %v, want 5", on)
+	}
+	for _, p := range on {
+		if p != on[0] {
+			t.Fatalf("figures on pages %v, want all on one float page", on)
+		}
+	}
+}
+
+// \clearpage flushes the deferred floats through \@makefcolumn (1879-1880,
+// 6264-6275) whatever \totalnumber says: a float at least \floatpagefraction
+// tall is present and the run ends.
+func TestFloatCountZeroTotalSurvivesClearpage(t *testing.T) {
+	line := `\noindent\rule{1pt}{10pt}\par `
+	on, total := floatsOnPages(t, `\setcounter{totalnumber}{0}`,
+		strings.Repeat(line, 3)+`\begin{figure}[p]\rule{10pt}{400pt}\end{figure}`+`\clearpage `+strings.Repeat(line, 20), 400)
+	if len(on) != 1 {
+		t.Fatalf("figure present %d times, want 1", len(on))
+	}
+	if total > 6 {
+		t.Errorf("%d pages, want a handful", total)
+	}
+}
