@@ -592,6 +592,26 @@ func (e *Engine) pagesWithFloats() []*boxNode {
 			if af.c.urgent {
 				roomB = vsize - usedB
 			}
+			// The first half of \@flcheckspace (6007-6016): \@colroom, lowered by the top
+			// floats AND their separations (\@flupdates, 6116-6125) and by the bottom
+			// ones, must exceed the float plus \@textmin plus \textfloatsep (\floatsep
+			// once the bottom list is not empty). "!" does not skip this half (6028-6035
+			// only skips the \@botroom one) and sets \@textmin to zero.
+			sepB := e.textFloatSep()
+			if len(bottom) > 0 {
+				sepB = e.floatSep()
+			}
+			tmB := textMin
+			if af.c.urgent {
+				tmB = 0
+			}
+			if vsize-topUsed-usedB <= fh(af)+tmB+sepB {
+				flTrace("Fail---no room: colroom %s <= reqcolroom %s (addtobot)",
+					spToStr(vsize-topUsed-usedB), spToStr(fh(af)+tmB+sepB))
+				blockedKind[af.f.kind] = true
+				i++
+				continue
+			}
 			if roomB <= fh(af) {
 				flTrace("Fail---no room: botroom = %s. Ht float: %s; later %s floats wait",
 					spToStr(roomB), spToStr(fh(af)), af.f.kind)

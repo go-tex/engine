@@ -82,6 +82,37 @@ func TestPageStartBottomFloatNeedsStrictlyMoreRoomThanItsHeight(t *testing.T) {
 	}
 }
 
+// "!" skips only the \@botroom half of \@flcheckspace (ltoutput.dtx:6028-6035). The
+// \@colroom half (6016) still holds: \@flupdates (6116-6125) has taken the 250pt top
+// float and its \textfloatsep off \@colroom, so 400 - 250 - 20 = 130 leaves no room for
+// a 200pt [!b] float, which waits for page 3 while the [t] float keeps page 2. Both
+// kinds of [t] float (same type as the [!b] one, and another type) behave alike.
+func TestPageStartUrgentBottomFloatStillFitsBesideTheTopFloats(t *testing.T) {
+	for _, topEnv := range []string{"figure", "table"} {
+		t.Run(topEnv, func(t *testing.T) {
+			line := `\noindent\rule{1pt}{10pt}\par `
+			got, pages := flatLandings(t,
+				`\documentclass{article}\begin{document}`+
+					`\setlength{\textheight}{400pt}\renewcommand{\bottomfraction}{0.5}`+
+					`\setcounter{bottomnumber}{2}`+
+					strings.Repeat(line, 31)+
+					`\begin{`+topEnv+`}[t]\rule{10pt}{250pt}\end{`+topEnv+`}`+
+					`\begin{figure}[!b]\rule{10pt}{200pt}\end{figure}`+
+					strings.Repeat(line, 150), 40)
+			a, b := indexOfHeight(got, 250), indexOfHeight(got, 200)
+			if a < 0 || b < 0 {
+				t.Fatalf("floats not found: %v", got)
+			}
+			if pages[a] != 1 {
+				t.Errorf("the 250pt [t] %s landed on page %d, want 2 (pages %v)", topEnv, pages[a]+1, pages)
+			}
+			if pages[b] != 2 {
+				t.Errorf("the 200pt [!b] figure landed on page %d, want 3 (pages %v)", pages[b]+1, pages)
+			}
+		})
+	}
+}
+
 // "!" ignores the \@botroom half of the test (ltoutput.dtx:6028-6035), so a [!b]
 // float taller than \bottomfraction x \textheight takes the bottom at the page start,
 // as it does in the page being built.
