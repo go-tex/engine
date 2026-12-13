@@ -598,9 +598,7 @@ func (e *Engine) pagesWithFloats() []*boxNode {
 		if topH > 0 {
 			reserve += e.textFloatSep()
 		}
-		if botH > 0 {
-			reserve += e.textFloatSep()
-		}
+		reserve += e.bottomSeps(len(bottom))
 
 		// Keep at least \textfraction of the page for text: if the floats leave too little
 		// room, push the last-added top float (then bottom) back to the queue for a later
@@ -656,9 +654,7 @@ func (e *Engine) pagesWithFloats() []*boxNode {
 			if topH > 0 {
 				reserve += e.textFloatSep()
 			}
-			if botH > 0 {
-				reserve += e.textFloatSep()
-			}
+			reserve += e.bottomSeps(len(bottom))
 			if allUrgent(top) && allUrgent(bottom) {
 				keep = 0
 			} else {
@@ -850,10 +846,7 @@ func (e *Engine) pagesWithFloats() []*boxNode {
 					need += e.floatSep()
 				}
 				want := topH + need
-				wantReserve := want + botH + e.textFloatSep()
-				if botH > 0 {
-					wantReserve += e.textFloatSep()
-				}
+				wantReserve := want + botH + e.textFloatSep() + e.bottomSeps(len(bottom))
 				// ⛔⛔ \@toproom, AND THE SEPARATION IS CHARGED TO IT.
 				//
 				// ltoutput.dtx:6016-6018 refuses the float unless the room LEFT strictly
@@ -932,7 +925,7 @@ func (e *Engine) pagesWithFloats() []*boxNode {
 				usedB := botH
 				if len(bottom) > 0 {
 					sepB = e.floatSep()
-					usedB += e.textFloatSep() + (len(bottom)-1)*e.floatSep()
+					usedB += e.bottomSeps(len(bottom))
 				}
 				roomB := botCap - usedB
 				if af.c.urgent {
@@ -946,7 +939,7 @@ func (e *Engine) pagesWithFloats() []*boxNode {
 						spToStr(roomB), spToStr(fh(af)))
 				} else {
 					newBotH := botH + fh(af) // botH sums heights only, as the page-start pass does
-					wantReserve := topH + newBotH + e.textFloatSep()
+					wantReserve := topH + newBotH + e.bottomSeps(len(bottom)+1)
 					if topH > 0 {
 						wantReserve += e.textFloatSep()
 					}
@@ -1093,6 +1086,17 @@ func traceVlistHead(pageNum int, vlist []node) {
 func (e *Engine) floatSep() int { return e.namedSkip("floatsep").width }
 
 func (e *Engine) textFloatSep() int { return e.namedSkip("textfloatsep").width }
+
+// bottomSeps is the separation the bottom list takes out of \@colroom beyond the
+// float heights: \@flupdates (ltoutput.dtx:6116-6125) subtracts \textfloatsep with
+// the first bottom float and \floatsep with each one after it (6121-6123), so n
+// floats cost \textfloatsep + (n-1)\floatsep, and nothing when there are none.
+func (e *Engine) bottomSeps(n int) int {
+	if n <= 0 {
+		return 0
+	}
+	return e.textFloatSep() + (n-1)*e.floatSep()
+}
 
 // notePageLimit records that pagination hit the maxPages backstop.
 func (e *Engine) notePageLimit() {

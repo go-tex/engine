@@ -522,3 +522,62 @@ func TestHereFloatTopNeedsTheTextFloatSepInColroom(t *testing.T) {
 		t.Errorf("last anchor line with the top taken: %d with 20pt \\textfloatsep, %d with 0pt; the separation must cost room", withSep, noSep)
 	}
 }
+
+// bottomSeps(n) is \textfloatsep + (n-1)\floatsep (ltoutput.dtx:6121-6123) and
+// zero for an empty bottom list: no float, no separation to keep.
+func TestBottomSepsIsTheTextFloatSepThenTheFloatSeps(t *testing.T) {
+	e := New()
+	if err := e.LoadLaTeX(); err != nil {
+		t.Fatal(err)
+	}
+	ts, fs := e.textFloatSep(), e.floatSep()
+	if ts == 0 || fs == 0 || ts == fs {
+		t.Fatalf("the defaults cannot tell the two apart: \\textfloatsep %d, \\floatsep %d", ts, fs)
+	}
+	for n, want := range []int{0, ts, ts + fs, ts + 2*fs} {
+		if got := e.bottomSeps(n); got != want {
+			t.Errorf("bottomSeps(%d) = %s, want %s", n, spToStr(got), spToStr(want))
+		}
+	}
+	if got := e.bottomSeps(-1); got != 0 {
+		t.Errorf("bottomSeps(-1) = %s, want 0", spToStr(got))
+	}
+}
+
+// #1025. \@flupdates (ltoutput.dtx:6116-6125) takes the height plus \textfloatsep
+// off \@colroom for the first bottom float and the height plus \floatsep for each
+// one after it (6121-6123), and \@flcheckspace (6007-6009) charges the separation
+// of the float being tried on top of that. The room kept for the bottom list must
+// therefore be the heights + \textfloatsep + (n-1)\floatsep, not the heights +
+// \textfloatsep.
+//
+// Three [b] floats share one anchor. The last anchor line at which all three still
+// stand on page 1 is the room the bottom list leaves: a \floatsep of 100pt must cost
+// it two separations (both between the three floats), and the reservation that
+// missed them cost one.
+func TestInPageBottomReservationChargesTheFloatSepBetweenFloats(t *testing.T) {
+	line := `\noindent\rule{1pt}{10pt}\par `
+	fig := `\begin{figure}[b]\rule{10pt}{20pt}\caption{f}\end{figure}`
+	lastFit := func(floatsep string) int {
+		last := -1
+		for n := 1; n <= 45; n++ {
+			hs, pages := flatLandings(t,
+				`\documentclass{article}\begin{document}\setcounter{bottomnumber}{3}`+
+					`\renewcommand{\bottomfraction}{0.9}\setlength{\floatsep}{`+floatsep+`}`+
+					strings.Repeat(line, n)+fig+fig+fig+strings.Repeat(line, 150), 40)
+			if len(hs) == 3 && pages[0] == 0 && pages[1] == 0 && pages[2] == 0 {
+				last = n
+			}
+		}
+		return last
+	}
+	none, wide := lastFit("0pt"), lastFit("100pt")
+	if none < 0 || wide < 0 {
+		t.Fatalf("no anchor line puts three [b] floats on page 1: 0pt %d, 100pt %d", none, wide)
+	}
+	// A line is about 12pt: two separations of 100pt are 16 lines, one is 8.
+	if got := none - wide; got < 14 {
+		t.Errorf("\\floatsep 100pt costs %d lines of anchor (0pt: %d, 100pt: %d), want about 16: the separations between the bottom floats are not all reserved",
+			got, none, wide)
+	}
+}
