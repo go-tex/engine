@@ -883,14 +883,15 @@ func (e *Engine) pagesWithFloats() []*boxNode {
 					room = vsize - topUsed // "!" drops \topfraction
 				}
 				if room <= fh(af) {
+					// \@flcheckspace failed: \@addtotoporbot sends the float to
+					// \@addtobot (ltoutput.dtx:4102-4108), tried below.
 					flTrace("Fail---no room: toproom = %s. Ht float: %s (dans la page)",
 						spToStr(room), spToStr(fh(af)))
-					deferred = append(deferred, af)
-					continue
+				} else {
+					flTrace("Space OK: toproom = %s > %s (dans la page)",
+						spToStr(room), spToStr(fh(af)))
 				}
-				flTrace("Space OK: toproom = %s > %s (dans la page)",
-					spToStr(room), spToStr(fh(af)))
-				if wantReserve <= vsize-textMin {
+				if room > fh(af) && wantReserve <= vsize-textMin {
 					top = append(top, af)
 					topH, topUsed, reserve = want, used, wantReserve
 					pageVsize = vsize - reserve
@@ -901,6 +902,55 @@ func (e *Engine) pagesWithFloats() []*boxNode {
 					end = e.findPageBreak(text, start) // less room now: the text stops earlier
 					e.vsize = savedVsize
 					continue
+				}
+			}
+			// \@addtobot (ltoutput.dtx:4009-4048), reached from \@addtotoporbot when the
+			// top fails or is not allowed (4102-4108) and from \@addtocurcol for a type
+			// already on \@botlist (4204-4212): the bottom of THIS page, unless an
+			// earlier float of the type still waits (\@deferlist, 4185). The test is
+			// \@flsetnum\@botnum (5947-5953: "!" floats are exempt), \@botnum>0
+			// (\bottomnumber less the floats on \@botlist, 4019-4020), then
+			// \@flcheckspace\@botroom\@botlist (6000-6018): \@colroom must exceed the
+			// page so far plus the float plus \textfloatsep (\floatsep once the bottom
+			// list is not empty), and \@botroom must STRICTLY exceed the float height;
+			// "!" ignores the \@botroom half (6028-6035).
+			if (af.c.urgent || len(bottom) < botMax) && af.c.allowBot &&
+				!kindDeferred(deferred, af.f.kind) {
+				sepB := e.textFloatSep()
+				usedB := botH
+				if len(bottom) > 0 {
+					sepB = e.floatSep()
+					usedB += e.textFloatSep() + (len(bottom)-1)*e.floatSep()
+				}
+				roomB := botCap - usedB
+				if af.c.urgent {
+					roomB = vsize - usedB // "!" drops \bottomfraction (6028-6035)
+				}
+				if pageVsize <= reqBase+sepB {
+					flTrace("Fail---no room: colroom %s <= reqcolroom %s + sep (addtobot)",
+						spToStr(pageVsize), spToStr(reqBase))
+				} else if roomB <= fh(af) {
+					flTrace("Fail---no room: botroom = %s. Ht float: %s (addtobot)",
+						spToStr(roomB), spToStr(fh(af)))
+				} else {
+					newBotH := botH + fh(af) // botH sums heights only, as the page-start pass does
+					wantReserve := topH + newBotH + e.textFloatSep()
+					if topH > 0 {
+						wantReserve += e.textFloatSep()
+					}
+					if wantReserve <= vsize-textMin {
+						flTrace("***Success: bot (dans la page)")
+						bottom = append(bottom, af)
+						botH, reserve = newBotH, wantReserve
+						pageVsize = vsize - reserve
+						if pageVsize < textMin {
+							pageVsize = textMin
+						}
+						e.vsize = pageVsize
+						end = e.findPageBreak(text, start)
+						e.vsize = savedVsize
+						continue
+					}
 				}
 			}
 			deferred = append(deferred, af)
