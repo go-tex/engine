@@ -168,6 +168,9 @@ type pendingBand struct {
 // \twocolumn[span] material is set at. Once two-column has entered, e.oneColHsize holds
 // the full width even while e.hsize carries the halved column measure.
 func (e *Engine) fullWidth() int {
+	if e.landscapeTextWidth > 0 {
+		return e.landscapeTextWidth // lscape never assigns \textwidth
+	}
 	if e.oneColHsize > 0 {
 		return e.oneColHsize
 	}

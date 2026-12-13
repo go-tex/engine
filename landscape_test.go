@@ -205,3 +205,67 @@ func TestLandscapeLoadedFromAnInputFileLeavesTheRestAlone(t *testing.T) {
 		t.Errorf("preamble or lemma damaged: %q", got)
 	}
 }
+
+// A landscape inside a landscape (lscape.dtx:102-132) is one run of sideways text:
+// the inner \end must not close the outer span, and the inner text is laid out once.
+func TestNestedLandscapeIsOneSidewaysRun(t *testing.T) {
+	body := `PONE
+\begin{landscape}
+OUTERA
+\begin{landscape}
+INNERB
+\end{landscape}
+OUTERC
+\end{landscape}
+PTWO`
+	pages := lsPages(t, `\usepackage{lscape}`, body)
+	// each \landscape and \endlandscape is a \clearpage: five pages, as TeX gives
+	if len(pages) != 5 {
+		t.Fatalf("%d pages, want 5", len(pages))
+	}
+	var all strings.Builder
+	for _, p := range pages {
+		all.WriteString(lsText(p, true))
+	}
+	for _, w := range []string{"PONE", "OUTERA", "INNERB", "OUTERC", "PTWO"} {
+		if n := strings.Count(all.String(), w); n != 1 {
+			t.Errorf("%s appears %d times, want 1", w, n)
+		}
+	}
+	if lsHasTransform(pages[0].list) || lsHasTransform(pages[4].list) {
+		t.Error("a portrait page carries a rotation (PTWO must be upright)")
+	}
+	for i := 1; i <= 3; i++ {
+		if !lsHasTransform(pages[i].list) {
+			t.Errorf("sideways page %d carries no rotation", i+1)
+		}
+	}
+	for i, want := range []string{"PONE", "OUTERA", "INNERB", "OUTERC", "PTWO"} {
+		if !strings.Contains(lsText(pages[i], true), want) {
+			t.Errorf("page %d lacks %s", i+1, want)
+		}
+	}
+}
+
+// \textwidth keeps its portrait value inside the environment while \hsize and
+// \linewidth swap (lscape.dtx:107-113 never assigns \textwidth).
+func TestLandscapeKeepsTheTextWidth(t *testing.T) {
+	body := `\newdimen\pw \pw=\textwidth
+\begin{landscape}
+\ifdim\textwidth=\pw TWKEPT\else TWMOVED\fi
+\ifdim\hsize=\pw HSIZEKEPT\else HSIZESWAPPED\fi
+\ifdim\linewidth=\pw LWKEPT\else LWSWAPPED\fi
+\end{landscape}
+\ifdim\textwidth=\pw TWAFTER\else TWBROKEN\fi`
+	pages := lsPages(t, `\usepackage{lscape}`, body)
+	var all strings.Builder
+	for _, p := range pages {
+		all.WriteString(lsText(p, true))
+	}
+	got := all.String()
+	for _, w := range []string{"TWKEPT", "HSIZESWAPPED", "LWSWAPPED", "TWAFTER"} {
+		if !strings.Contains(got, w) {
+			t.Errorf("missing %s in %q", w, got)
+		}
+	}
+}

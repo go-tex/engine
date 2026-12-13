@@ -203,11 +203,14 @@ type Engine struct {
 	colRegions    []colRegion    // ordered \onecolumn/\twocolumn regions over the main vertical list (twocolumn.go)
 	// landscape* belong to the lscape/pdflscape environment (landscape.go).
 	landscapeSpans []landscapeSpan // main-list ranges typeset inside \begin{landscape}
-	landscapeRot   bool            // pagination is inside a landscape segment: text blocks are rotated
-	landscapePDF   bool            // pdflscape or lscape[pdftex] loaded: landscape pages carry /Rotate 90
-	landscapeOn    bool            // the segment being paginated sets /Rotate 90
-	pageBase       int             // pages already produced by earlier segments (landscape.go)
-	classPaperSize string          // paper-size option from \documentclass (a4paper/…); geometry's default when it names none
+	landscapeDepth int             // open \begin{landscape}, nested ones included
+	// the portrait \textwidth while a landscape is open (0 outside one)
+	landscapeTextWidth int
+	landscapeRot       bool   // pagination is inside a landscape segment: text blocks are rotated
+	landscapePDF       bool   // pdflscape or lscape[pdftex] loaded: landscape pages carry /Rotate 90
+	landscapeOn        bool   // the segment being paginated sets /Rotate 90
+	pageBase           int    // pages already produced by earlier segments (landscape.go)
+	classPaperSize     string // paper-size option from \documentclass (a4paper/…); geometry's default when it names none
 	// hasClass records that the document declared a \documentclass at all. A
 	// document has a PAPER — US letter unless something says otherwise — while a
 	// bare snippet run through the engine has none and is sized to its own content

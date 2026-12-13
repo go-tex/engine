@@ -46,7 +46,20 @@ func (e *Engine) registerLandscape(name string, opts []string) {
 
 func (e *Engine) registerLandscapePrims() {
 	e.prim("gotex@lsbegin", func(e *Engine) {
+		// A landscape inside a landscape. lscape.dtx:102-118 swaps the measure and
+		// the page height again and wraps \@makecol in a second \LS@rot, so the page
+		// turns twice and the text of the inner span is part of the outer one: there
+		// is ONE run of sideways text, which the outermost \end closes (:124-132).
+		// Opening a second span laid the inner range out twice.
+		e.landscapeDepth++
+		if e.landscapeDepth > 1 {
+			return
+		}
 		tw, v := e.fullWidth(), e.vsize
+		// \textwidth keeps its portrait value inside the environment: lscape.dtx
+		// assigns \hsize, \linewidth, \columnwidth, \vsize, \@colroom, \textheight
+		// and \@colht (:107-113), never \textwidth.
+		e.landscapeTextWidth = tw
 		e.setEngineDimen(saveHsize, &e.hsize, v, false)
 		e.setLineWidth(v, false)
 		e.setColumnWidth(v, false)
@@ -56,6 +69,13 @@ func (e *Engine) registerLandscapePrims() {
 		})
 	})
 	e.prim("gotex@lsend", func(e *Engine) {
+		if e.landscapeDepth > 0 {
+			e.landscapeDepth--
+		}
+		if e.landscapeDepth > 0 {
+			return // an inner \end: the outer span stays open
+		}
+		e.landscapeTextWidth = 0
 		if n := len(e.landscapeSpans); n > 0 && e.landscapeSpans[n-1].to < 0 {
 			e.landscapeSpans[n-1].to = len(e.mvl)
 		}
