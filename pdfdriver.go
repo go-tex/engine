@@ -76,6 +76,14 @@ func (e *Engine) RenderPDF(w io.Writer, margin float64) error {
 		// stays in the units the layout computed.
 		p := doc.AddPage(pdfkit.NewPageSize(pw*bigPointsPerTeXPoint, ph*bigPointsPerTeXPoint))
 		p.Transform(bigPointsPerTeXPoint, 0, 0, bigPointsPerTeXPoint, 0, 0)
+		if page.pageRotate != 0 {
+			// pdflscape's \pdfpageattr{/Rotate 90}. pdfkit has no page /Rotate yet
+			// (go-pdfkit/pdfkit, filed with this change); the setter is taken when
+			// it exists so the engine needs no change then.
+			if r, ok := any(p).(interface{ SetRotate(int) }); ok {
+				r.SetRotate(page.pageRotate)
+			}
+		}
 		p.SetFont(face, size)
 		d := &pdfDraw{p: p, face: face, base: face, size: size, cur: size, pageH: ph, loaded: loaded}
 		if e.hasPageColor { // \pagecolor: fill the whole page behind the content

@@ -98,6 +98,9 @@ var neverLoadReal = map[string]bool{
 	"hyperref": true, "fontspec": true, "inputenc": true, "fontenc": true,
 	"babel": true, "biblatex": true, "listings": true, "pstricks": true,
 	"xcolor": true, "color": true, "graphicx": true, "graphics": true,
+	// lscape and pdflscape are the engine's own landscape.go: their \@makecol and
+	// \pdfpageattr rewrites mean nothing to a page builder that paginates afterwards.
+	"lscape": true, "pdflscape": true,
 	// minted shells out to Pygments and builds its environments through fancyvrb's
 	// capture machinery. Loaded for real — a paper that ships minted.sty gets it —
 	// \newminted's environments came out defined but unusable: the body reached the
@@ -720,6 +723,9 @@ func (e *Engine) doUsepackageLoad() {
 		}
 		if name == "babel" {
 			e.applyBabel(opts)
+		}
+		if name == "lscape" || name == "pdflscape" {
+			e.registerLandscape(name, opts)
 		}
 		if name == "url" || name == "xurl" || name == "hyperref" {
 			e.bindURLPath()
