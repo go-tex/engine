@@ -160,16 +160,31 @@ jobs:
           # fits. The lane was measured at 1229 s on 2026-11-17 12:50 (#812), so it
           # has 46% less headroom than that figure suggests.
           #
-          # ⚠ 45m IS A STOPGAP AND THE ATTRIBUTION IS OPEN. The only change between
-          # the 1229 s green and these two reds is #819, which touches page
-          # assembly for every page, and I have NOT measured its cost: this machine
-          # was at 1-min load 11.16 and a time taken there is not a measurement
-          # (#799 was published at 12.7% from exactly that mistake). If #819 proves
-          # to carry the 46%, the answer is to fix #819 and lower this again, not to
-          # keep it. #812 holds the thread.
+          # ⚠ 45m WAS A STOPGAP (#823) AND THE ATTRIBUTION IS NOW CLOSED, below:
+          # it was -race x -coverprofile, not #819. #812 holds the thread.
+          #
+          # ⛔⛔ THE ATTRIBUTION (#812), MEASURED ON THIS RUNNER, same commit, 4 cores:
+          #
+          #   -race -coverprofile   2619.8 s   (run 49042973462, root package)
+          #   -race                  346.7 s   (run 49047248551)
+          #   plain -coverprofile     65.2 s   (same run; coverage 90.6%)
+          #
+          # The growth was never the engine. `go test -race -coverprofile` forces
+          # -covermode=atomic, and every statement counter then becomes an atomic
+          # operation that the race detector instruments: 7.6x on top of -race's own
+          # 5.3x (48x over plain, where #799 measured 6.65x for -race alone). So the
+          # race detector and the coverage floor are now two runs of the same suite
+          # instead of one run that pays for both multiplied together: -race
+          # checks races, a plain run measures coverage. The suite is serial (summed
+          # top-level test time = package time), so there is no parallelism to lose
+          # by splitting. Nothing is dropped: -race still runs on ubuntu and macos,
+          # the floor is still computed over the whole of ./... .
           #
           # ${{ matrix.race }} is '-race' on ubuntu and macos, empty on windows.
-          go test -timeout 45m ${{ matrix.race }} -coverprofile=cover.out ./...
+          # The 30m bound is ~5x the ~6 min the race run needs; it was 45m only
+          # because the two were multiplied.
+          if [ -n "${{ matrix.race }}" ]; then go test -timeout 30m ${{ matrix.race }} ./...; fi
+          go test -timeout 30m -coverprofile=cover.out ./...
           pct=$(go tool cover -func=cover.out | tail -1 | grep -oE '[0-9.]+' | tail -1)
           echo "coverage ${pct}% (in-progress engine; primary gate is the conformance ratchet in TestConformance)"
           awk "BEGIN{exit !(${pct} >= 80.0)}" || { echo "coverage ${pct}% below 80% floor"; exit 1; }
