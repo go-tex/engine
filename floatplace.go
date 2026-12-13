@@ -383,13 +383,13 @@ func (e *Engine) pagesWithFloats() []*boxNode {
 
 	// flushDeferred puts the deferred floats on float pages at a \clearpage, as
 	// \@doclearpage's \@dofloats loop does before any later text (ltoutput.dtx): packed
-	// as many as fit a page (up to \totalnumber), the same packing the end-of-document
+	// as many as fit a page (bounded by the column height), the same packing the end-of-document
 	// flush uses below. It reports that the page limit was hit.
 	flushDeferred := func() (stop bool) {
 		for len(deferred) > 0 && len(pages) < maxPages {
 			var pageFloats []anchoredFloat
 			h := 0
-			for len(deferred) > 0 && len(pageFloats) < totalMax {
+			for len(deferred) > 0 { // float pages are bounded by the column height, never \totalnumber (ltoutput.dtx:3792-3971)
 				need := fh(deferred[0])
 				if len(pageFloats) > 0 {
 					need += e.floatSep()
@@ -444,7 +444,7 @@ func (e *Engine) pagesWithFloats() []*boxNode {
 		}
 
 		// If the text is exhausted, flush the remaining floats onto float pages: pack as
-		// many as fit a page (up to \totalnumber), which keeps a trailing run of figures
+		// many as fit a page (bounded by the column height), which keeps a trailing run of figures
 		// from each taking a near-empty page.
 		if start >= len(text) {
 			if len(deferred) == 0 {
@@ -452,7 +452,7 @@ func (e *Engine) pagesWithFloats() []*boxNode {
 			}
 			var pageFloats []anchoredFloat
 			h := 0
-			for len(deferred) > 0 && len(pageFloats) < totalMax {
+			for len(deferred) > 0 { // float pages are bounded by the column height, never \totalnumber (ltoutput.dtx:3792-3971)
 				need := fh(deferred[0])
 				if len(pageFloats) > 0 {
 					need += e.floatSep()
@@ -670,18 +670,17 @@ func (e *Engine) pagesWithFloats() []*boxNode {
 		// of it could ride this page's top, emit a float page to drain it — this is what
 		// stops a burst of figures from trailing far past their anchors.
 		if len(top) == 0 && len(bottom) == 0 && len(deferred) > 0 {
-			h, cnt := 0, 0
+			h := 0
 			for _, af := range deferred {
 				h += fh(af)
-				cnt++
-				if cnt >= totalMax {
+				if h >= floatPageMin {
 					break
 				}
 			}
 			if h >= floatPageMin && deferred[0].c.allowPage {
 				var pageFloats []anchoredFloat
 				ph := 0
-				for len(deferred) > 0 && len(pageFloats) < totalMax {
+				for len(deferred) > 0 { // float pages are bounded by the column height, never \totalnumber (ltoutput.dtx:3792-3971)
 					need := fh(deferred[0])
 					if len(pageFloats) > 0 {
 						need += e.floatSep()

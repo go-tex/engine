@@ -164,8 +164,16 @@ func TestPageStartUrgentBottomFloatPassesFullBottomnumber(t *testing.T) {
 
 // floatPageOf returns the page (0-based) the 54pt figure lands on, for a run
 // that sets `pre` in the preamble and anchors one float of `place` after four
-// lines of a long document; -1 when it is nowhere.
+// lines of a long document. The figure being absent is a failure, never an
+// answer: a float is deferred, not lost.
 func floatPageOf(t *testing.T, pre, place string) int {
+	t.Helper()
+	p, _ := floatPageAndPages(t, pre, place)
+	return p
+}
+
+// floatPageAndPages is floatPageOf plus the number of pages the run produced.
+func floatPageAndPages(t *testing.T, pre, place string) (page, total int) {
 	t.Helper()
 	line := `\noindent\rule{1pt}{10pt}\par `
 	hs, pages := flatLandings(t,
@@ -174,9 +182,31 @@ func floatPageOf(t *testing.T, pre, place string) int {
 			strings.Repeat(line, 120), 40)
 	i := indexOfHeight(hs, 54)
 	if i < 0 {
-		return -1
+		t.Fatalf("pre %q place %q: the figure is on no page", pre, place)
 	}
-	return pages[i]
+	for _, p := range pages {
+		total = max(total, p+1)
+	}
+	return pages[i], total
+}
+
+// totalnumber = 0 does not lose a float nor bound a float page: ltoutput.dtx
+// defers it (4183-4184, 4328-4334) and \@doclearpage flushes it through
+// \@makefcolumn (1879-1880, 6264-6275), whose \@tryfcolumn..\@ztryfc (3792-3971)
+// look at \@colht only. The run must end, with the figure present.
+func TestFloatCountZeroTotalDefersTheFloatToAFloatPage(t *testing.T) {
+	_, ctl := floatPageAndPages(t, "", "t")
+	for _, place := range []string{"t", "htbp"} {
+		t.Run(place, func(t *testing.T) {
+			got, total := floatPageAndPages(t, `\setcounter{totalnumber}{0}`, place)
+			if got == 0 {
+				t.Errorf("[%s] float with totalnumber = 0 is on page 1", place)
+			}
+			if total > ctl+3 {
+				t.Errorf("[%s] run has %d pages, control has %d", place, total, ctl)
+			}
+		})
+	}
 }
 
 // A count set to 0 refuses its area: ltoutput.dtx tests `\ifnum \@topnum>\z@`
@@ -192,8 +222,8 @@ func TestFloatCountsSetToZeroRefuseTheirArea(t *testing.T) {
 			if got := floatPageOf(t, "", "t"); got != 0 {
 				t.Fatalf("control: the [t] float is on page %d, want 0", got+1)
 			}
-			// totalnumber = 0 leaves the float nowhere (-1): \@colnum>\z@ never
-			// holds, and LaTeX ends that run with "Float(s) lost".
+			// With the count at 0 the float is deferred off page 1 (to a float
+			// page or the end), never lost.
 			if got := floatPageOf(t, c.pre, "t"); got == 0 {
 				t.Errorf("%s = 0 and the [t] float is still on page 1", c.name)
 			}
