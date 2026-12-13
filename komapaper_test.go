@@ -104,3 +104,49 @@ func TestKomaISOSizes(t *testing.T) {
 		}
 	}
 }
+
+// TestKomaPaperKeyRefusals pins the guards of komaPaperKey and komaPaperOptions:
+// a key that does not resolve is refused, and a list with no paper option gives no key.
+func TestKomaPaperKeyRefusals(t *testing.T) {
+	e := New()
+	for _, key := range []string{"koma:bogus", "koma:0mm:5mm", "koma:5mm:0mm", "koma:-3mm:5mm", "koma:wide:5mm", "koma:5mm:tall"} {
+		if w, h, ok := e.komaPaperKey(key); ok || w != 0 || h != 0 {
+			t.Errorf("komaPaperKey(%q) = %d,%d,%v; want refusal", key, w, h, ok)
+		}
+	}
+	for _, base := range []string{"bogus", "", "a4:", ":a4"} {
+		if p, ok := komaBaseDims(base); ok || p != (paperSize{}) {
+			t.Errorf("komaBaseDims(%q) = %v,%v; want refusal", base, p, ok)
+		}
+	}
+	for _, base := range []string{"a4paper", "a4", "200mm:100mm", "letter"} {
+		if p, ok := komaBaseDims(base); !ok || p == (paperSize{}) {
+			t.Errorf("komaBaseDims(%q) = %v,%v; want a size", base, p, ok)
+		}
+	}
+	if _, _, ok := e.komaPaperKey("koma:a4"); !ok {
+		t.Errorf("komaPaperKey(koma:a4) refused")
+	}
+	if _, _, ok := e.komaPaperKey("koma:200mm:100mm"); !ok {
+		t.Errorf("komaPaperKey(koma:200mm:100mm) refused")
+	}
+	for _, c := range []struct {
+		opts  []string
+		start string
+		want  string
+	}{
+		{nil, "", ""},
+		{[]string{"11pt", "twoside", "paper=bogus"}, "", ""},
+		{[]string{"11pt"}, "a4paper", ""},
+		{[]string{"11pt"}, "koma:a3!l", ""},
+		{[]string{"landscape"}, "", "koma:letterpaper!l"},
+		{[]string{"paper=a4", "landscape"}, "", "koma:a4!l"},
+		{[]string{"paper=a4", "landscape", "portrait"}, "", "koma:a4"},
+		{[]string{"paper=a4"}, "", "koma:a4"},
+		{[]string{"portrait"}, "koma:a3!l", "koma:a3"},
+	} {
+		if got := komaPaperOptions(c.opts, c.start); got != c.want {
+			t.Errorf("komaPaperOptions(%q, %q) = %q; want %q", c.opts, c.start, got, c.want)
+		}
+	}
+}

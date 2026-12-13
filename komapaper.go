@@ -84,18 +84,27 @@ func komaPaperDims(v string) (paperSize, bool) {
 	return paperSize{}, false
 }
 
+// komaBaseDims resolves the base of a key: a classic paper name first, then a
+// paper= value. An unknown base is refused.
+func komaBaseDims(base string) (paperSize, bool) {
+	if p, found := paperSizes[base]; found {
+		return p, true
+	}
+	p, found := komaPaperDims(base)
+	if !found {
+		return paperSize{}, false
+	}
+	return p, true
+}
+
 // komaPaperKey resolves a key of this file into its dimensions in scaled points.
 // An explicit pair is stated by the document and states its own orientation
 // (\scr@setpaperorientation, :3045-3051): a landscape request swaps it only when
 // it is taller than wide, a portrait one only when it is wider than tall.
 func (e *Engine) komaPaperKey(key string) (w, h int, ok bool) {
 	base, land := strings.CutSuffix(strings.TrimPrefix(key, komaPaperPrefix), "!l")
-	var p paperSize
-	if ps, found := paperSizes[base]; found {
-		p = ps
-	} else if p, found = komaPaperDims(base); !found {
-		return 0, 0, false
-	}
+	// An unknown base comes back empty and geomEval refuses it below.
+	p, _ := komaBaseDims(base)
 	w, wok := e.geomEval(p.w)
 	h, hok := e.geomEval(p.h)
 	if !wok || !hok || w <= 0 || h <= 0 {
