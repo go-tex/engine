@@ -463,6 +463,15 @@ func (e *Engine) doDocumentClass() {
 			e.classPaperSize = strings.TrimSpace(o)
 		}
 	}
+	// A KOMA class states its sheet with paper=a4, paper=letter, paper=a3,
+	// paper=210mm:297mm, paper=landscape… (typearea's \KOMA@key{paper}); the old
+	// a4paper spellings are aliases of it. Without this a KOMA document that said
+	// paper=a4 was laid out, and written, on US letter.
+	if e.komaClass {
+		if k := komaPaperOptions(opts, e.classPaperSize); k != "" {
+			e.classPaperSize = k
+		}
+	}
 	// …and PUBLISH it. The standard classes set \paperwidth/\paperheight from that
 	// option, and a document that loads anything pulling in the graphics driver —
 	// graphicx, color, xcolor, tikz, siunitx, mathtools — then gets it written to the
