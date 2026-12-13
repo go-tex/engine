@@ -464,3 +464,37 @@ func TestInPageBottomFloatNeedsStrictlyMoreRoomThanItsHeight(t *testing.T) {
 		t.Errorf("a float with room to spare landed on page %d, want 1", pages[at]+1)
 	}
 }
+
+// #1024. \@addtocurcol (ltoutput.dtx:4182-4308): once the float passes the first room
+// test, a float that is not set here (\@midlist, 4218-4227) is handed to
+// \@addtotoporbot (4296-4300), which tries the top and then \@addtobot, and only a
+// float refused by all of them reaches \@deferlist (4334). A failed `h` trial must
+// therefore not defer the float while `t` or `b` would still take it on this page.
+//
+// The window where `h` fails and `t`/`b` succeed is a few points wide (\intextsep
+// against \textfloatsep), so the test sweeps the anchor's position and the float's
+// height and asserts the implication that holds at every point: a float that the bare
+// [b] (or [t]) specifier puts on page 1 is on page 1 for [htb] ([ht]) too.
+func TestHereFloatThatDoesNotFitFallsThroughToTheOtherAreas(t *testing.T) {
+	for _, tc := range []struct{ here, only string }{{"htb", "b"}, {"ht", "t"}} {
+		onPage1 := 0
+		for lines := 30; lines <= 52; lines++ {
+			for _, rule := range []int{30, 34, 38, 42} {
+				r := fmt.Sprint(rule)
+				_, pOnly, atOnly := bottomFloatPage(t, "", tc.only, r, lines, rule+24)
+				_, pHere, atHere := bottomFloatPage(t, "", tc.here, r, lines, rule+24)
+				if pOnly[atOnly] != 0 {
+					continue
+				}
+				onPage1++
+				if pHere[atHere] != 0 {
+					t.Errorf("[%s], %d lines, %dpt rule: [%s] lands on page 1 but [%s] on page %d",
+						tc.here, lines, rule, tc.only, tc.here, pHere[atHere]+1)
+				}
+			}
+		}
+		if onPage1 == 0 {
+			t.Errorf("the sweep never placed [%s] on page 1: it tests nothing", tc.only)
+		}
+	}
+}

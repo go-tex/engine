@@ -33,8 +33,8 @@ func pagesHolding(pages []*boxNode, needle string) []int {
 
 // \@addtocurcol (ltoutput.dtx:4150-4182): an [h] float whose own sum fits the column
 // (colroom > reqcolroom) but not with the \intextsep above it is NOT set here; with `h`
-// become `ht` it waits for the next page's top. The text goes on filling this page.
-// Disabling floatplace.go's `[h]` deferral lets the float take the top of THIS page.
+// become `ht` it goes on to \@addtotoporbot (ltoutput.dtx:4296-4300) and takes the top
+// of THIS page, the text after it flowing to the next (go-tex/engine#1024).
 func TestHereFloatThatMissesByIntextsepIsDeferred(t *testing.T) {
 	src := strings.Repeat(`Opening paragraph of some length to fill the page. `, 51) + `\par ` +
 		`\begin{figure}[h]\rule{10pt}{100pt}\caption{ZZ}\end{figure}` +
@@ -44,18 +44,19 @@ func TestHereFloatThatMissesByIntextsepIsDeferred(t *testing.T) {
 		t.Fatalf("want 2 pages (text, then the deferred float), got %d", len(pages))
 	}
 	p1, p2 := mvlText(pages[0].list), mvlText(pages[1].list)
-	if strings.Contains(p1, "Figure1") || !strings.Contains(p1, "Closing") {
-		t.Errorf("page 1 must keep all the text and not the float: %q", p1)
+	if !strings.Contains(p1, "Figure1") || strings.Contains(p1, "Closing") {
+		t.Errorf("page 1 must hold the float at its top and not the closing text: %q", p1)
 	}
-	if !strings.Contains(p2, "Figure1") || strings.Contains(p2, "Closing") {
-		t.Errorf("page 2 must hold the deferred float alone: %q", p2)
+	if strings.Contains(p2, "Figure1") || !strings.Contains(p2, "Closing") {
+		t.Errorf("page 2 must hold the text pushed off page 1: %q", p2)
 	}
 }
 
 // The room arithmetic can pass while the page breaker, which also charges the page's
 // footnotes, refuses the trial (the break falls at or before the anchor). Such a float
 // is not set here: setting it there would end the page BEFORE it and drag the text
-// after it onto the next page. Removing the `trialEnd > at+1` guard does that.
+// after it onto the next page. Removing the `trialEnd > at+1` guard does that. It
+// takes the top of the page instead (ltoutput.dtx:4296-4300).
 func TestHereFloatRefusedByTheTrialBreakIsNotSetHere(t *testing.T) {
 	src := strings.Repeat(`Opening paragraph of some length to fill the page. `, 34) + `\par `
 	for i := 0; i < 6; i++ {
@@ -68,11 +69,11 @@ func TestHereFloatRefusedByTheTrialBreakIsNotSetHere(t *testing.T) {
 		t.Fatalf("want 2 pages (all the text, then the float), got %d", len(pages))
 	}
 	p1, p2 := mvlText(pages[0].list), mvlText(pages[1].list)
-	if !strings.Contains(p1, "Closing") || strings.Contains(p1, "Figure1") {
-		t.Errorf("page 1 must hold all the text and not the float: %q", p1)
+	if !strings.Contains(p1, "Figure1") || strings.Contains(p1, "Closing") {
+		t.Errorf("page 1 must hold the float at its top and not the closing text: %q", p1)
 	}
-	if !strings.Contains(p2, "Figure1") || strings.Contains(p2, "Closing") {
-		t.Errorf("page 2 must hold the float alone: %q", p2)
+	if strings.Contains(p2, "Figure1") || !strings.Contains(p2, "Closing") {
+		t.Errorf("page 2 must hold the text pushed off page 1: %q", p2)
 	}
 }
 

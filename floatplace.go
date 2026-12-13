@@ -824,11 +824,12 @@ func (e *Engine) pagesWithFloats() []*boxNode {
 				}
 				flTrace("Fail---no room here (h) at %d, break %d", at, trialEnd)
 			}
-			if canGoHere(af.f.place) {
-				// No room here. The top of THIS page has no more: \@addtocurcol's
-				// \@reqcolroom is everything already set on the page plus the float
-				// (ltoutput.dtx:4150-4169), the same sum the trial just refused. So the
-				// float waits, as `ht`, for the top of the next page.
+			if canGoHere(af.f.place) && !baseOK {
+				// The first room test failed (ltoutput.dtx:4182, \@colroom >
+				// \@reqcolroom), so the float is deferred (ltoutput.dtx:4334). When it
+				// passed, a failed `h` trial is not the end: the float goes on to
+				// \@addtotoporbot (ltoutput.dtx:4296-4300, the top then the bottom),
+				// which the code below does.
 				deferred = append(deferred, af)
 				continue
 			}
