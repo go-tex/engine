@@ -324,3 +324,143 @@ func TestFloatCountZeroTotalSurvivesClearpage(t *testing.T) {
 		t.Errorf("%d pages, want a handful", total)
 	}
 }
+
+// #1014. \@addtobot (ltoutput.dtx:4009-4048) is tried for a float anchored in the
+// page being built whenever its top is refused or not allowed: the float sits at the
+// bottom of THAT page, not at the start of the next.
+func bottomFloatPage(t *testing.T, pre, pos, rule string, lines int, h int) (hs, pages []int, at int) {
+	t.Helper()
+	line := `\noindent\rule{1pt}{10pt}\par `
+	hs, pages = flatLandings(t,
+		`\documentclass{article}\begin{document}`+pre+strings.Repeat(line, lines)+
+			`\begin{figure}[`+pos+`]\rule{10pt}{`+rule+`pt}\caption{f}\end{figure}`+
+			strings.Repeat(line, 150), 40)
+	at = indexOfHeight(hs, h)
+	if at < 0 {
+		t.Fatalf("float of height %d not found: %v", h, hs)
+	}
+	return hs, pages, at
+}
+
+func TestInPageBottomFloatTakesTheBottomOfItsOwnPage(t *testing.T) {
+	_, pages, at := bottomFloatPage(t, "", "b", "30", 20, 54)
+	if pages[at] != 0 {
+		t.Errorf("a [b] float anchored on page 1 landed on page %d", pages[at]+1)
+	}
+}
+
+// A [tb] float whose top is refused (\toproom, here a tiny \topfraction) goes to the
+// bottom (4102-4108).
+func TestInPageTopRefusedFloatFallsBackToTheBottom(t *testing.T) {
+	_, pages, at := bottomFloatPage(t, `\renewcommand{\topfraction}{0.05}`, "tb", "30", 20, 54)
+	if pages[at] != 0 {
+		t.Errorf("a [tb] float with a tiny \\topfraction landed on page %d", pages[at]+1)
+	}
+}
+
+// \@addtobot does not run for a float that may not go to the bottom (fpstype bit 4).
+func TestInPageTopOnlyFloatNeverTakesTheBottom(t *testing.T) {
+	_, pages, at := bottomFloatPage(t, `\renewcommand{\topfraction}{0.05}`, "t", "30", 20, 54)
+	if pages[at] == 0 {
+		t.Errorf("a [t] float with a tiny \\topfraction was set at the bottom of page 1")
+	}
+}
+
+// \@botnum>0 (4020): \bottomnumber 1 leaves room for one float on the bottom.
+func TestInPageBottomFloatsHonourBottomnumber(t *testing.T) {
+	line := `\noindent\rule{1pt}{10pt}\par `
+	fig := `\begin{figure}[b]\rule{10pt}{20pt}\caption{f}\end{figure}`
+	for _, tc := range []struct {
+		pre  string
+		same bool
+	}{{`\setcounter{bottomnumber}{1}`, false}, {`\setcounter{bottomnumber}{2}`, true}} {
+		hs, pages := flatLandings(t,
+			`\documentclass{article}\begin{document}`+tc.pre+strings.Repeat(line, 20)+
+				fig+fig+strings.Repeat(line, 150), 40)
+		if len(hs) != 2 {
+			t.Fatalf("want 2 floats, got %v", hs)
+		}
+		if got := pages[0] == pages[1]; got != tc.same {
+			t.Errorf("%s: floats on pages %v, same page = %v, want %v", tc.pre, pages, got, tc.same)
+		}
+	}
+}
+
+// \@botroom is \bottomfraction of the column and must strictly exceed the height
+// (6016-6018): a 250pt float exceeds the 0.3 default and is not set at the bottom,
+// but a "!" float ignores it (6028-6035).
+func TestInPageBottomFloatHonoursBottomfraction(t *testing.T) {
+	_, pages, at := bottomFloatPage(t, "", "b", "250", 20, 274)
+	if pages[at] == 0 {
+		t.Errorf("a [b] float taller than \\bottomfraction was set on page 1")
+	}
+	_, pages, at = bottomFloatPage(t, "", "!b", "250", 20, 274)
+	if pages[at] != 0 {
+		t.Errorf("a [!b] float landed on page %d, want 1", pages[at]+1)
+	}
+}
+
+// "!" floats are exempt from \bottomnumber (\@flsetnum, 5947-5953).
+func TestInPageUrgentBottomFloatsIgnoreBottomnumber(t *testing.T) {
+	line := `\noindent\rule{1pt}{10pt}\par `
+	fig := `\begin{figure}[!b]\rule{10pt}{20pt}\caption{f}\end{figure}`
+	hs, pages := flatLandings(t,
+		`\documentclass{article}\begin{document}\setcounter{bottomnumber}{1}`+strings.Repeat(line, 20)+
+			fig+fig+strings.Repeat(line, 150), 40)
+	if len(hs) != 2 || pages[0] != 0 || pages[1] != 0 {
+		t.Errorf("two [!b] floats with \\bottomnumber 1: heights %v pages %v", hs, pages)
+	}
+}
+
+// \@bitor\@currtype\@deferlist (4185): a float never passes an earlier float of its
+// type still waiting. The [p] figure is deferred; the [b] one after it must not take
+// the bottom of page 1.
+func TestInPageBottomFloatDoesNotPassADeferredFloatOfItsType(t *testing.T) {
+	line := `\noindent\rule{1pt}{10pt}\par `
+	hs, pages := flatLandings(t,
+		`\documentclass{article}\begin{document}`+strings.Repeat(line, 10)+
+			`\begin{figure}[p]\rule{10pt}{60pt}\caption{p}\end{figure}`+
+			strings.Repeat(line, 10)+
+			`\begin{figure}[b]\rule{10pt}{30pt}\caption{b}\end{figure}`+
+			strings.Repeat(line, 150), 40)
+	p, b := indexOfHeight(hs, 84), indexOfHeight(hs, 54)
+	if p < 0 || b < 0 {
+		t.Fatalf("floats not found: %v", hs)
+	}
+	if pages[b] == 0 || b < p {
+		t.Errorf("the [b] float passed the deferred [p] float of its type: heights %v pages %v", hs, pages)
+	}
+}
+
+// \@flcheckspace charges \textfloatsep to \@reqcolroom for the first bottom float
+// (6008-6009, 6016): at 39 lines the page-so-far, the 54pt box and the separation
+// still fit the column, at 40 lines the box alone would fit (baseOK) but with the
+// separation it does not, so the float waits for page 2.
+func TestInPageBottomFloatChargesTheTextFloatSep(t *testing.T) {
+	_, pages, at := bottomFloatPage(t, "", "b", "30", 39, 54)
+	if pages[at] != 0 {
+		t.Errorf("39 lines: the [b] float landed on page %d, want 1", pages[at]+1)
+	}
+	_, pages, at = bottomFloatPage(t, "", "b", "30", 40, 54)
+	if pages[at] != 1 {
+		t.Errorf("40 lines: the [b] float landed on page %d, want 2", pages[at]+1)
+	}
+}
+
+// \@botroom must STRICTLY exceed the float height (6016-6018): with a 216pt column and
+// \bottomfraction 0.25 the room is exactly the 54pt box, and the float waits; a
+// hair more room takes it. (0.25 and 216 are exact in binary, so no rounding hides
+// the equality.)
+func TestInPageBottomFloatNeedsStrictlyMoreRoomThanItsHeight(t *testing.T) {
+	pre := func(f string) string {
+		return `\setlength{\textheight}{216pt}\renewcommand{\bottomfraction}{` + f + `}`
+	}
+	_, pages, at := bottomFloatPage(t, pre("0.25"), "b", "30", 4, 54)
+	if pages[at] == 0 {
+		t.Errorf("a float exactly as high as \\@botroom was set on page 1")
+	}
+	_, pages, at = bottomFloatPage(t, pre("0.26"), "b", "30", 4, 54)
+	if pages[at] != 0 {
+		t.Errorf("a float with room to spare landed on page %d, want 1", pages[at]+1)
+	}
+}
