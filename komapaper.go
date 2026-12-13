@@ -128,7 +128,6 @@ func komaPaperOptions(opts []string, start string) string {
 		base = strings.TrimPrefix(base, komaPaperPrefix)
 		base, land = strings.CutSuffix(base, "!l")
 	}
-	seen := false
 	for _, o := range opts {
 		o = strings.TrimSpace(o)
 		v := o
@@ -139,27 +138,27 @@ func komaPaperOptions(opts []string, start string) string {
 			v = strings.TrimSpace(val)
 		} else if _, ok := paperSizes[o]; ok {
 			// the old spelling a4paper, … is paper=a4 (:371-376)
-			base, seen = o, true
+			base = o
 			continue
 		} else if o != "landscape" && o != "portrait" {
 			continue
 		}
 		switch v {
 		case "landscape", "seascape":
-			land, seen = true, true
+			land = true
 		case "portrait":
-			land, seen = false, true
+			land = false
 		default:
 			if _, ok := komaPaperDims(v); ok {
-				base, seen = v, true
+				base = v
 			}
 		}
 	}
-	if !seen {
-		return ""
-	}
+	// typearea runs \KOMAExecuteOptions{paper=\defaultpapersize,pagesize} with
+	// \defaultpapersize = A4 (scrkernel-typearea.dtx:3348, :3354), so a KOMA class
+	// that states no paper, or only an orientation, is A4.
 	if base == "" {
-		base = "letterpaper"
+		base = "a4paper"
 	}
 	if land {
 		return komaPaperPrefix + base + "!l"

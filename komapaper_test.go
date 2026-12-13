@@ -74,6 +74,12 @@ func TestKomaPaperOption(t *testing.T) {
 		{`\documentclass[landscape,paper=a4]{scrartcl}`, "SHEETA4L"},
 		{`\documentclass[paper=a4,paper=landscape]{scrartcl}`, "SHEETA4L"},
 		{`\documentclass[paper=letter,paper=landscape,paper=portrait]{scrartcl}`, "SHEETLETTER"},
+		// no paper option: \defaultpapersize is A4 (:3348, :3354), not letter
+		{`\documentclass{scrartcl}`, "SHEETA4"},
+		{`\documentclass[11pt]{scrreprt}`, "SHEETA4"},
+		{`\documentclass{scrbook}`, "SHEETA4"},
+		{`\documentclass[landscape]{scrartcl}`, "SHEETA4L"},
+		{`\documentclass[portrait]{scrartcl}`, "SHEETA4"},
 		// not a KOMA class: paper= is not its option (the folio "1" is on the page)
 		{`\documentclass[paper=a4]{article}`, "SHEETLETTER1"},
 	} {
@@ -135,11 +141,13 @@ func TestKomaPaperKeyRefusals(t *testing.T) {
 		start string
 		want  string
 	}{
-		{nil, "", ""},
-		{[]string{"11pt", "twoside", "paper=bogus"}, "", ""},
-		{[]string{"11pt"}, "a4paper", ""},
-		{[]string{"11pt"}, "koma:a3!l", ""},
-		{[]string{"landscape"}, "", "koma:letterpaper!l"},
+		// no paper stated: typearea's \defaultpapersize is A4 (:3348, :3354)
+		{nil, "", "koma:a4paper"},
+		{[]string{"11pt", "twoside", "paper=bogus"}, "", "koma:a4paper"},
+		{[]string{"11pt"}, "letterpaper", "koma:letterpaper"},
+		{[]string{"11pt"}, "koma:a3!l", "koma:a3!l"},
+		{[]string{"landscape"}, "", "koma:a4paper!l"},
+		{[]string{"portrait"}, "", "koma:a4paper"},
 		{[]string{"paper=a4", "landscape"}, "", "koma:a4!l"},
 		{[]string{"paper=a4", "landscape", "portrait"}, "", "koma:a4"},
 		{[]string{"paper=a4"}, "", "koma:a4"},
