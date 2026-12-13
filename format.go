@@ -134,12 +134,21 @@ func (e *Engine) LoadFormat(src string) error {
 	e.base, e.bpos = []rune(src), 0
 	e.lineStarts = nil
 	e.buildLineStarts()
+	// The main loop below runs to the end of ALL input, not of src. Called from inside
+	// \usepackage, two things of the caller would be inside its reach: the pending
+	// token lists — \usepackage has peeked past its arguments (skipOptDateBracket), so
+	// \begin{document} is on them and would be typeset as "document" — and the
+	// enclosing input levels, which the loop pops once src is exhausted, reading the
+	// rest of an \input preamble (and the document) as package code. Hide both.
+	oldLists, oldLevels := e.lists, e.levels
+	e.lists, e.levels = nil, nil
 	// A format/substrate body is package code, not document content: lenient
 	// recovery may discard an undefined command's arguments here (skipUndefined).
 	oldInPkg := e.inPkg
 	e.inPkg = true
 	e.mainLoop()
 	e.inPkg = oldInPkg
+	e.lists, e.levels = oldLists, oldLevels
 	e.base, e.bpos = oldBase, oldPos
 	e.lineStarts, e.srcPos, e.curSrcLine, e.curSrcCol = oldStarts, oldSP, oldLine, oldCol
 	return e.err
