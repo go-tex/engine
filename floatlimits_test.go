@@ -523,6 +523,27 @@ func TestHereFloatTopNeedsTheTextFloatSepInColroom(t *testing.T) {
 	}
 }
 
+// bottomSeps(n) is \textfloatsep + (n-1)\floatsep (ltoutput.dtx:6121-6123) and
+// zero for an empty bottom list: no float, no separation to keep.
+func TestBottomSepsIsTheTextFloatSepThenTheFloatSeps(t *testing.T) {
+	e := New()
+	if err := e.LoadLaTeX(); err != nil {
+		t.Fatal(err)
+	}
+	ts, fs := e.textFloatSep(), e.floatSep()
+	if ts == 0 || fs == 0 || ts == fs {
+		t.Fatalf("the defaults cannot tell the two apart: \\textfloatsep %d, \\floatsep %d", ts, fs)
+	}
+	for n, want := range []int{0, ts, ts + fs, ts + 2*fs} {
+		if got := e.bottomSeps(n); got != want {
+			t.Errorf("bottomSeps(%d) = %s, want %s", n, spToStr(got), spToStr(want))
+		}
+	}
+	if got := e.bottomSeps(-1); got != 0 {
+		t.Errorf("bottomSeps(-1) = %s, want 0", spToStr(got))
+	}
+}
+
 // #1025. \@flupdates (ltoutput.dtx:6116-6125) takes the height plus \textfloatsep
 // off \@colroom for the first bottom float and the height plus \floatsep for each
 // one after it (6121-6123), and \@flcheckspace (6007-6009) charges the separation
