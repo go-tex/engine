@@ -383,13 +383,13 @@ func (e *Engine) pagesWithFloats() []*boxNode {
 
 	// flushDeferred puts the deferred floats on float pages at a \clearpage, as
 	// \@doclearpage's \@dofloats loop does before any later text (ltoutput.dtx): packed
-	// as many as fit a page (up to \totalnumber), the same packing the end-of-document
+	// as many as fit a page (bounded by the column height), the same packing the end-of-document
 	// flush uses below. It reports that the page limit was hit.
 	flushDeferred := func() (stop bool) {
 		for len(deferred) > 0 && len(pages) < maxPages {
 			var pageFloats []anchoredFloat
 			h := 0
-			for len(deferred) > 0 && len(pageFloats) < totalMax {
+			for len(deferred) > 0 { // float pages are bounded by the column height, never \totalnumber (ltoutput.dtx:3792-3971)
 				need := fh(deferred[0])
 				if len(pageFloats) > 0 {
 					need += e.floatSep()
@@ -444,7 +444,7 @@ func (e *Engine) pagesWithFloats() []*boxNode {
 		}
 
 		// If the text is exhausted, flush the remaining floats onto float pages: pack as
-		// many as fit a page (up to \totalnumber), which keeps a trailing run of figures
+		// many as fit a page (bounded by the column height), which keeps a trailing run of figures
 		// from each taking a near-empty page.
 		if start >= len(text) {
 			if len(deferred) == 0 {
@@ -452,7 +452,7 @@ func (e *Engine) pagesWithFloats() []*boxNode {
 			}
 			var pageFloats []anchoredFloat
 			h := 0
-			for len(deferred) > 0 && len(pageFloats) < totalMax {
+			for len(deferred) > 0 { // float pages are bounded by the column height, never \totalnumber (ltoutput.dtx:3792-3971)
 				need := fh(deferred[0])
 				if len(pageFloats) > 0 {
 					need += e.floatSep()
@@ -670,18 +670,17 @@ func (e *Engine) pagesWithFloats() []*boxNode {
 		// of it could ride this page's top, emit a float page to drain it — this is what
 		// stops a burst of figures from trailing far past their anchors.
 		if len(top) == 0 && len(bottom) == 0 && len(deferred) > 0 {
-			h, cnt := 0, 0
+			h := 0
 			for _, af := range deferred {
 				h += fh(af)
-				cnt++
-				if cnt >= totalMax {
+				if h >= floatPageMin {
 					break
 				}
 			}
 			if h >= floatPageMin && deferred[0].c.allowPage {
 				var pageFloats []anchoredFloat
 				ph := 0
-				for len(deferred) > 0 && len(pageFloats) < totalMax {
+				for len(deferred) > 0 { // float pages are bounded by the column height, never \totalnumber (ltoutput.dtx:3792-3971)
 					need := fh(deferred[0])
 					if len(pageFloats) > 0 {
 						need += e.floatSep()
@@ -1079,15 +1078,18 @@ func (e *Engine) floatFraction(name string, def float64) float64 {
 	return v
 }
 
-// floatCount reads a float-placement counter, or the article default when the
-// counter does not exist or holds a value that cannot bound anything.
+// floatCount reads a float-placement counter, or the default when the counter
+// does not exist. A counter that EXISTS is honoured as set, zero included: every
+// test of it in ltoutput.dtx is `\ifnum \@topnum>\z@` (4068; \@botnum 4020,
+// \@colnum 4184 and 4766, \@dbltopnum 5026), so 0 -- and a negative value --
+// refuses that area outright. Only a "!" float is lifted, \@flsetnum raising a
+// zero to one (5947-5953), and the placer exempts urgent floats from these
+// counts where it consults them. A count below zero is clamped to zero, since
+// nothing in LaTeX distinguishes the two.
 func (e *Engine) floatCount(name string, def int) int {
 	m := e.eq["c@"+name]
 	if m == nil || m.kind != mCountRef || m.code < 0 || m.code >= registerPoolSize {
 		return def
 	}
-	if v := e.getCount(m.code); v > 0 {
-		return v
-	}
-	return def
+	return max(e.getCount(m.code), 0)
 }
