@@ -33,8 +33,9 @@ func pagesHolding(pages []*boxNode, needle string) []int {
 
 // \@addtocurcol (ltoutput.dtx:4150-4182): an [h] float whose own sum fits the column
 // (colroom > reqcolroom) but not with the \intextsep above it is NOT set here; with `h`
-// become `ht` it waits for the next page's top. The text goes on filling this page.
-// Disabling floatplace.go's `[h]` deferral lets the float take the top of THIS page.
+// become `ht` waits for the next page's top: the top branch needs \@colroom to exceed
+// the page so far plus the float plus \textfloatsep too (ltoutput.dtx:6007-6016), which
+// it does not here (go-tex/engine#1024). The text goes on filling this page.
 func TestHereFloatThatMissesByIntextsepIsDeferred(t *testing.T) {
 	src := strings.Repeat(`Opening paragraph of some length to fill the page. `, 51) + `\par ` +
 		`\begin{figure}[h]\rule{10pt}{100pt}\caption{ZZ}\end{figure}` +

@@ -824,11 +824,12 @@ func (e *Engine) pagesWithFloats() []*boxNode {
 				}
 				flTrace("Fail---no room here (h) at %d, break %d", at, trialEnd)
 			}
-			if canGoHere(af.f.place) {
-				// No room here. The top of THIS page has no more: \@addtocurcol's
-				// \@reqcolroom is everything already set on the page plus the float
-				// (ltoutput.dtx:4150-4169), the same sum the trial just refused. So the
-				// float waits, as `ht`, for the top of the next page.
+			if canGoHere(af.f.place) && !baseOK {
+				// The first room test failed (ltoutput.dtx:4182, \@colroom >
+				// \@reqcolroom), so the float is deferred (ltoutput.dtx:4334). When it
+				// passed, a failed `h` trial is not the end: the float goes on to
+				// \@addtotoporbot (ltoutput.dtx:4296-4300, the top then the bottom),
+				// which the code below does.
 				deferred = append(deferred, af)
 				continue
 			}
@@ -882,7 +883,18 @@ func (e *Engine) pagesWithFloats() []*boxNode {
 				if af.c.urgent {
 					room = vsize - topUsed // "!" drops \topfraction
 				}
-				if room <= fh(af) {
+				// \@flcheckspace\@toproom\@toplist also needs \@colroom to exceed the page
+				// so far plus the float plus \textfloatsep (\floatsep once the top list is
+				// not empty), ltoutput.dtx:6007-6016, as the bottom branch below does.
+				sepT := e.textFloatSep()
+				if len(top) > 0 {
+					sepT = e.floatSep()
+				}
+				colroomOK := pageVsize > reqBase+sepT
+				if !colroomOK {
+					flTrace("Fail---no room: colroom %s <= reqcolroom %s + sep (addtotop)",
+						spToStr(pageVsize), spToStr(reqBase))
+				} else if room <= fh(af) {
 					// \@flcheckspace failed: \@addtotoporbot sends the float to
 					// \@addtobot (ltoutput.dtx:4102-4108), tried below.
 					flTrace("Fail---no room: toproom = %s. Ht float: %s (dans la page)",
@@ -891,7 +903,7 @@ func (e *Engine) pagesWithFloats() []*boxNode {
 					flTrace("Space OK: toproom = %s > %s (dans la page)",
 						spToStr(room), spToStr(fh(af)))
 				}
-				if room > fh(af) && wantReserve <= vsize-textMin {
+				if colroomOK && room > fh(af) && wantReserve <= vsize-textMin {
 					top = append(top, af)
 					topH, topUsed, reserve = want, used, wantReserve
 					pageVsize = vsize - reserve
