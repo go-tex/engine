@@ -134,6 +134,47 @@ func topThenBangPages(t *testing.T, topEnv string, top, bang int) (int, int) {
 	return pages[a], pages[b]
 }
 
+// twoFloatPages anchors two floats (each given as a LaTeX environment with its
+// placement and height) after 31 lines of a 400pt column and returns their 0-based pages.
+func twoFloatPages(t *testing.T, extra, env1, pos1 string, h1 int, env2, pos2 string, h2 int) (int, int) {
+	t.Helper()
+	line := `\noindent\rule{1pt}{10pt}\par `
+	got, pages := flatLandings(t,
+		`\documentclass{article}\begin{document}`+
+			`\setlength{\textheight}{400pt}\renewcommand{\bottomfraction}{0.5}`+
+			`\setcounter{bottomnumber}{2}`+extra+
+			strings.Repeat(line, 31)+
+			fmt.Sprintf(`\begin{%s}[%s]\rule{10pt}{%dpt}\end{%s}`, env1, pos1, h1, env1)+
+			fmt.Sprintf(`\begin{%s}[%s]\rule{10pt}{%dpt}\end{%s}`, env2, pos2, h2, env2)+
+			strings.Repeat(line, 150), 40)
+	a, b := indexOfHeight(got, h1), indexOfHeight(got, h2)
+	if a < 0 || b < 0 {
+		t.Fatalf("floats not found: %v", got)
+	}
+	return pages[a], pages[b]
+}
+
+// LaTeX tests each float in \@deferlist order against the \@colroom ALL the earlier
+// floats left, "!" ones included. After a 180pt [!b] float \@colroom is 400-180-20 =
+// 200, which is not > 120 + \@textmin (80) + \textfloatsep (20): the [t] table waits for
+// page 3, as it does in v0.333.0.
+func TestPageStartTopFloatBehindAnUrgentBottomFloatKeepsItsTextMinimum(t *testing.T) {
+	a, b := twoFloatPages(t, ``, "figure", "!b", 180, "table", "t", 120)
+	if a != 1 || b != 2 {
+		t.Errorf("[!b] 180pt and [t] 120pt landed on pages %d and %d, want 2 and 3", a+1, b+1)
+	}
+}
+
+// With \topfraction 0.9 a 300pt [t] float fits the top cap, but 400 is not
+// > 300 + 80 + 20 (6016), so it waits for page 3 while the 40pt [!b] float, which
+// needs no text minimum, takes page 2.
+func TestPageStartTopFloatNeedsColroomStrictlyAboveItsTextMinimum(t *testing.T) {
+	a, b := twoFloatPages(t, `\renewcommand{\topfraction}{0.9}`, "figure", "t", 300, "table", "!b", 40)
+	if a != 2 || b != 1 {
+		t.Errorf("[t] 300pt and [!b] 40pt landed on pages %d and %d, want 3 and 2", a+1, b+1)
+	}
+}
+
 // \@colroom after a 150pt [t] float and its \textfloatsep is 400 - 150 - 20 = 230. A
 // [!b] float is admitted when 230 > height + \@textmin (0 for "!") + \textfloatsep
 // (6016, 6116-6125), so a 200pt one shares page 2 with the [t] float, as LaTeX does;

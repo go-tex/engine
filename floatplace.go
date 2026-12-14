@@ -5,6 +5,7 @@ package engine
 
 import (
 	"os"
+	"sort"
 	"strconv"
 	"strings"
 )
@@ -320,6 +321,9 @@ type anchoredFloat struct {
 	f  *floatNode
 	c  floatClass
 	at int // index into the text stream where the float appeared
+	// seq is the order of appearance, which breaks ties between floats met at the
+	// same place in the stream (\@deferlist order).
+	seq int
 }
 
 // pagesWithFloats paginates a main vertical list carrying floatNodes: each page opens
@@ -349,7 +353,7 @@ func (e *Engine) pagesWithFloats() []*boxNode {
 	var floats []anchoredFloat
 	for _, n := range e.mvl {
 		if fn, ok := n.(*floatNode); ok {
-			floats = append(floats, anchoredFloat{f: fn, c: classifyFloat(fn.place), at: len(text)})
+			floats = append(floats, anchoredFloat{f: fn, c: classifyFloat(fn.place), at: len(text), seq: len(floats)})
 		} else {
 			text = append(text, n)
 		}
@@ -650,28 +654,52 @@ func (e *Engine) pagesWithFloats() []*boxNode {
 		// LaTeX; the eviction only applies when the ordinary floats already break the
 		// minimum without them, else it would take the earlier [t] float off a page
 		// LaTeX gives both.
-		ordReserve, nOrdTop, nOrdBot := 0, 0, 0
+		//
+		// So the eviction is skipped only when LaTeX would admit every float of the
+		// page: the floats are replayed in \@deferlist (anchor) order, each against the
+		// \@colroom ALL the earlier ones left, "!" ones included, with its own \@textmin
+		// and the strict test of \@flcheckspace (6016). A page of ordinary floats only
+		// keeps the eviction as it was (go-tex/engine#1029).
+		urgentCaused := false
+		hasUrgent := false
 		for _, af := range top {
-			if !af.c.urgent {
-				if nOrdTop > 0 {
-					ordReserve += e.floatSep()
-				}
-				ordReserve += fh(af)
-				nOrdTop++
-			}
-		}
-		if nOrdTop > 0 {
-			ordReserve += e.textFloatSep()
+			hasUrgent = hasUrgent || af.c.urgent
 		}
 		for _, af := range bottom {
-			if !af.c.urgent {
-				ordReserve += fh(af)
-				nOrdBot++
+			hasUrgent = hasUrgent || af.c.urgent
+		}
+		if hasUrgent {
+			order := make([]anchoredFloat, 0, len(top)+len(bottom))
+			isTop := map[*floatNode]bool{}
+			for _, af := range top {
+				order = append(order, af)
+				isTop[af.f] = true
+			}
+			order = append(order, bottom...)
+			sort.SliceStable(order, func(a, b int) bool { return order[a].seq < order[b].seq })
+			room, nT, nB := vsize, 0, 0
+			urgentCaused = true
+			for _, af := range order {
+				n := &nB
+				if isTop[af.f] {
+					n = &nT
+				}
+				sep := e.textFloatSep()
+				if *n > 0 {
+					sep = e.floatSep()
+				}
+				tm := textMin
+				if af.c.urgent {
+					tm = 0
+				}
+				if room <= fh(af)+tm+sep {
+					urgentCaused = false
+					break
+				}
+				room -= fh(af) + sep
+				*n++
 			}
 		}
-		ordReserve += e.bottomSeps(nOrdBot)
-		urgentCaused := (nOrdTop < len(top) || nOrdBot < len(bottom)) &&
-			ordReserve <= vsize-textMin
 		for !urgentCaused && reserve > vsize-keep && (len(top) > 0 || len(bottom) > 0) {
 			if len(top) > 0 {
 				af := top[len(top)-1]
