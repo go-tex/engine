@@ -263,4 +263,3 @@ func TestPageStartUrgentBottomFloatIsTestedBeforeALaterTopFloat(t *testing.T) {
 		t.Errorf("[!b] 220pt and [t] 150pt landed on pages %d and %d, want 2 and 3", a+1, b+1)
 	}
 }
-
