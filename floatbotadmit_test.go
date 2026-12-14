@@ -252,3 +252,15 @@ func TestPageStartUrgentBottomFloatIgnoresBottomfraction(t *testing.T) {
 		t.Errorf("a 300pt [!b] float landed on page %d, want 2", p[0]+1)
 	}
 }
+
+// \@deferlist order (go-tex/engine#1030): LaTeX tests the 220pt [!b] float first, with
+// the whole \@colroom (400 > 220 + 0 + 20), and only then the 150pt [t] one, which
+// finds 160 <= 150 + 80 + 20 and waits for page 3. A top loop that ran over the whole
+// queue first charged the LATER [t] float to the [!b] test and swapped the pages.
+func TestPageStartUrgentBottomFloatIsTestedBeforeALaterTopFloat(t *testing.T) {
+	a, b := twoFloatPages(t, ``, "figure", "!b", 220, "table", "t", 150)
+	if a != 1 || b != 2 {
+		t.Errorf("[!b] 220pt and [t] 150pt landed on pages %d and %d, want 2 and 3", a+1, b+1)
+	}
+}
+
