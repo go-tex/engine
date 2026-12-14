@@ -612,9 +612,26 @@ func (e *Engine) pagesWithFloats() []*boxNode {
 			// test with its own order of eviction (TestEvictedFloatsRejoinTheQueueByAnchor
 			// pins it); moving that to the LaTeX test is a separate change, filed as
 			// go-tex/engine#1029.
-			if af.c.urgent && vsize-topUsed-usedB <= fh(af)+tmB+sepB {
+			//
+			// \@deferlist order (ltoutput.dtx:3712-3731): the top loop above ran over the
+			// whole queue first, but LaTeX tests this float before any LATER one, so only
+			// the top floats that precede it on the list lower its \@colroom
+			// (go-tex/engine#1030). A later top float is then judged by the \textfraction
+			// eviction below, whose replay follows the same order.
+			topBefore, nBefore := 0, 0
+			for _, t := range top {
+				if t.seq < af.seq {
+					if nBefore == 0 {
+						topBefore += fh(t) + e.textFloatSep()
+					} else {
+						topBefore += fh(t) + e.floatSep()
+					}
+					nBefore++
+				}
+			}
+			if af.c.urgent && vsize-topBefore-usedB <= fh(af)+tmB+sepB {
 				flTrace("Fail---no room: colroom %s <= reqcolroom %s (addtobot)",
-					spToStr(vsize-topUsed-usedB), spToStr(fh(af)+tmB+sepB))
+					spToStr(vsize-topBefore-usedB), spToStr(fh(af)+tmB+sepB))
 				blockedKind[af.f.kind] = true
 				i++
 				continue
