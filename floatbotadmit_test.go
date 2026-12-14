@@ -212,6 +212,32 @@ func TestPageStartSecondTopFloatPaysFloatsepNotTextfloatsep(t *testing.T) {
 	}
 }
 
+// The \floatsep charge decides a [!b] float behind two [t] floats (P12 of the #1031
+// review). With \topfraction 0.9, [t] 150, [t] 135, [!b] 62: \@colroom after the two tops
+// is 400 - 170 - 147 = 83 > 62 + 20, so LaTeX puts all three on page 2. Charging
+// \textfloatsep (20) for the second top too leaves 75 and pushes the [!b] float to page 3.
+func TestPageStartBottomFloatAfterTwoTopFloatsIsChargedFloatsepForTheSecond(t *testing.T) {
+	line := `\noindent\rule{1pt}{10pt}\par `
+	got, pages := flatLandings(t,
+		`\documentclass{article}\begin{document}`+
+			`\setlength{\textheight}{400pt}\renewcommand{\bottomfraction}{0.5}`+
+			`\setcounter{bottomnumber}{2}\renewcommand{\topfraction}{0.9}`+
+			strings.Repeat(line, 31)+
+			`\begin{figure}[t]\rule{10pt}{150pt}\end{figure}`+
+			`\begin{table}[t]\rule{10pt}{135pt}\end{table}`+
+			`\begin{figure}[!b]\rule{10pt}{62pt}\end{figure}`+
+			strings.Repeat(line, 150), 40)
+	for _, h := range []int{150, 135, 62} {
+		i := indexOfHeight(got, h)
+		if i < 0 {
+			t.Fatalf("float %dpt not found: %v", h, got)
+		}
+		if pages[i] != 1 {
+			t.Errorf("float %dpt landed on page %d, want 2 (LaTeX gives 2 2 2)", h, pages[i]+1)
+		}
+	}
+}
+
 // \@colroom after a 150pt [t] float and its \textfloatsep is 400 - 150 - 20 = 230. A
 // [!b] float is admitted when 230 > height + \@textmin (0 for "!") + \textfloatsep
 // (6016, 6116-6125), so a 200pt one shares page 2 with the [t] float, as LaTeX does;
