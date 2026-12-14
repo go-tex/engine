@@ -175,6 +175,43 @@ func TestPageStartTopFloatNeedsColroomStrictlyAboveItsTextMinimum(t *testing.T) 
 	}
 }
 
+// After a 180pt [!b] float \@colroom is 400-180-20 = 200, and a 110pt [t] table needs
+// 110 + \@textmin (80) + \textfloatsep (20) = 210 > 200 (6016): it waits for page 3.
+// Charging no separation against the remaining room would leave 220 and admit it.
+func TestPageStartTopFloatChargesTheSeparationOfEarlierFloatsAgainstColroom(t *testing.T) {
+	a, b := twoFloatPages(t, ``, "figure", "!b", 180, "table", "t", 110)
+	if a != 1 || b != 2 {
+		t.Errorf("[!b] 180pt and [t] 110pt landed on pages %d and %d, want 2 and 3", a+1, b+1)
+	}
+}
+
+// With \topfraction 0.9 two [t] floats (150, 135) and a 40pt [!b] float all fit page 2:
+// the second [t] float sees 400-150-20 = 230 > 135 + 80 + \floatsep (12) = 227, and
+// the [!b] float then sees 230-135-12 = 83 > 40 + 20. Charging \textfloatsep (20) for
+// the second [t] float too would need 235 > 230 and push it to page 3.
+func TestPageStartSecondTopFloatPaysFloatsepNotTextfloatsep(t *testing.T) {
+	line := `\noindent\rule{1pt}{10pt}\par `
+	got, pages := flatLandings(t,
+		`\documentclass{article}\begin{document}`+
+			`\setlength{\textheight}{400pt}\renewcommand{\bottomfraction}{0.5}`+
+			`\setcounter{bottomnumber}{2}\renewcommand{\topfraction}{0.9}`+
+			strings.Repeat(line, 31)+
+			`\begin{figure}[t]\rule{10pt}{150pt}\end{figure}`+
+			`\begin{table}[t]\rule{10pt}{135pt}\end{table}`+
+			`\begin{figure}[!b]\rule{10pt}{40pt}\end{figure}`+
+			strings.Repeat(line, 150), 40)
+	want := []int{150, 135, 40}
+	for _, h := range want {
+		i := indexOfHeight(got, h)
+		if i < 0 {
+			t.Fatalf("float %dpt not found: %v", h, got)
+		}
+		if pages[i] != 1 {
+			t.Errorf("float %dpt landed on page %d, want 2 (heights %v)", h, pages[i]+1, want)
+		}
+	}
+}
+
 // \@colroom after a 150pt [t] float and its \textfloatsep is 400 - 150 - 20 = 230. A
 // [!b] float is admitted when 230 > height + \@textmin (0 for "!") + \textfloatsep
 // (6016, 6116-6125), so a 200pt one shares page 2 with the [t] float, as LaTeX does;
