@@ -514,7 +514,18 @@ func (e *Engine) pagesWithFloats() []*boxNode {
 			af := deferred[i]
 			// \@flsetnum raises a zero \@topnum or \@colnum to 1 for a "!" float
 			// (ltoutput.dtx:5947-5953), so only a float without "!" meets the counts.
-			if !af.c.urgent && (len(top) >= topMax || len(top) >= totalMax) {
+			// A bottom-only float ahead of this one in \@deferlist has already spent its
+			// \@colnum slot (ltoutput.dtx:6118) before this float is tried.
+			botAhead := 0
+			for _, d := range deferred[:i] {
+				if d.c.allowBot && !d.c.allowTop {
+					botAhead++
+				}
+			}
+			if botAhead > botMax {
+				botAhead = botMax
+			}
+			if !af.c.urgent && (len(top) >= topMax || len(top)+botAhead >= totalMax) {
 				topBlocked[af.f.kind] = true
 				i++
 				continue
@@ -567,7 +578,15 @@ func (e *Engine) pagesWithFloats() []*boxNode {
 		for i < len(deferred) {
 			af := deferred[i]
 			// "!" floats are exempt from the counts (\@flsetnum, ltoutput.dtx:5947-5953).
-			if !af.c.urgent && (len(bottom) >= botMax || len(top)+len(bottom) >= totalMax) {
+			// \@colnum is spent in \@deferlist order (ltoutput.dtx:6118), so only the top
+			// floats ahead of this one in that order have used a \totalnumber slot.
+			topAhead := 0
+			for _, t := range top {
+				if t.seq < af.seq {
+					topAhead++
+				}
+			}
+			if !af.c.urgent && (len(bottom) >= botMax || topAhead+len(bottom) >= totalMax) {
 				blockedKind[af.f.kind] = true
 				i++
 				continue
@@ -717,7 +736,10 @@ func (e *Engine) pagesWithFloats() []*boxNode {
 				*n++
 			}
 		}
-		for !urgentCaused && reserve > vsize-keep && (len(top) > 0 || len(bottom) > 0) {
+		// \@addtonextcol keeps a float only while \@toplist/\@botlist leave MORE than
+		// \textfraction of the column (\ifdim ... >, ltoutput.dtx:6016): a reserve that
+		// leaves exactly \textfraction is refused, so equality evicts too.
+		for !urgentCaused && reserve >= vsize-keep && (len(top) > 0 || len(bottom) > 0) {
 			if len(top) > 0 {
 				af := top[len(top)-1]
 				top = top[:len(top)-1]

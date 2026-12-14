@@ -1,0 +1,67 @@
+package engine
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+)
+
+// strictFloat is one float of the page-start probes of go-tex/engine#1032: an
+// environment, its placement and its height, anchored after 31 lines of a 400pt
+// column with \bottomfraction 0.5 and \bottomnumber 2.
+type strictFloat struct {
+	env, pos string
+	h        int
+}
+
+// strictLandings returns the page (1-based) of each float.
+func strictLandings(t *testing.T, extra string, fls []strictFloat) []int {
+	t.Helper()
+	line := `\noindent\rule{1pt}{10pt}\par `
+	doc := `\documentclass{article}\begin{document}` +
+		`\setlength{\textheight}{400pt}\renewcommand{\bottomfraction}{0.5}` +
+		`\setcounter{bottomnumber}{2}` + extra + strings.Repeat(line, 31)
+	for _, f := range fls {
+		doc += fmt.Sprintf(`\begin{%s}[%s]\rule{10pt}{%dpt}\end{%s}`, f.env, f.pos, f.h, f.env)
+	}
+	doc += strings.Repeat(line, 150)
+	got, pages := flatLandings(t, doc, 40)
+	var have []int
+	for _, f := range fls {
+		i := indexOfHeight(got, f.h)
+		if i < 0 {
+			t.Fatalf("float %dpt not found: %v", f.h, got)
+		}
+		have = append(have, pages[i]+1)
+	}
+	return have
+}
+
+func wantStrictPages(t *testing.T, extra string, fls []strictFloat, want []int) {
+	t.Helper()
+	if have := strictLandings(t, extra, fls); fmt.Sprint(have) != fmt.Sprint(want) {
+		t.Errorf("floats %v landed on pages %v, want %v", fls, have, want)
+	}
+}
+
+// \@colnum is spent in \@deferlist order (ltoutput.dtx 6118): with \totalnumber 2, the
+// [!b] float takes the first slot, the 50pt [t] float the second, and the 60pt [t] float
+// finds \@colnum 0 and waits (go-tex/engine#1032, P3).
+func TestPageStartTotalnumberIsSpentInListOrder(t *testing.T) {
+	wantStrictPages(t, `\setcounter{totalnumber}{2}`,
+		[]strictFloat{{"table", "!b", 40}, {"figure", "t", 50}, {"figure", "t", 60}}, []int{2, 2, 3})
+}
+
+// The \textfraction test is strict (ltoutput.dtx:6016): a 100pt [t] float behind a 180pt
+// [!b] float needs 400 - 180 - 20 = 200 > 100 + 80 + 20 = 200, which is false, so it
+// waits (go-tex/engine#1032, P6).
+func TestPageStartEvictionRefusesEquality(t *testing.T) {
+	wantStrictPages(t, ``,
+		[]strictFloat{{"figure", "!b", 180}, {"table", "t", 100}}, []int{2, 3})
+}
+
+// Same with a [!t] second float (P11): 200 > 160 + 80 + 20 is false.
+func TestPageStartEvictionRefusesEqualityForABangTop(t *testing.T) {
+	wantStrictPages(t, ``,
+		[]strictFloat{{"figure", "!b", 200}, {"table", "!t", 160}}, []int{2, 3})
+}
