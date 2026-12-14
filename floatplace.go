@@ -5,6 +5,7 @@ package engine
 
 import (
 	"os"
+	"sort"
 	"strconv"
 	"strings"
 )
@@ -320,6 +321,9 @@ type anchoredFloat struct {
 	f  *floatNode
 	c  floatClass
 	at int // index into the text stream where the float appeared
+	// seq is the order of appearance, which breaks ties between floats met at the
+	// same place in the stream (\@deferlist order).
+	seq int
 }
 
 // pagesWithFloats paginates a main vertical list carrying floatNodes: each page opens
@@ -349,7 +353,7 @@ func (e *Engine) pagesWithFloats() []*boxNode {
 	var floats []anchoredFloat
 	for _, n := range e.mvl {
 		if fn, ok := n.(*floatNode); ok {
-			floats = append(floats, anchoredFloat{f: fn, c: classifyFloat(fn.place), at: len(text)})
+			floats = append(floats, anchoredFloat{f: fn, c: classifyFloat(fn.place), at: len(text), seq: len(floats)})
 		} else {
 			text = append(text, n)
 		}
@@ -582,9 +586,42 @@ func (e *Engine) pagesWithFloats() []*boxNode {
 				i++
 				continue
 			}
-			if botH+fh(af) > botCap {
-				flTrace("Fail---no room: bottom %s + %s > %s; later %s floats wait",
-					spToStr(botH), spToStr(fh(af)), spToStr(botCap), af.f.kind)
+			// \@flcheckspace\@botroom\@botlist (ltoutput.dtx:6000-6051): \@botroom,
+			// already lowered by \@flupdates (6116-6125) with the height plus
+			// \textfloatsep (first) or \floatsep (later) of every float placed, must
+			// STRICTLY exceed the float (6016-6017); "!" ignores that half
+			// (6028-6035), as the in-page branch does.
+			usedB := botH + e.bottomSeps(len(bottom))
+			roomB := botCap - usedB
+			if af.c.urgent {
+				roomB = vsize - usedB
+			}
+			// The first half of \@flcheckspace (6007-6016): \@colroom, lowered by the top
+			// floats AND their separations (\@flupdates, 6116-6125) and by the bottom
+			// ones, must exceed the float plus \@textmin plus \textfloatsep (\floatsep
+			// once the bottom list is not empty). "!" does not skip this half (6028-6035
+			// only skips the \@botroom one) and sets \@textmin to zero.
+			sepB := e.textFloatSep()
+			if len(bottom) > 0 {
+				sepB = e.floatSep()
+			}
+			tmB := 0 // \@textmin of a "!" float
+			//
+			// Only "!" floats take this test here: an ordinary float is bounded by
+			// \bottomfraction, and the \textfraction eviction below stands in for this
+			// test with its own order of eviction (TestEvictedFloatsRejoinTheQueueByAnchor
+			// pins it); moving that to the LaTeX test is a separate change, filed as
+			// go-tex/engine#1029.
+			if af.c.urgent && vsize-topUsed-usedB <= fh(af)+tmB+sepB {
+				flTrace("Fail---no room: colroom %s <= reqcolroom %s (addtobot)",
+					spToStr(vsize-topUsed-usedB), spToStr(fh(af)+tmB+sepB))
+				blockedKind[af.f.kind] = true
+				i++
+				continue
+			}
+			if roomB <= fh(af) {
+				flTrace("Fail---no room: botroom = %s. Ht float: %s; later %s floats wait",
+					spToStr(roomB), spToStr(fh(af)), af.f.kind)
 				blockedKind[af.f.kind] = true
 				i++
 				continue
@@ -609,7 +646,61 @@ func (e *Engine) pagesWithFloats() []*boxNode {
 		if allUrgent(top) && allUrgent(bottom) {
 			keep = 0
 		}
-		for reserve > vsize-keep && (len(top) > 0 || len(bottom) > 0) {
+		//
+		// LaTeX has no such eviction: \@textmin is tested once, per float, when it is
+		// admitted (\@flsettextmin, ltoutput.dtx:5963-5983), and a "!" float is admitted
+		// with \@textmin zero against the \@colroom the earlier floats left (the test
+		// above). Shortage that the "!" floats alone cause was therefore accepted by
+		// LaTeX; the eviction only applies when the ordinary floats already break the
+		// minimum without them, else it would take the earlier [t] float off a page
+		// LaTeX gives both.
+		//
+		// So the eviction is skipped only when LaTeX would admit every float of the
+		// page: the floats are replayed in \@deferlist (anchor) order, each against the
+		// \@colroom ALL the earlier ones left, "!" ones included, with its own \@textmin
+		// and the strict test of \@flcheckspace (6016). A page of ordinary floats only
+		// keeps the eviction as it was (go-tex/engine#1029).
+		urgentCaused := false
+		hasUrgent := false
+		for _, af := range top {
+			hasUrgent = hasUrgent || af.c.urgent
+		}
+		for _, af := range bottom {
+			hasUrgent = hasUrgent || af.c.urgent
+		}
+		if hasUrgent {
+			order := make([]anchoredFloat, 0, len(top)+len(bottom))
+			isTop := map[*floatNode]bool{}
+			for _, af := range top {
+				order = append(order, af)
+				isTop[af.f] = true
+			}
+			order = append(order, bottom...)
+			sort.SliceStable(order, func(a, b int) bool { return order[a].seq < order[b].seq })
+			room, nT, nB := vsize, 0, 0
+			urgentCaused = true
+			for _, af := range order {
+				n := &nB
+				if isTop[af.f] {
+					n = &nT
+				}
+				sep := e.textFloatSep()
+				if *n > 0 {
+					sep = e.floatSep()
+				}
+				tm := textMin
+				if af.c.urgent {
+					tm = 0
+				}
+				if room <= fh(af)+tm+sep {
+					urgentCaused = false
+					break
+				}
+				room -= fh(af) + sep
+				*n++
+			}
+		}
+		for !urgentCaused && reserve > vsize-keep && (len(top) > 0 || len(bottom) > 0) {
 			if len(top) > 0 {
 				af := top[len(top)-1]
 				top = top[:len(top)-1]
