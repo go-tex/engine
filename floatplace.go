@@ -335,7 +335,16 @@ type anchoredFloat struct {
 func (e *Engine) pagesWithFloats() []*boxNode {
 	vsize := e.effectiveVsize()
 	// Read from the class, never restated here: see floatFraction below.
-	frac := func(name string, def float64) int { return int(float64(vsize) * e.floatFraction(name, def)) }
+	// TeX multiplies a dimension by a decimal factor in scaled arithmetic: the decimal
+	// becomes round(x*65536)/65536 (round_decimals) and xn_over_d truncates the product,
+	// so \textfraction 0.2 of a 400pt column is 79.99878pt, not 80pt. A test such as
+	// \@colroom > \@reqcolroom (ltoutput.dtx:6016) is decided by that last scaled point:
+	// pdfTeX (TeX Live 2025) sets a 300pt [t] float on page 2 here, where 400 > 300+80+20
+	// would refuse it (go-tex/engine#1032).
+	frac := func(name string, def float64) int {
+		f := int64(e.floatFraction(name, def)*65536 + 0.5)
+		return int(int64(vsize) * f / 65536)
+	}
 	topCap := frac("topfraction", 0.7)
 	botCap := frac("bottomfraction", 0.3)
 	textMin := frac("textfraction", 0.2)           // a page mixing floats and text keeps this much text

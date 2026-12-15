@@ -165,15 +165,37 @@ func TestPageStartTopFloatBehindAnUrgentBottomFloatKeepsItsTextMinimum(t *testin
 	}
 }
 
-// With \topfraction 0.9 a 300pt [t] float fits the top cap, but 400 is not
-// > 300 + 80 + 20 (6016), so it waits for page 3 while the 40pt [!b] float, which
-// needs no text minimum, takes page 2. The same test is strict on every later page
-// (400 > 400 is false again, go-tex/engine#1032), so the [t] float does not take the
-// top of page 3 either; where it lands is then up to the float-page logic.
+// Expected pages come from pdfTeX 3.141592653-2.6-1.40.26 (TeX Live 2025/dev/Debian)
+// run on the same input (31 lines of 12pt, a [t] figure, a [!b] 40pt table, 150 more
+// lines, \textheight 400pt, \topfraction 0.9, written to a .tex file with \end{document}
+// and a \write of \thepage inside each float); \show of \@addtonextcol, \@flcheckspace and
+// \@flsettextmin gives the code behind them (ltoutput.dtx:5963-5983, 6016).
+//
+// \@colroom (400) must EXCEED \@textmin + height + \textfloatsep. With \textfraction 0.25
+// (exact in TeX: 16384/65536) \@textmin is 100pt, so a 280pt [t] float needs 400 > 400,
+// which is false: pdfTeX defers it every page (\@testfp refuses a float with no p bit)
+// until the float page at the end of the document, page 7, while the [!b] table, which
+// needs no text minimum, takes page 2. A 279pt float passes and sits on page 2.
 func TestPageStartTopFloatNeedsColroomStrictlyAboveItsTextMinimum(t *testing.T) {
+	extra := `\renewcommand{\topfraction}{0.9}\renewcommand{\textfraction}{0.25}`
+	a, b := twoFloatPages(t, extra, "figure", "t", 280, "table", "!b", 40)
+	if a != 6 || b != 1 {
+		t.Errorf("[t] 280pt and [!b] 40pt landed on pages %d and %d, want 7 and 2 (pdfTeX)", a+1, b+1)
+	}
+	a, b = twoFloatPages(t, extra, "figure", "t", 279, "table", "!b", 40)
+	if a != 1 || b != 1 {
+		t.Errorf("[t] 279pt and [!b] 40pt landed on pages %d and %d, want 2 and 2 (pdfTeX)", a+1, b+1)
+	}
+}
+
+// \textfraction 0.2 is 13107/65536 in TeX, so \@textmin is 79.99878pt of a 400pt column,
+// not 80pt: pdfTeX (TeX Live 2025) sets a 300pt [t] float on page 2 because
+// 400 > 300 + 79.99878 + 20 holds by 0.00122pt. The same fraction makes the 360pt
+// \topfraction 0.9 room 359.99756pt (go-tex/engine#1032).
+func TestPageStartTextFractionIsScaledArithmeticLikeTeX(t *testing.T) {
 	a, b := twoFloatPages(t, `\renewcommand{\topfraction}{0.9}`, "figure", "t", 300, "table", "!b", 40)
-	if a < 2 || b != 1 {
-		t.Errorf("[t] 300pt and [!b] 40pt landed on pages %d and %d, want 3 or later and 2", a+1, b+1)
+	if a != 1 || b != 1 {
+		t.Errorf("[t] 300pt and [!b] 40pt landed on pages %d and %d, want 2 and 2 (pdfTeX)", a+1, b+1)
 	}
 }
 

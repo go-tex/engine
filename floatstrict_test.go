@@ -52,16 +52,31 @@ func TestPageStartTotalnumberIsSpentInListOrder(t *testing.T) {
 		[]strictFloat{{"table", "!b", 40}, {"figure", "t", 50}, {"figure", "t", 60}}, []int{2, 2, 3})
 }
 
-// The \textfraction test is strict (ltoutput.dtx:6016): a 100pt [t] float behind a 180pt
-// [!b] float needs 400 - 180 - 20 = 200 > 100 + 80 + 20 = 200, which is false, so it
-// waits (go-tex/engine#1032, P6).
-func TestPageStartEvictionRefusesEquality(t *testing.T) {
+// A 100pt [t] float behind a 180pt [!b] float needs 400 - 180 - 20 = 200 > 100 + \@textmin
+// + 20 (ltoutput.dtx:6016). \@textmin is \textfraction 0.2 of 400pt in TeX scaled
+// arithmetic, 79.99878pt, so the test holds by 0.00122pt: pdfTeX 3.141592653-2.6-1.40.26
+// (TeX Live 2025/dev/Debian) sets both on page 2 (and a 99pt one too), a 110pt or 120pt
+// [t] float on page 3 (go-tex/engine#1032, P6). Comparing against 80pt exactly wrongly
+// deferred the 100pt float.
+func TestPageStartTextminIsScaledSoAnApparentTieAdmits(t *testing.T) {
 	wantStrictPages(t, ``,
-		[]strictFloat{{"figure", "!b", 180}, {"table", "t", 100}}, []int{2, 3})
+		[]strictFloat{{"figure", "!b", 180}, {"table", "t", 100}}, []int{2, 2})
+	wantStrictPages(t, ``,
+		[]strictFloat{{"figure", "!b", 180}, {"table", "t", 110}}, []int{2, 3})
 }
 
 // Same with a [!t] second float (P11): 200 > 160 + 80 + 20 is false.
 func TestPageStartEvictionRefusesEqualityForABangTop(t *testing.T) {
 	wantStrictPages(t, ``,
 		[]strictFloat{{"figure", "!b", 200}, {"table", "!t", 160}}, []int{2, 3})
+}
+
+// \@colnum is spent in \@deferlist order (ltoutput.dtx:6118): with \totalnumber 1 the
+// [b] float, first in the list, takes the only slot, and the later [!t] float is exempt
+// from the count (\@flsetnum, ltoutput.dtx:5947-5953), so both sit on page 2. Counting
+// the [!t] float against the [b] one would defer the [b] float (go-tex/engine#1032, P3).
+// pdfTeX 3.141592653-2.6-1.40.26 (TeX Live 2025/dev/Debian) sets both on page 2.
+func TestPageStartBottomFloatDoesNotCountTopFloatsBehindIt(t *testing.T) {
+	wantStrictPages(t, `\setcounter{totalnumber}{1}`,
+		[]strictFloat{{"table", "b", 40}, {"figure", "!t", 50}}, []int{2, 2})
 }
