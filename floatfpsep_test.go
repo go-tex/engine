@@ -49,20 +49,37 @@ func fpsepPagesIn(t *testing.T, classLine, pre string, h2 int) []int {
 //	\@fpsep=20pt        h2 135 (250+20+135=405)     pages 2,6
 //	\@fpsep=20pt        h2 130 (250+20+130=400)     pages 2,2
 //
-// The native revtex4-2 states no \@fpsep, and a kernel register left at 0pt read as 0pt
-// there (the 59-paper A/B moved 2608.02798, a revtex4-2 paper, by a page). revtex's own
-// aps10pt4-2.rtx:129 says 8pt plus 2fil (pdfTeX, [reprint,onecolumn,aps]{revtex4-2},
-// \textheight 400pt, the same two floats: h2 142 pages 2,2; h2 143 pages 5,6, so 8pt).
-// aps11pt4-2.rtx:134 and aps12pt4-2.rtx:134 say 10pt; the emulation states 8pt for every
-// size, a known gap.
+// The emulated revtex4-2 stated no \@fpsep, and a kernel register left at 0pt read as 0pt
+// there (the 59-paper A/B moved 2608.02798, a revtex4-2 paper, by a page). The real class
+// sets it per size: aps10pt4-2.rtx:129 8pt, aps11pt4-2.rtx:134 and aps12pt4-2.rtx:134
+// 10pt, each plus 2fil, and the size is the last option that sets one. pdflatex + revtex4-2
+// (TeX Live 2025/dev/Debian) prints \the\@fpsep for each list below.
 //
 // The emulated revtex places its floats through another path than the article's [p] pages,
 // so the test reads the register the placement reads.
-func TestFloatPageSeparationOfANativeClassIs8pt(t *testing.T) {
-	for _, cl := range []string{`reprint,onecolumn,aps`, `preprint,aps`, `aps`} {
-		_, e := runLaTeX(t, `\documentclass[`+cl+`]{revtex4-2}\begin{document}x\end{document}`)
-		if got := e.fpSep(); got != 8*unity {
-			t.Errorf("[%s]{revtex4-2}: \\@fpsep = %d sp, want 8pt", cl, got)
+func TestFloatPageSeparationOfANativeClassFollowsItsSize(t *testing.T) {
+	for _, c := range []struct {
+		opts string
+		want int // pt
+	}{
+		{"aps", 8},
+		{"reprint,aps", 8},
+		{"reprint,onecolumn,aps", 8},
+		{"prl", 8},
+		{"preprint,aps", 10},
+		{"preprint,twocolumn", 10},
+		{"aps,12pt", 10},
+		{"11pt", 10},
+		{"reprint,11pt", 10},
+		{"reprint,12pt", 10},
+		{"11pt,reprint", 8},
+		{"12pt,reprint", 8},
+		{"preprint,10pt", 8},
+		{"10pt,preprint", 10},
+	} {
+		_, e := runLaTeX(t, `\documentclass[`+c.opts+`]{revtex4-2}\begin{document}x\end{document}`)
+		if got := e.fpSep(); got != c.want*unity {
+			t.Errorf("[%s]{revtex4-2}: \\@fpsep = %d sp, want %dpt", c.opts, got, c.want)
 		}
 	}
 }
