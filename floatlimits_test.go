@@ -51,10 +51,12 @@ func TestInPageTopFloatDoesNotPassAnEarlierFloatOfItsTypeOnTheBottom(t *testing.
 	}
 }
 
-// #1003 review: floats sent back by the \textfraction eviction rejoin the queue at the
-// place their anchor gives, not ahead of the floats of other types queued between
-// them. Figure 2 [t] is evicted; the [p] table was anchored before figure 3 [b], so
-// the end-of-document float page must draw figure 2, the table, figure 3.
+// #1003 review, corrected by #1032: this input was once pinned to the order figure 2,
+// table, figure 3 by an eviction heuristic that LaTeX does not have. pdfTeX
+// 3.141592653-2.6-1.40.26 (TeX Live 2025) puts figure 2 [t] on page 2, figure 3 [b]
+// on page 3 and the [p] table on page 6: the page-start replay of \@deferlist keeps
+// figure 2 on the list, which blocks only its own type, so the table and figure 3
+// are placed by their own rules. The engine must agree with those pages.
 func TestEvictedFloatsRejoinTheQueueByAnchor(t *testing.T) {
 	line := `\noindent\rule{1pt}{10pt}\par `
 	hs, pages := flatLandings(t,
@@ -68,8 +70,9 @@ func TestEvictedFloatsRejoinTheQueueByAnchor(t *testing.T) {
 	if fig2 < 0 || tab < 0 || fig3 < 0 {
 		t.Fatalf("floats not found: heights %v", hs)
 	}
-	if fig3 < tab {
-		t.Errorf("figure 3 (page %d) was drawn before the earlier table (page %d): %v", pages[fig3]+1, pages[tab]+1, hs)
+	if pages[fig2]+1 != 2 || pages[fig3]+1 != 3 || pages[tab]+1 != 6 {
+		t.Errorf("figure 2, figure 3, table on pages %d, %d, %d; pdfTeX gives 2, 3, 6",
+			pages[fig2]+1, pages[fig3]+1, pages[tab]+1)
 	}
 }
 

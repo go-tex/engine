@@ -76,6 +76,18 @@ func TestPageStartRefusedBottomFloatDoesNotSpendTotalnumber(t *testing.T) {
 		[]strictFloat{{"figure", "b", 210}, {"table", "t", 50}, {"table", "t", 60}}, []int{7, 2, 2})
 }
 
+// The bottom float is tested against \@colroom as the top floats before it left it
+// (\@flcheckspace, ltoutput.dtx:6000-6051): the 150pt [t] float takes 170pt of the 400pt
+// column, so the 149pt [b] float needs 230 > 149 + \@textmin (80) + 20, which is false,
+// and it waits for page 3 while the later 50pt [t] float of the other type joins the first
+// on page 2. A replay that ignored \@colroom admitted the [b] float and pushed the last
+// one off the page (go-tex/engine#1032, review of #1033). pdfTeX 3.141592653-2.6-1.40.26
+// (TeX Live 2025/dev/Debian) gives 2, 3, 2 with \totalnumber 2.
+func TestPageStartBottomFloatSeesTheRoomTopFloatsLeft(t *testing.T) {
+	wantStrictPages(t, `\setcounter{totalnumber}{2}`,
+		[]strictFloat{{"figure", "t", 150}, {"table", "b", 149}, {"figure", "t", 50}}, []int{2, 3, 2})
+}
+
 // A 100pt [t] float behind a 180pt [!b] float needs 400 - 180 - 20 = 200 > 100 + \@textmin
 // + 20 (ltoutput.dtx:6016). \@textmin is \textfraction 0.2 of 400pt in TeX scaled
 // arithmetic, 79.99878pt, so the test holds by 0.00122pt: pdfTeX 3.141592653-2.6-1.40.26
