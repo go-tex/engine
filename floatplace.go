@@ -554,16 +554,16 @@ func (e *Engine) pagesWithFloats() []*boxNode {
 		failedKind := map[string]bool{} // types on the \@deferlist being rebuilt
 		botKind := map[string]bool{}    // types on \@botlist
 		try := func(af anchoredFloat) bool {
-			if !af.c.allowTop && !af.c.allowBot { // \@fpstype 8 or 24
-				return false
-			}
 			h := fh(af)
 			tm := textMin
 			if af.c.urgent {
 				tm = 0
 			}
 			req := h + tm
-			if colroom <= req || (colnum <= 0 && !af.c.urgent) || failedKind[af.f.kind] {
+			// A [p]-only float (\@fpstype 8 or 24) is refused outright: it can take neither
+			// area, and like any refused float it blocks its type behind it.
+			if (!af.c.allowTop && !af.c.allowBot) ||
+				colroom <= req || (colnum <= 0 && !af.c.urgent) || failedKind[af.f.kind] {
 				flTrace("Fail---no room: colroom %s, reqcolroom %s, colnum %d (%s)",
 					spToStr(colroom), spToStr(req), colnum, af.f.kind)
 				return false
