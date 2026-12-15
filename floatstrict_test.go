@@ -18,9 +18,12 @@ type strictFloat struct {
 func strictLandings(t *testing.T, extra string, fls []strictFloat) []int {
 	t.Helper()
 	line := `\noindent\rule{1pt}{10pt}\par `
-	doc := `\documentclass{article}\begin{document}` +
+	// Everything but the body is in the preamble, as in the pdfTeX runs: \@colht is taken
+	// from \textheight when the document starts, so a \setlength after \begin{document}
+	// would not describe the page pdfTeX paginates.
+	doc := `\documentclass{article}` +
 		`\setlength{\textheight}{400pt}\renewcommand{\bottomfraction}{0.5}` +
-		`\setcounter{bottomnumber}{2}` + extra + strings.Repeat(line, 31)
+		`\setcounter{bottomnumber}{2}` + extra + `\begin{document}` + strings.Repeat(line, 31)
 	for _, f := range fls {
 		doc += fmt.Sprintf(`\begin{%s}[%s]\rule{10pt}{%dpt}\end{%s}`, f.env, f.pos, f.h, f.env)
 	}
@@ -61,6 +64,16 @@ func TestPageStartTextminEqualityIsRefusedWhenExactInTeX(t *testing.T) {
 		[]strictFloat{{"figure", "!b", 180}, {"table", "t", 80}}, []int{2, 3})
 	wantStrictPages(t, `\renewcommand{\textfraction}{0.25}`,
 		[]strictFloat{{"figure", "!b", 180}, {"table", "t", 79}}, []int{2, 2})
+}
+
+// A [b] float that \@addtobot REFUSES stays on \@deferlist and never decrements \@colnum
+// (ltoutput.dtx:6118), so it must not count against \totalnumber for the [t] floats behind
+// it. With \totalnumber 2 and a 200pt \@botroom, the 210pt [b] figure is refused on every
+// page and ends on the float page 7, while the two [t] tables both take page 2: pdfTeX
+// 3.141592653-2.6-1.40.26 (TeX Live 2025/dev/Debian) gives 7, 2, 2 (go-tex/engine#1032).
+func TestPageStartRefusedBottomFloatDoesNotSpendTotalnumber(t *testing.T) {
+	wantStrictPages(t, `\setcounter{totalnumber}{2}`,
+		[]strictFloat{{"figure", "b", 210}, {"table", "t", 50}, {"table", "t", 60}}, []int{7, 2, 2})
 }
 
 // A 100pt [t] float behind a 180pt [!b] float needs 400 - 180 - 20 = 200 > 100 + \@textmin

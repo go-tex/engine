@@ -525,14 +525,31 @@ func (e *Engine) pagesWithFloats() []*boxNode {
 			// (ltoutput.dtx:5947-5953), so only a float without "!" meets the counts.
 			// A bottom-only float ahead of this one in \@deferlist has already spent its
 			// \@colnum slot (ltoutput.dtx:6118) before this float is tried.
-			botAhead := 0
+			//
+			// Only a bottom float that \@addtobot ADMITS spends the slot: a refused float
+			// stays on \@deferlist and never decrements \@colnum (go-tex/engine#1032).
+			// The bottom loop below is replayed on the floats ahead, with its \@botroom
+			// test (ltoutput.dtx:6016-6017) and its \bottomnumber.
+			botAhead, simH := 0, 0
+			simBlocked := map[string]bool{}
 			for _, d := range deferred[:i] {
-				if d.c.allowBot && !d.c.allowTop {
-					botAhead++
+				if !d.c.allowBot || d.c.allowTop || simBlocked[d.f.kind] {
+					continue
 				}
-			}
-			if botAhead > botMax {
-				botAhead = botMax
+				if !d.c.urgent && botAhead >= botMax {
+					simBlocked[d.f.kind] = true
+					continue
+				}
+				room := botCap - (simH + e.bottomSeps(botAhead))
+				if d.c.urgent {
+					room = vsize - (simH + e.bottomSeps(botAhead))
+				}
+				if room <= fh(d) {
+					simBlocked[d.f.kind] = true
+					continue
+				}
+				simH += fh(d)
+				botAhead++
 			}
 			if !af.c.urgent && (len(top) >= topMax || len(top)+botAhead >= totalMax) {
 				topBlocked[af.f.kind] = true

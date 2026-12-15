@@ -23,9 +23,9 @@ func pageStartBottomPages(t *testing.T, pos string, lines int, hs ...int) []int 
 		fmt.Fprintf(&figs, `\begin{figure}[%s]\rule{10pt}{%dpt}\end{figure}`, pos, h)
 	}
 	got, pages := flatLandings(t,
-		`\documentclass{article}\begin{document}`+
+		`\documentclass{article}`+
 			`\setlength{\textheight}{400pt}\renewcommand{\bottomfraction}{0.5}`+
-			`\setcounter{bottomnumber}{2}`+
+			`\setcounter{bottomnumber}{2}\begin{document}`+
 			strings.Repeat(line, lines)+figs.String()+strings.Repeat(line, 150), 40)
 	out := make([]int, len(hs))
 	for i, h := range hs {
@@ -58,9 +58,9 @@ func TestPageStartBottomFloatsShareThePageWithoutSeparations(t *testing.T) {
 	line := `\noindent\rule{1pt}{10pt}\par `
 	fig := func(h int) string { return fmt.Sprintf(`\begin{figure}[b]\rule{10pt}{%dpt}\end{figure}`, h) }
 	got, pages := flatLandings(t,
-		`\documentclass{article}\begin{document}`+
+		`\documentclass{article}`+
 			`\setlength{\textheight}{400pt}\renewcommand{\bottomfraction}{0.5}`+
-			`\setlength{\textfloatsep}{0pt}\setlength{\floatsep}{0pt}\setcounter{bottomnumber}{2}`+
+			`\setlength{\textfloatsep}{0pt}\setlength{\floatsep}{0pt}\setcounter{bottomnumber}{2}\begin{document}`+
 			strings.Repeat(line, 31)+fig(95)+fig(96)+strings.Repeat(line, 150), 40)
 	a, b := indexOfHeight(got, 95), indexOfHeight(got, 96)
 	if a < 0 || b < 0 {
@@ -92,9 +92,9 @@ func TestPageStartUrgentBottomFloatStillFitsBesideTheTopFloats(t *testing.T) {
 		t.Run(topEnv, func(t *testing.T) {
 			line := `\noindent\rule{1pt}{10pt}\par `
 			got, pages := flatLandings(t,
-				`\documentclass{article}\begin{document}`+
+				`\documentclass{article}`+
 					`\setlength{\textheight}{400pt}\renewcommand{\bottomfraction}{0.5}`+
-					`\setcounter{bottomnumber}{2}`+
+					`\setcounter{bottomnumber}{2}\begin{document}`+
 					strings.Repeat(line, 31)+
 					`\begin{`+topEnv+`}[t]\rule{10pt}{250pt}\end{`+topEnv+`}`+
 					`\begin{figure}[!b]\rule{10pt}{200pt}\end{figure}`+
@@ -120,9 +120,9 @@ func topThenBangPages(t *testing.T, topEnv string, top, bang int) (int, int) {
 	t.Helper()
 	line := `\noindent\rule{1pt}{10pt}\par `
 	got, pages := flatLandings(t,
-		`\documentclass{article}\begin{document}`+
+		`\documentclass{article}`+
 			`\setlength{\textheight}{400pt}\renewcommand{\bottomfraction}{0.5}`+
-			`\setcounter{bottomnumber}{2}`+
+			`\setcounter{bottomnumber}{2}\begin{document}`+
 			strings.Repeat(line, 31)+
 			fmt.Sprintf(`\begin{%s}[t]\rule{10pt}{%dpt}\end{%s}`, topEnv, top, topEnv)+
 			fmt.Sprintf(`\begin{figure}[!b]\rule{10pt}{%dpt}\end{figure}`, bang)+
@@ -140,9 +140,9 @@ func twoFloatPages(t *testing.T, extra, env1, pos1 string, h1 int, env2, pos2 st
 	t.Helper()
 	line := `\noindent\rule{1pt}{10pt}\par `
 	got, pages := flatLandings(t,
-		`\documentclass{article}\begin{document}`+
+		`\documentclass{article}`+
 			`\setlength{\textheight}{400pt}\renewcommand{\bottomfraction}{0.5}`+
-			`\setcounter{bottomnumber}{2}`+extra+
+			`\setcounter{bottomnumber}{2}`+extra+`\begin{document}`+
 			strings.Repeat(line, 31)+
 			fmt.Sprintf(`\begin{%s}[%s]\rule{10pt}{%dpt}\end{%s}`, env1, pos1, h1, env1)+
 			fmt.Sprintf(`\begin{%s}[%s]\rule{10pt}{%dpt}\end{%s}`, env2, pos2, h2, env2)+
@@ -216,9 +216,9 @@ func TestPageStartTopFloatChargesTheSeparationOfEarlierFloatsAgainstColroom(t *t
 func TestPageStartSecondTopFloatPaysFloatsepNotTextfloatsep(t *testing.T) {
 	line := `\noindent\rule{1pt}{10pt}\par `
 	got, pages := flatLandings(t,
-		`\documentclass{article}\begin{document}`+
+		`\documentclass{article}`+
 			`\setlength{\textheight}{400pt}\renewcommand{\bottomfraction}{0.5}`+
-			`\setcounter{bottomnumber}{2}\renewcommand{\topfraction}{0.9}`+
+			`\setcounter{bottomnumber}{2}\renewcommand{\topfraction}{0.9}\begin{document}`+
 			strings.Repeat(line, 31)+
 			`\begin{figure}[t]\rule{10pt}{150pt}\end{figure}`+
 			`\begin{table}[t]\rule{10pt}{135pt}\end{table}`+
@@ -243,9 +243,9 @@ func TestPageStartSecondTopFloatPaysFloatsepNotTextfloatsep(t *testing.T) {
 func TestPageStartBottomFloatAfterTwoTopFloatsIsChargedFloatsepForTheSecond(t *testing.T) {
 	line := `\noindent\rule{1pt}{10pt}\par `
 	got, pages := flatLandings(t,
-		`\documentclass{article}\begin{document}`+
+		`\documentclass{article}`+
 			`\setlength{\textheight}{400pt}\renewcommand{\bottomfraction}{0.5}`+
-			`\setcounter{bottomnumber}{2}\renewcommand{\topfraction}{0.9}`+
+			`\setcounter{bottomnumber}{2}\renewcommand{\topfraction}{0.9}\begin{document}`+
 			strings.Repeat(line, 31)+
 			`\begin{figure}[t]\rule{10pt}{150pt}\end{figure}`+
 			`\begin{table}[t]\rule{10pt}{135pt}\end{table}`+
