@@ -245,7 +245,10 @@ const LaTeX2eClassKernel = `
 \newcount\@mpfootins \@mpfootins=254
 \newskip\@fptop
 \newskip\@fpbot
-\newskip\@fpsep
+% \@fpsep is read by the float-page selection (floatplace.go fpSep) and a class that
+% states none (the native revtex, whose aps10pt4-2.rtx:129 says 8pt plus 2fil) would
+% read 0pt, 8pt shorter between the floats of a float page than before it was read.
+\newskip\@fpsep \@fpsep=8pt plus 2fil
 \newskip\@dblfptop
 \newskip\@dblfpbot
 \newskip\@dblfpsep

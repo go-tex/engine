@@ -13,8 +13,13 @@ import (
 // returns the page of each.
 func fpsepPages(t *testing.T, opts, pre string, h2 int) []int {
 	t.Helper()
+	return fpsepPagesIn(t, `\documentclass`+opts+`{article}`, pre, h2)
+}
+
+func fpsepPagesIn(t *testing.T, classLine, pre string, h2 int) []int {
+	t.Helper()
 	line := `\noindent\rule{1pt}{10pt}\par `
-	doc := `\documentclass` + opts + `{article}\setlength{\textheight}{400pt}` + pre +
+	doc := classLine + `\setlength{\textheight}{400pt}` + pre +
 		`\begin{document}` + strings.Repeat(line, 5) +
 		`\begin{figure}[p]\rule{10pt}{250pt}\end{figure}` +
 		fmt.Sprintf(`\begin{figure}[p]\rule{10pt}{%dpt}\end{figure}`, h2) +
@@ -43,6 +48,25 @@ func fpsepPages(t *testing.T, opts, pre string, h2 int) []int {
 //	12pt class          h2 140 (250+10+140=400)     pages 2,2   equality fits
 //	\@fpsep=20pt        h2 135 (250+20+135=405)     pages 2,6
 //	\@fpsep=20pt        h2 130 (250+20+130=400)     pages 2,2
+//
+// The native revtex4-2 states no \@fpsep, and a kernel register left at 0pt read as 0pt
+// there (the 59-paper A/B moved 2608.02798, a revtex4-2 paper, by a page). revtex's own
+// aps10pt4-2.rtx:129 says 8pt plus 2fil (pdfTeX, [reprint,onecolumn,aps]{revtex4-2},
+// \textheight 400pt, the same two floats: h2 142 pages 2,2; h2 143 pages 5,6, so 8pt).
+// aps11pt4-2.rtx:134 and aps12pt4-2.rtx:134 say 10pt; the emulation states 8pt for every
+// size, a known gap.
+//
+// The emulated revtex places its floats through another path than the article's [p] pages,
+// so the test reads the register the placement reads.
+func TestFloatPageSeparationOfANativeClassIs8pt(t *testing.T) {
+	for _, cl := range []string{`reprint,onecolumn,aps`, `preprint,aps`, `aps`} {
+		_, e := runLaTeX(t, `\documentclass[`+cl+`]{revtex4-2}\begin{document}x\end{document}`)
+		if got := e.fpSep(); got != 8*unity {
+			t.Errorf("[%s]{revtex4-2}: \\@fpsep = %d sp, want 8pt", cl, got)
+		}
+	}
+}
+
 func TestFloatPageSeparationIsTheClassFpsep(t *testing.T) {
 	const setSep = `\makeatletter\@fpsep=20pt\makeatother`
 	for _, c := range []struct {
