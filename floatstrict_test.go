@@ -47,6 +47,40 @@ func wantStrictPages(t *testing.T, extra string, fls []strictFloat, want []int) 
 	}
 }
 
+// \@startcolumn tries a FLOAT PAGE before it replays the column (latex.ltx 19137-19149,
+// \@tryfcolumn): the first deferred float and every later one that still fits with \@fpsep
+// make a page when they total more than \floatpagefraction of the column. A deferred 326pt
+// and 216pt pair therefore shares a float page; replaying the column instead charged
+// \@textmin to a page with no text and gave each its own (go-tex/engine#1032, found on
+// 2607.17363). pdfTeX 3.141592653-2.6-1.40.26 (TeX Live 2025/dev/Debian), \textheight 731pt,
+// three default-placement figures of 398, 326 and 216pt after k lines: pages 2,3,3 for
+// k = 31 and 40, and 1,2,2 for k = 12.
+func TestStartColumnMakesAFloatPageFromTheDeferredList(t *testing.T) {
+	for _, c := range []struct {
+		lines int
+		want  []int
+	}{{31, []int{2, 3, 3}}, {40, []int{2, 3, 3}}, {12, []int{1, 2, 2}}} {
+		line := `\noindent\rule{1pt}{10pt}\par `
+		doc := `\documentclass{article}\setlength{\textheight}{731pt}\begin{document}` + strings.Repeat(line, c.lines)
+		for _, h := range []int{398, 326, 216} {
+			doc += fmt.Sprintf(`\begin{figure}[tbp]\rule{10pt}{%dpt}\end{figure}`, h)
+		}
+		doc += strings.Repeat(line, 150)
+		got, pages := flatLandings(t, doc, 40)
+		var have []int
+		for _, h := range []int{398, 326, 216} {
+			i := indexOfHeight(got, h)
+			if i < 0 {
+				t.Fatalf("float %dpt not found: %v", h, got)
+			}
+			have = append(have, pages[i]+1)
+		}
+		if fmt.Sprint(have) != fmt.Sprint(c.want) {
+			t.Errorf("after %d lines the floats landed on pages %v, want %v", c.lines, have, c.want)
+		}
+	}
+}
+
 // \@colnum is spent in \@deferlist order (ltoutput.dtx 6118): with \totalnumber 2, the
 // [!b] float takes the first slot, the 50pt [t] float the second, and the 60pt [t] float
 // finds \@colnum 0 and waits (go-tex/engine#1032, P3).

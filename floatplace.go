@@ -501,6 +501,36 @@ func (e *Engine) pagesWithFloats() []*boxNode {
 		// topUsed is kept apart from topH on purpose: topH is the float stack's own
 		// height, which assembleMixedPage and the \textfraction reserve below both need,
 		// and folding the separation into it would charge \textfloatsep twice.
+		//
+		// ⛔ \@startcolumn TRIES A FLOAT PAGE BEFORE IT REPLAYS THE COLUMN (latex.ltx
+		// 19137-19149, \@tryfcolumn \@deferlist, then \@scolelt only if \@fcolmade is false).
+		// \@xtryfc takes the first deferred float that has the p bit and fits \@colht;
+		// \@ztryfc adds each later one whose type has not failed and that still fits with
+		// \@fpsep (8pt) between; the page is made when the total EXCEEDS
+		// \@fpmin = \floatpagefraction\@colht (19218), and \@whilesw\if@fcolmade repeats
+		// it before any text. Without this, a deferred pair that fills a float page
+		// (a 300pt and a 190pt figure) was fed to the column replay, whose \@textmin charge
+		// rejects the second one on a page that has no room for text anyway (go-tex/engine#1032).
+		if fpIdx := floatPageSelection(deferred, fh, vsize, floatPageMin, 8*65536); len(fpIdx) > 0 {
+			var pageFloats, rest []anchoredFloat
+			k := 0
+			for i, af := range deferred {
+				if k < len(fpIdx) && fpIdx[k] == i {
+					pageFloats = append(pageFloats, af)
+					k++
+				} else {
+					rest = append(rest, af)
+				}
+			}
+			flTrace("float page: %d flottant(s) sur une page de flottants", len(pageFloats))
+			deferred = rest
+			emitFloatPage(pageFloats)
+			if len(pages) >= maxPages {
+				e.notePageLimit()
+				break
+			}
+			continue
+		}
 		var top, bottom []anchoredFloat
 		topH, topUsed, botH := 0, 0, 0
 		flTrace("***Start page %d: %d flottant(s) en attente", len(pages)+1, len(deferred))
@@ -958,6 +988,38 @@ func (e *Engine) pagesWithFloats() []*boxNode {
 		start = next
 	}
 	return pages
+}
+
+// floatPageSelection is \@tryfcolumn (latex.ltx 19162-19241): the indices, in order, of the
+// deferred floats that make one float page, or nil when none does. The first float with the p
+// bit that fits the column heads the page (a float that cannot blocks its type for the heads
+// after it, \@failedlist); each later one joins if its type has not failed, it has the p bit
+// and sum + height + fpsep still fits; the page is made when the sum EXCEEDS fpmin.
+func floatPageSelection(deferred []anchoredFloat, fh func(anchoredFloat) int, colht, fpmin, fpsep int) []int {
+	failed := map[string]bool{}
+	for hi, f0 := range deferred {
+		if failed[f0.f.kind] || !f0.c.allowPage || fh(f0) > colht {
+			failed[f0.f.kind] = true
+			continue
+		}
+		sum := fh(f0)
+		sel := []int{hi}
+		flfail := map[string]bool{}
+		for j := hi + 1; j < len(deferred); j++ {
+			fj := deferred[j]
+			if failed[fj.f.kind] || flfail[fj.f.kind] || !fj.c.allowPage || sum+fh(fj)+fpsep > colht {
+				flfail[fj.f.kind] = true
+				continue
+			}
+			sum += fh(fj) + fpsep
+			sel = append(sel, j)
+		}
+		if sum > fpmin {
+			return sel
+		}
+		failed[f0.f.kind] = true
+	}
+	return nil
 }
 
 // assembleMixedPage stacks the page's top floats (separated by \floatsep, and from the
