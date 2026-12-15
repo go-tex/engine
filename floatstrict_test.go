@@ -52,6 +52,17 @@ func TestPageStartTotalnumberIsSpentInListOrder(t *testing.T) {
 		[]strictFloat{{"table", "!b", 40}, {"figure", "t", 50}, {"figure", "t", 60}}, []int{2, 2, 3})
 }
 
+// The same shape with every number exact in TeX: \textfraction 0.25 makes \@textmin 100pt,
+// so a [t] float of height h behind the 180pt [!b] float needs 200 > h + 100 + 20. At
+// h = 80 that is 200 > 200, false: pdfTeX 3.141592653-2.6-1.40.26 (TeX Live 2025/dev/Debian)
+// defers it to page 3; at 79 it sits on page 2 (go-tex/engine#1032, P6).
+func TestPageStartTextminEqualityIsRefusedWhenExactInTeX(t *testing.T) {
+	wantStrictPages(t, `\renewcommand{\textfraction}{0.25}`,
+		[]strictFloat{{"figure", "!b", 180}, {"table", "t", 80}}, []int{2, 3})
+	wantStrictPages(t, `\renewcommand{\textfraction}{0.25}`,
+		[]strictFloat{{"figure", "!b", 180}, {"table", "t", 79}}, []int{2, 2})
+}
+
 // A 100pt [t] float behind a 180pt [!b] float needs 400 - 180 - 20 = 200 > 100 + \@textmin
 // + 20 (ltoutput.dtx:6016). \@textmin is \textfraction 0.2 of 400pt in TeX scaled
 // arithmetic, 79.99878pt, so the test holds by 0.00122pt: pdfTeX 3.141592653-2.6-1.40.26
