@@ -5,7 +5,6 @@ package engine
 
 import (
 	"os"
-	"sort"
 	"strconv"
 	"strings"
 )
@@ -290,18 +289,6 @@ func classifyFloat(place string) floatClass {
 	}
 }
 
-// allUrgent reports whether every float in the list carries "!". An empty list is
-// vacuously urgent, which is what makes a page of only-urgent tops keep no text
-// minimum while a page mixing them with an ordinary float still does.
-func allUrgent(fs []anchoredFloat) bool {
-	for _, af := range fs {
-		if !af.c.urgent {
-			return false
-		}
-	}
-	return true
-}
-
 // clearBarrierPenalty is the penalty \clearpage ends with: -\@Mi (latex.ltx
 // \clearpage: \newpage \write\m@ne{} \vbox{} \penalty -\@Mi). It is a forced break
 // like \newpage's -10000 and the one thing that tells the two apart.
@@ -335,7 +322,16 @@ type anchoredFloat struct {
 func (e *Engine) pagesWithFloats() []*boxNode {
 	vsize := e.effectiveVsize()
 	// Read from the class, never restated here: see floatFraction below.
-	frac := func(name string, def float64) int { return int(float64(vsize) * e.floatFraction(name, def)) }
+	// TeX multiplies a dimension by a decimal factor in scaled arithmetic: the decimal
+	// becomes round(x*65536)/65536 (round_decimals) and xn_over_d truncates the product,
+	// so \textfraction 0.2 of a 400pt column is 79.99878pt, not 80pt. A test such as
+	// \@colroom > \@reqcolroom (ltoutput.dtx:6016) is decided by that last scaled point:
+	// pdfTeX (TeX Live 2025) sets a 300pt [t] float on page 2 here, where 400 > 300+80+20
+	// would refuse it (go-tex/engine#1032).
+	frac := func(name string, def float64) int {
+		f := int64(e.floatFraction(name, def)*65536 + 0.5)
+		return int(int64(vsize) * f / 65536)
+	}
 	topCap := frac("topfraction", 0.7)
 	botCap := frac("bottomfraction", 0.3)
 	textMin := frac("textfraction", 0.2)           // a page mixing floats and text keeps this much text
@@ -505,270 +501,159 @@ func (e *Engine) pagesWithFloats() []*boxNode {
 		// topUsed is kept apart from topH on purpose: topH is the float stack's own
 		// height, which assembleMixedPage and the \textfraction reserve below both need,
 		// and folding the separation into it would charge \textfloatsep twice.
-		var top, bottom []anchoredFloat
-		topH, topUsed := 0, 0
-		flTrace("***Start page %d: %d flottant(s) en attente", len(pages)+1, len(deferred))
-		i := 0
-		topBlocked := map[string]bool{}
-		for i < len(deferred) {
-			af := deferred[i]
-			// \@flsetnum raises a zero \@topnum or \@colnum to 1 for a "!" float
-			// (ltoutput.dtx:5947-5953), so only a float without "!" meets the counts.
-			if !af.c.urgent && (len(top) >= topMax || len(top) >= totalMax) {
-				topBlocked[af.f.kind] = true
-				i++
-				continue
-			}
-			// Same in-order rule as the bottom loop below: a float skipped here stays
-			// on \@deferlist, so a later float of its type must not take the top
-			// (\@bitor\@currtype\@deferlist, ltoutput.dtx:4185; \@xtryfc's
-			// \@failedlist for float pages, ltoutput.dtx:3871-3892). Types count
-			// separately: a table may pass a deferred figure.
-			if topBlocked[af.f.kind] {
-				i++
-				continue
-			}
-			if !af.c.allowTop {
-				topBlocked[af.f.kind] = true
-				i++
-				continue
-			}
-			sep := e.textFloatSep() // \textfloatsep for the first, \floatsep after it
-			if len(top) > 0 {
-				sep = e.floatSep()
-			}
-			cap := topCap
-			if af.c.urgent {
-				cap = vsize // "!" drops \topfraction; it must still fit the page
-			}
-			// \ifdim \@toproom > \ht\@currbox — strictly greater, so a float that
-			// exactly fills the remaining room is deferred, as LaTeX defers it.
-			if cap-topUsed <= fh(af) {
-				flTrace("Fail---no room: toproom = %s. Ht float: %s (top)",
-					spToStr(cap-topUsed), spToStr(fh(af)))
-				break
-			}
-			flTrace("Space OK: toproom = %s > %s (top, sep %s)",
-				spToStr(cap-topUsed), spToStr(fh(af)), spToStr(sep))
-			topUsed += fh(af) + sep
-			if len(top) > 0 {
-				topH += e.floatSep()
-			}
-			topH += fh(af)
-			top = append(top, af)
-			deferred = append(deferred[:i], deferred[i+1:]...)
-		}
-
-		// Choose bottom floats from what is left: allow bottom, within \bottomfraction and
-		// \bottomnumber (1).
-		botH := 0
-		i = 0
-		blockedKind := map[string]bool{}
-		for i < len(deferred) {
-			af := deferred[i]
-			// "!" floats are exempt from the counts (\@flsetnum, ltoutput.dtx:5947-5953).
-			if !af.c.urgent && (len(bottom) >= botMax || len(top)+len(bottom) >= totalMax) {
-				blockedKind[af.f.kind] = true
-				i++
-				continue
-			}
-			// ⛔ A float never overtakes an earlier one of its own type that stays
-			// deferred: \@addtocurcol tests \@bitor\@currtype\@deferlist
-			// (ltoutput.dtx:4185, 4204) and defers the float when its type is already
-			// on \@deferlist. The top loop above leaves its skipped floats in the queue,
-			// so they are met again here and block their type just the same.
-			if blockedKind[af.f.kind] {
-				i++
-				continue
-			}
-			if !af.c.allowBot {
-				blockedKind[af.f.kind] = true
-				i++
-				continue
-			}
-			// \@flcheckspace\@botroom\@botlist (ltoutput.dtx:6000-6051): \@botroom,
-			// already lowered by \@flupdates (6116-6125) with the height plus
-			// \textfloatsep (first) or \floatsep (later) of every float placed, must
-			// STRICTLY exceed the float (6016-6017); "!" ignores that half
-			// (6028-6035), as the in-page branch does.
-			usedB := botH + e.bottomSeps(len(bottom))
-			roomB := botCap - usedB
-			if af.c.urgent {
-				roomB = vsize - usedB
-			}
-			// The first half of \@flcheckspace (6007-6016): \@colroom, lowered by the top
-			// floats AND their separations (\@flupdates, 6116-6125) and by the bottom
-			// ones, must exceed the float plus \@textmin plus \textfloatsep (\floatsep
-			// once the bottom list is not empty). "!" does not skip this half (6028-6035
-			// only skips the \@botroom one) and sets \@textmin to zero.
-			sepB := e.textFloatSep()
-			if len(bottom) > 0 {
-				sepB = e.floatSep()
-			}
-			tmB := 0 // \@textmin of a "!" float
-			//
-			// Only "!" floats take this test here: an ordinary float is bounded by
-			// \bottomfraction, and the \textfraction eviction below stands in for this
-			// test with its own order of eviction (TestEvictedFloatsRejoinTheQueueByAnchor
-			// pins it); moving that to the LaTeX test is a separate change, filed as
-			// go-tex/engine#1029.
-			//
-			// \@deferlist order (ltoutput.dtx:3712-3731): the top loop above ran over the
-			// whole queue first, but LaTeX tests this float before any LATER one, so only
-			// the top floats that precede it on the list lower its \@colroom
-			// (go-tex/engine#1030). A later top float is then judged by the \textfraction
-			// eviction below, whose replay follows the same order.
-			topBefore, nBefore := 0, 0
-			for _, t := range top {
-				if t.seq < af.seq {
-					if nBefore == 0 {
-						topBefore += fh(t) + e.textFloatSep()
-					} else {
-						topBefore += fh(t) + e.floatSep()
-					}
-					nBefore++
+		//
+		// ⛔ \@startcolumn TRIES A FLOAT PAGE BEFORE IT REPLAYS THE COLUMN (latex.ltx
+		// 19137-19149, \@tryfcolumn \@deferlist, then \@scolelt only if \@fcolmade is false).
+		// \@xtryfc takes the first deferred float that has the p bit and fits \@colht;
+		// \@ztryfc adds each later one whose type has not failed and that still fits with
+		// \@fpsep (8pt) between; the page is made when the total EXCEEDS
+		// \@fpmin = \floatpagefraction\@colht (19218), and \@whilesw\if@fcolmade repeats
+		// it before any text. Without this, a deferred pair that fills a float page
+		// (a 300pt and a 190pt figure) was fed to the column replay, whose \@textmin charge
+		// rejects the second one on a page that has no room for text anyway (go-tex/engine#1032).
+		if fpIdx := floatPageSelection(deferred, fh, vsize, floatPageMin, 8*65536); len(fpIdx) > 0 {
+			var pageFloats, rest []anchoredFloat
+			k := 0
+			for i, af := range deferred {
+				if k < len(fpIdx) && fpIdx[k] == i {
+					pageFloats = append(pageFloats, af)
+					k++
+				} else {
+					rest = append(rest, af)
 				}
 			}
-			if af.c.urgent && vsize-topBefore-usedB <= fh(af)+tmB+sepB {
-				flTrace("Fail---no room: colroom %s <= reqcolroom %s (addtobot)",
-					spToStr(vsize-topBefore-usedB), spToStr(fh(af)+tmB+sepB))
-				blockedKind[af.f.kind] = true
-				i++
-				continue
+			flTrace("float page: %d flottant(s) sur une page de flottants", len(pageFloats))
+			deferred = rest
+			emitFloatPage(pageFloats)
+			if len(pages) >= maxPages {
+				e.notePageLimit()
+				break
 			}
-			if roomB <= fh(af) {
-				flTrace("Fail---no room: botroom = %s. Ht float: %s; later %s floats wait",
-					spToStr(roomB), spToStr(fh(af)), af.f.kind)
-				blockedKind[af.f.kind] = true
-				i++
-				continue
-			}
-			botH += fh(af)
-			bottom = append(bottom, af)
-			deferred = append(deferred[:i], deferred[i+1:]...)
+			continue
 		}
+		var top, bottom []anchoredFloat
+		topH, topUsed, botH := 0, 0, 0
+		flTrace("***Start page %d: %d flottant(s) en attente", len(pages)+1, len(deferred))
+
+		// ⛔⛔ ONE REPLAY OF \@startcolumn, IN \@deferlist ORDER (go-tex/engine#1032).
+		//
+		// This used to be two passes (a top loop, then a bottom loop) that each
+		// approximated the state the other one leaves behind: \@colnum was rebuilt from a
+		// side counter (botAhead, topAhead), \@colroom was not tracked at all, and a
+		// float refused at the top ended the loop where LaTeX goes on to the next one.
+		// Each side counter was wrong on one more witness than the last (a refused bottom
+		// float still counted; a top float placed earlier lowers \@colroom and so
+		// refuses a later bottom float).
+		//
+		// LaTeX has no such counters. \@startcolumn runs every float of \@deferlist,
+		// front to back, through \@addtonextcol (latex.ltx of TeX Live 2025, lines
+		// 19347-19376; ltoutput.dtx is the same code), which keeps ONE state, the
+		// globals \@colnum, \@topnum, \@botnum, \@colroom, \@toproom and \@botroom, and
+		// either places the float or conses it on the new \@deferlist:
+		//
+		//  1. \@addtonextcol: \@reqcolroom = ht + \@textmin (\@textmin is 0 for "!",
+		//     \textfraction\@colht otherwise, \@flsettextmin, latex.ltx 19576-19582); the
+		//     float needs \@colroom > \@reqcolroom, \@colnum > 0 (\@flsetnum raises a
+		//     zero count to 1 for "!", 19569-19575), and its type absent from the
+		//     \@deferlist built so far (\@bitor\@currtype\@deferlist): a refused float
+		//     blocks its type for the rest of the page. A "p"-only float (\@fpstype 8 or
+		//     24) is not tried at all.
+		//  2. \@addtotoporbot (19261-19282): with the t bit and \@topnum > 0,
+		//     \@flcheckspace \@toproom \@toplist (19583-19595) adds \textfloatsep
+		//     (\floatsep once the list is not empty) to \@reqcolroom and needs
+		//     \@colroom > \@reqcolroom and \@toproom > ht ("!" skips the \@toproom
+		//     half). The float is then taken unless its type is already on \@botlist
+		//     (\@bitor of the \@midlist and \@botlist). \@flupdates (19596-19605)
+		//     lowers \@colnum, the list's own counter, \@toproom and \@colroom by
+		//     ht + its separation.
+		//  3. A float that was not placed at the top falls to \@addtobot (19246-19260): the same test
+		//     with \@botnum, \@botroom and \@botlist, on the SAME \@reqcolroom, which
+		//     the top attempt has already raised by its separation.
+		//
+		// topH, topUsed and botH are what the code below needs from the result: the
+		// stacks' heights, and the top budget spent (the separations included).
+		colnum, topnum, botnum := totalMax, topMax, botMax
+		colroom, toproom, botroom := vsize, topCap, botCap
+		// \@flupdates' \global\advance of a counter that \@flsetnum raised from 0 to 1
+		// leaves it at 0, never below.
+		dec := func(n *int) {
+			if *n > 0 {
+				*n--
+			}
+		}
+		failedKind := map[string]bool{} // types on the \@deferlist being rebuilt
+		botKind := map[string]bool{}    // types on \@botlist
+		try := func(af anchoredFloat) bool {
+			h := fh(af)
+			tm := textMin
+			if af.c.urgent {
+				tm = 0
+			}
+			req := h + tm
+			// A [p]-only float (\@fpstype 8 or 24) is refused outright: it can take neither
+			// area, and like any refused float it blocks its type behind it.
+			if (!af.c.allowTop && !af.c.allowBot) ||
+				colroom <= req || (colnum <= 0 && !af.c.urgent) || failedKind[af.f.kind] {
+				flTrace("Fail---no room: colroom %s, reqcolroom %s, colnum %d (%s)",
+					spToStr(colroom), spToStr(req), colnum, af.f.kind)
+				return false
+			}
+			if af.c.allowTop && (topnum > 0 || af.c.urgent) {
+				sep := e.textFloatSep()
+				if len(top) > 0 {
+					sep = e.floatSep()
+				}
+				req += sep
+				// \ifdim \@toproom>\ht\@currbox is strict, as is the \@colroom one.
+				if colroom > req && (af.c.urgent || toproom > h) && !botKind[af.f.kind] {
+					flTrace("Space OK: toproom = %s > %s (top, sep %s)", spToStr(toproom), spToStr(h), spToStr(sep))
+					dec(&colnum)
+					dec(&topnum)
+					toproom -= h + sep
+					colroom -= h + sep
+					topUsed += h + sep
+					if len(top) > 0 {
+						topH += e.floatSep()
+					}
+					topH += h
+					top = append(top, af)
+					return true
+				}
+			}
+			if af.c.allowBot && (botnum > 0 || af.c.urgent) {
+				sep := e.textFloatSep()
+				if len(bottom) > 0 {
+					sep = e.floatSep()
+				}
+				req += sep
+				if colroom > req && (af.c.urgent || botroom > h) {
+					flTrace("Space OK: botroom = %s > %s (bottom, sep %s)", spToStr(botroom), spToStr(h), spToStr(sep))
+					dec(&colnum)
+					dec(&botnum)
+					botroom -= h + sep
+					colroom -= h + sep
+					botH += h
+					botKind[af.f.kind] = true
+					bottom = append(bottom, af)
+					return true
+				}
+			}
+			return false
+		}
+		var failed []anchoredFloat
+		for _, af := range deferred {
+			if !try(af) {
+				failedKind[af.f.kind] = true
+				failed = append(failed, af)
+			}
+		}
+		deferred = failed
 
 		reserve := topH + botH
 		if topH > 0 {
 			reserve += e.textFloatSep()
 		}
 		reserve += e.bottomSeps(len(bottom))
-
-		// Keep at least \textfraction of the page for text: if the floats leave too little
-		// room, push the last-added top float (then bottom) back to the queue for a later
-		// page rather than starving the text or forcing an overfull page. A float asked
-		// for with "!" sets \@textmin to zero (latex.ltx:15929), so a page carrying only
-		// urgent floats keeps no text minimum.
-		keep := textMin
-		if allUrgent(top) && allUrgent(bottom) {
-			keep = 0
-		}
-		//
-		// LaTeX has no such eviction: \@textmin is tested once, per float, when it is
-		// admitted (\@flsettextmin, ltoutput.dtx:5963-5983), and a "!" float is admitted
-		// with \@textmin zero against the \@colroom the earlier floats left (the test
-		// above). Shortage that the "!" floats alone cause was therefore accepted by
-		// LaTeX; the eviction only applies when the ordinary floats already break the
-		// minimum without them, else it would take the earlier [t] float off a page
-		// LaTeX gives both.
-		//
-		// So the eviction is skipped only when LaTeX would admit every float of the
-		// page: the floats are replayed in \@deferlist (anchor) order, each against the
-		// \@colroom ALL the earlier ones left, "!" ones included, with its own \@textmin
-		// and the strict test of \@flcheckspace (6016). A page of ordinary floats only
-		// keeps the eviction as it was (go-tex/engine#1029).
-		urgentCaused := false
-		hasUrgent := false
-		for _, af := range top {
-			hasUrgent = hasUrgent || af.c.urgent
-		}
-		for _, af := range bottom {
-			hasUrgent = hasUrgent || af.c.urgent
-		}
-		if hasUrgent {
-			order := make([]anchoredFloat, 0, len(top)+len(bottom))
-			isTop := map[*floatNode]bool{}
-			for _, af := range top {
-				order = append(order, af)
-				isTop[af.f] = true
-			}
-			order = append(order, bottom...)
-			sort.SliceStable(order, func(a, b int) bool { return order[a].seq < order[b].seq })
-			room, nT, nB := vsize, 0, 0
-			urgentCaused = true
-			for _, af := range order {
-				n := &nB
-				if isTop[af.f] {
-					n = &nT
-				}
-				sep := e.textFloatSep()
-				if *n > 0 {
-					sep = e.floatSep()
-				}
-				tm := textMin
-				if af.c.urgent {
-					tm = 0
-				}
-				if room <= fh(af)+tm+sep {
-					urgentCaused = false
-					break
-				}
-				room -= fh(af) + sep
-				*n++
-			}
-		}
-		for !urgentCaused && reserve > vsize-keep && (len(top) > 0 || len(bottom) > 0) {
-			if len(top) > 0 {
-				af := top[len(top)-1]
-				top = top[:len(top)-1]
-				deferred = append([]anchoredFloat{af}, deferred...)
-				topH -= fh(af)
-				if len(top) > 0 {
-					topH -= e.floatSep()
-				}
-				// An evicted float is deferred again, so a later float of its type
-				// must not stay on this page's bottom ahead of it
-				// (\@bitor\@currtype\@deferlist, ltoutput.dtx:4185). Bottom floats
-				// were taken after every top float, so they follow it in the queue,
-				// each at the place its anchor gives (below), not ahead of the
-				// floats of other types queued between them.
-				kept := bottom[:0]
-				var back []anchoredFloat
-				for _, b := range bottom {
-					if b.f.kind == af.f.kind {
-						botH -= fh(b)
-						back = append(back, b)
-					} else {
-						kept = append(kept, b)
-					}
-				}
-				bottom = kept
-				for _, b := range back {
-					j := 1
-					for j < len(deferred) && deferred[j].at <= b.at {
-						j++
-					}
-					deferred = append(deferred, anchoredFloat{})
-					copy(deferred[j+1:], deferred[j:])
-					deferred[j] = b
-				}
-			} else {
-				af := bottom[len(bottom)-1]
-				bottom = bottom[:len(bottom)-1]
-				deferred = append([]anchoredFloat{af}, deferred...)
-				botH -= fh(af)
-			}
-			reserve = topH + botH
-			if topH > 0 {
-				reserve += e.textFloatSep()
-			}
-			reserve += e.bottomSeps(len(bottom))
-			if allUrgent(top) && allUrgent(bottom) {
-				keep = 0
-			} else {
-				keep = textMin
-			}
-		}
 
 		// If the deferred backlog is large enough to fill a float page on its own and none
 		// of it could ride this page's top, emit a float page to drain it — this is what
@@ -1103,6 +988,38 @@ func (e *Engine) pagesWithFloats() []*boxNode {
 		start = next
 	}
 	return pages
+}
+
+// floatPageSelection is \@tryfcolumn (latex.ltx 19162-19241): the indices, in order, of the
+// deferred floats that make one float page, or nil when none does. The first float with the p
+// bit that fits the column heads the page (a float that cannot blocks its type for the heads
+// after it, \@failedlist); each later one joins if its type has not failed, it has the p bit
+// and sum + height + fpsep still fits; the page is made when the sum EXCEEDS fpmin.
+func floatPageSelection(deferred []anchoredFloat, fh func(anchoredFloat) int, colht, fpmin, fpsep int) []int {
+	failed := map[string]bool{}
+	for hi, f0 := range deferred {
+		if failed[f0.f.kind] || !f0.c.allowPage || fh(f0) > colht {
+			failed[f0.f.kind] = true
+			continue
+		}
+		sum := fh(f0)
+		sel := []int{hi}
+		flfail := map[string]bool{}
+		for j := hi + 1; j < len(deferred); j++ {
+			fj := deferred[j]
+			if failed[fj.f.kind] || flfail[fj.f.kind] || !fj.c.allowPage || sum+fh(fj)+fpsep > colht {
+				flfail[fj.f.kind] = true
+				continue
+			}
+			sum += fh(fj) + fpsep
+			sel = append(sel, j)
+		}
+		if sum > fpmin {
+			return sel
+		}
+		failed[f0.f.kind] = true
+	}
+	return nil
 }
 
 // assembleMixedPage stacks the page's top floats (separated by \floatsep, and from the
