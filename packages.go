@@ -644,6 +644,7 @@ func (e *Engine) doDocumentClass() {
 		// 2301.11256. Loading the embedded article.cls with the same options gets the
 		// exact block for any paper/size pair, with no table to keep in step.
 		e.loadElsarticleEmulation(opts) // spliced first, so it runs after article does
+		e.elsarticleJournalFpsep(opts)
 		if e.applyElsarticleGeometry(opts) {
 			if hasOption(opts, "5p") {
 				// 5p is two-column by nature: \DeclareOption{5p} runs
