@@ -76,6 +76,21 @@ func TestFloatPageSeparationOfANativeClassFollowsItsSize(t *testing.T) {
 		{"12pt,reprint", 8},
 		{"preprint,10pt", 8},
 		{"10pt,preprint", 10},
+		// the sor society option defaults to 12pt (sor4-2.rtx:577-595)
+		{"sor", 10},
+		{"sor,aps", 10},
+		{"sor,prl", 10},
+		{"sor,twocolumn", 10},
+		{"sor,11pt", 10},
+		{"11pt,sor", 10},
+		{"preprint,sor", 10},
+		{"aps,sor", 8},
+		{"10pt,sor", 8},
+		{"sor,10pt", 8},
+		{"sor,reprint", 8},
+		{"reprint,sor", 8},
+		{"sor,preprint,10pt", 8},
+		{"sor,reprint,12pt", 10},
 	} {
 		_, e := runLaTeX(t, `\documentclass[`+c.opts+`]{revtex4-2}\begin{document}x\end{document}`)
 		if got := e.fpSep(); got != c.want*unity {

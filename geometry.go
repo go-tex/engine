@@ -905,16 +905,29 @@ func (e *Engine) applyRevtexGeometry(reprint bool, opts []string) {
 // options themselves), and a document naming none gets 10pt. pdflatex agrees on
 // [aps] 8, [preprint,aps] 10, [reprint,11pt] 10, [11pt,reprint] 8, [preprint,10pt] 8,
 // [10pt,preprint] 10, [prl] 8 (TeX Live revtex4-2).
+//
+// The sor society option (Society of Rheology, sor4-2.rtx:577-595) remaps 10pt to
+// aps10pt and 11pt/12pt to aps12pt, and its own default is 12pt: pdflatex gives [sor] 10,
+// [sor,aps] 10, [sor,prl] 10, [sor,twocolumn] 10, but [aps,sor] 8 and [10pt,sor] 8 (the
+// first society or size sets it), [sor,10pt] 8, [sor,reprint] 8, [sor,reprint,12pt] 10.
 func revtexFpsep(opts []string) float64 {
 	size := 10
+	sized, society := false, false
 	for _, o := range opts {
 		switch strings.TrimSpace(o) {
 		case "preprint", "12pt":
-			size = 12
+			size, sized = 12, true
 		case "11pt":
-			size = 11
+			size, sized = 11, true
 		case "reprint", "10pt":
-			size = 10
+			size, sized = 10, true
+		case "sor":
+			if !sized && !society {
+				size = 12
+			}
+			society = true
+		case "aps", "prl":
+			society = true
 		}
 	}
 	if size == 10 {
@@ -977,6 +990,70 @@ func (e *Engine) applyIEEEtranGeometry(opts []string) {
 		}
 	}
 	e.applyClassGeometry(g)
+	e.applyIEEEtranFloatParams(opts)
+}
+
+// applyIEEEtranFloatParams installs the float-placement parameters IEEEtran states for
+// itself (IEEEtran.cls:2648-2688), which article's kernel defaults do not match:
+//
+//	\@fpsep 0.75\baselineskip plus 2fil      (2656; \@dblfpsep the same, 2679)
+//	\topfraction .9  \bottomfraction .4  \floatpagefraction .8  \textfraction .1
+//	\dbltopfraction .8  \dblfloatpagefraction .8
+//
+// \baselineskip is the size option's own: the class has already left it at 11.0476pt
+// (9pt), 12pt (10pt), 13.3846pt (11pt) or 13.92pt (12pt), and compsoc's at 10.8405,
+// 11.58327, 13.2495 and 14.45398pt, so the separation is 0.75 of that and not a fixed
+// 8pt. These are the values pdflatex prints for TeX Live's IEEEtran (ibid. witness lists
+// in floatieee_test.go).
+func (e *Engine) applyIEEEtranFloatParams(opts []string) {
+	sep := glueSpec{width: ptToSP(0.75 * ieeeBaseline(opts)), stretch: 2 * unity, stretchOrder: 1}
+	e.setNamedSkip("@fpsep", sep)
+	e.setNamedSkip("@dblfpsep", sep)
+	for _, p := range [...]struct{ name, val string }{
+		{"topfraction", "0.9"}, {"bottomfraction", "0.4"}, {"floatpagefraction", "0.8"},
+		{"textfraction", "0.1"}, {"dbltopfraction", "0.8"}, {"dblfloatpagefraction", "0.8"},
+	} {
+		e.define(p.name, &meaning{kind: mMacro, body: stringToToks(p.val)}, true)
+	}
+}
+
+// ieeeBaseline is the \baselineskip, in pt, IEEEtran leaves for an option list. The size
+// is the LARGEST of 9pt..12pt named (pdflatex: [10pt,12pt] and [12pt,9pt] give 12pt,
+// [9pt,11pt] and [11pt,9pt] give 11pt), 10pt by default; compsoc has its own table, and
+// compsoc,conference without a size option a smaller one; draft multiplies by 1.5.
+func ieeeBaseline(opts []string) float64 {
+	size, compsoc, conference, draft := 0, false, false, false
+	for _, o := range opts {
+		switch o = strings.TrimSpace(o); o {
+		case "9pt":
+			size = max(size, 9)
+		case "10pt":
+			size = max(size, 10)
+		case "11pt":
+			size = max(size, 11)
+		case "12pt":
+			size = max(size, 12)
+		case "compsoc":
+			compsoc = true
+		case "conference":
+			conference = true
+		case "draft":
+			draft = true
+		}
+	}
+	var b float64
+	switch {
+	case compsoc && conference && size == 0:
+		b = 11.24199
+	case compsoc:
+		b = map[int]float64{0: 11.58327, 9: 10.8405, 10: 11.58327, 11: 13.2495, 12: 14.45398}[size]
+	default:
+		b = map[int]float64{0: 12, 9: 11.0476, 10: 12, 11: 13.3846, 12: 13.92}[size]
+	}
+	if draft {
+		b *= 1.5
+	}
+	return b
 }
 
 // classFileResolvable reports whether name's .cls can be found on the search path
