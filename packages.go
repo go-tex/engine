@@ -453,6 +453,7 @@ func (e *Engine) doDocumentClass() {
 	}
 	e.hasClass = true
 	e.komaClass = isKomaClass(name)
+	e.classStarOptions = e.classCallsStarProcessOptions(name)
 	e.setPtsize(opts)          // record 10pt/11pt/12pt for \@ptsize even without the .cls
 	e.setClassOptionList(opts) // \@classoptionslist, for packages that read them back
 	// Record a paper-size class option (a4paper/letterpaper/…). The geometry package
@@ -1218,6 +1219,29 @@ func largestDeclaredSize(opts []string, pt string, permille, leading int) (strin
 	return pt, permille, leading
 }
 
+// classCallsStarProcessOptions reports whether the class file named calls \ProcessOptions*
+// (a star, with or without blanks before it), the form that runs the options in the
+// document's order. The same star-versus-plain switch as processingOrder, read from the
+// class source because setPtsize runs before the class does.
+func (e *Engine) classCallsStarProcessOptions(name string) bool {
+	data, _, ok := e.findTeXFile(name, []string{".cls"})
+	if !ok {
+		return false
+	}
+	src := string(data)
+	const cmd = `\ProcessOptions`
+	for {
+		i := strings.Index(src, cmd)
+		if i < 0 {
+			return false
+		}
+		src = src[i+len(cmd):]
+		if strings.HasPrefix(strings.TrimLeft(src, " \t"), "*") {
+			return true
+		}
+	}
+}
+
 func (e *Engine) setPtsize(opts []string) {
 	pt := "0"                           // \@ptsize is (size-10): 0/1/2 for 10/11/12pt
 	permille, leading := 1000, 12*unity // class base size and \normalsize leading
@@ -1243,7 +1267,7 @@ func (e *Engine) setPtsize(opts []string) {
 			pt, permille, leading = sz.ptsize, sz.permille, sz.leading
 		}
 	}
-	if !e.komaClass {
+	if !e.komaClass && !e.classStarOptions {
 		pt, permille, leading = largestDeclaredSize(opts, pt, permille, leading)
 	}
 	e.define("@ptsize", &meaning{kind: mMacro, body: stringToToks(pt)}, true)

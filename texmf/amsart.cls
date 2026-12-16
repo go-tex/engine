@@ -1403,7 +1403,7 @@
 % (go-tex/engine#281): a figure gets \addvspace\abovecaptionskip before and
 % nothing after, any other float nothing before and \nobreak\vskip\belowcaptionskip after.
 \def\gotex@amsfigname{figure}
-\def\gotex@caption@pre{\edef\gotex@amstype{\@captype}\ifx\gotex@amstype\gotex@amsfigname\addvspace\abovecaptionskip\fi}
+\def\gotex@caption@pre{\edef\gotex@amstype{\@captype}\ifx\gotex@amstype\gotex@amsfigname\global\@minipagefalse\addvspace\abovecaptionskip\fi}
 \def\gotex@caption@post{\edef\gotex@amstype{\@captype}\ifx\gotex@amstype\gotex@amsfigname\else\nobreak\vskip\belowcaptionskip\fi}
 \def\nonbreakingspace{\unskip\nobreak\ \ignorespaces}
 \def~{\protect\nonbreakingspace}
