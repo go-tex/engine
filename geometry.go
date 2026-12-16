@@ -867,6 +867,13 @@ func (e *Engine) applyElsarticleGeometry(opts []string) bool {
 	for _, o := range opts {
 		if g, ok := elsarticleFormats[strings.TrimSpace(o)]; ok {
 			e.applyClassGeometry(g)
+			// The journal path returns before article's size file, which is where
+			// \@fpsep is set: 10pt in size12.clo, 8pt in size10.clo and size11.clo.
+			// pdflatex prints 10 for [5p,12pt], [12pt,5p], [1p,12pt], [3p,12pt],
+			// [5p,12pt,11pt] and 8 for [5p], [5p,10pt], [5p,11pt], [3p,11pt].
+			if hasOption(opts, "12pt") {
+				e.setNamedSkip("@fpsep", glueSpec{width: ptToSP(10), stretch: 2 * unity, stretchOrder: 1})
+			}
 			return true
 		}
 	}
