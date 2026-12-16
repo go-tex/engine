@@ -9225,5 +9225,12688 @@
    4,
    5
   ]
+ },
+ {
+  "id": 300,
+  "total": 1,
+  "top": 1,
+  "bot": 1,
+  "topfrac": "0.7",
+  "botfrac": "0.3",
+  "textfrac": "0.1",
+  "fpfrac": "0.35",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 135,
+    "gap": 34
+   },
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 261,
+    "gap": 2
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 222,
+    "gap": 4
+   }
+  ],
+  "pdftex": [
+   2,
+   3,
+   4
+  ]
+ },
+ {
+  "id": 301,
+  "total": 4,
+  "top": 1,
+  "bot": 1,
+  "topfrac": "0.7",
+  "botfrac": "0.3",
+  "textfrac": "0.2",
+  "fpfrac": "0.8",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 209,
+    "gap": 34
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 279,
+    "gap": 0
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 289,
+    "gap": 6
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 150,
+    "gap": 4
+   }
+  ],
+  "pdftex": [
+   2,
+   8,
+   9,
+   10
+  ]
+ },
+ {
+  "id": 302,
+  "total": 2,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.7",
+  "botfrac": "0.3",
+  "textfrac": "0.1",
+  "fpfrac": "0.8",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 298,
+    "gap": 17
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 106,
+    "gap": 2
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 295,
+    "gap": 3
+   },
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 221,
+    "gap": 3
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 105,
+    "gap": 1
+   }
+  ],
+  "pdftex": [
+   2,
+   3,
+   8,
+   9,
+   9
+  ]
+ },
+ {
+  "id": 303,
+  "total": 4,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.7",
+  "botfrac": "0.3",
+  "textfrac": "0.3",
+  "fpsep": 30,
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 77,
+    "gap": 30
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 243,
+    "gap": 7
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 214,
+    "gap": 4
+   }
+  ],
+  "pdftex": [
+   2,
+   3,
+   4
+  ]
+ },
+ {
+  "id": 304,
+  "total": 1,
+  "top": 2,
+  "bot": 2,
+  "topfrac": "0.9",
+  "botfrac": "0.5",
+  "textfrac": "0.3",
+  "fpfrac": "0.5",
+  "fpsep": 30,
+  "floats": [
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 260,
+    "gap": 15
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 214,
+    "gap": 5
+   },
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 139,
+    "gap": 6
+   },
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 261,
+    "gap": 2
+   }
+  ],
+  "pdftex": [
+   2,
+   3,
+   5,
+   4
+  ]
+ },
+ {
+  "id": 305,
+  "total": 3,
+  "top": 1,
+  "bot": 1,
+  "topfrac": "0.9",
+  "botfrac": "0.3",
+  "textfrac": "0.2",
+  "fpfrac": "0.5",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 91,
+    "gap": 13
+   },
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 279,
+    "gap": 7
+   }
+  ],
+  "pdftex": [
+   1,
+   2
+  ]
+ },
+ {
+  "id": 306,
+  "total": 4,
+  "top": 2,
+  "bot": 2,
+  "topfrac": "0.5",
+  "botfrac": "0.3",
+  "textfrac": "0.3",
+  "fpfrac": "0.8",
+  "fpsep": 20,
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 65,
+    "gap": 6
+   },
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 214,
+    "gap": 4
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 299,
+    "gap": 5
+   }
+  ],
+  "pdftex": [
+   1,
+   7,
+   8
+  ]
+ },
+ {
+  "id": 307,
+  "total": 3,
+  "top": 1,
+  "bot": 1,
+  "topfrac": "0.5",
+  "botfrac": "0.5",
+  "textfrac": "0.3",
+  "fpfrac": "0.65",
+  "fpsep": 4,
+  "floats": [
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 244,
+    "gap": 20
+   },
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 121,
+    "gap": 4
+   },
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 99,
+    "gap": 5
+   }
+  ],
+  "pdftex": [
+   2,
+   2,
+   3
+  ]
+ },
+ {
+  "id": 308,
+  "total": 3,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.7",
+  "botfrac": "0.5",
+  "textfrac": "0.3",
+  "fpsep": 20,
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 177,
+    "gap": 16
+   },
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 211,
+    "gap": 7
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 122,
+    "gap": 2
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 159,
+    "gap": 0
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 98,
+    "gap": 6
+   },
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 156,
+    "gap": 3
+   }
+  ],
+  "pdftex": [
+   2,
+   3,
+   2,
+   4,
+   5,
+   4
+  ]
+ },
+ {
+  "id": 309,
+  "total": 3,
+  "top": 2,
+  "bot": 2,
+  "topfrac": "0.7",
+  "botfrac": "0.3",
+  "textfrac": "0.1",
+  "fpfrac": "0.65",
+  "fpsep": 30,
+  "floats": [
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 295,
+    "gap": 18
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 159,
+    "gap": 6
+   },
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 286,
+    "gap": 4
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 231,
+    "gap": 4
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 166,
+    "gap": 3
+   },
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 118,
+    "gap": 0
+   }
+  ],
+  "pdftex": [
+   2,
+   3,
+   4,
+   6,
+   5,
+   5
+  ]
+ },
+ {
+  "id": 310,
+  "total": 1,
+  "top": 2,
+  "bot": 2,
+  "topfrac": "0.9",
+  "botfrac": "0.5",
+  "textfrac": "0.3",
+  "fpfrac": "0.5",
+  "fpsep": 20,
+  "floats": [
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 231,
+    "gap": 17
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 78,
+    "gap": 0
+   },
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 291,
+    "gap": 4
+   }
+  ],
+  "pdftex": [
+   2,
+   1,
+   3
+  ]
+ },
+ {
+  "id": 311,
+  "total": 4,
+  "top": 2,
+  "bot": 1,
+  "topfrac": "0.5",
+  "botfrac": "0.3",
+  "textfrac": "0.2",
+  "fpfrac": "0.35",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 147,
+    "gap": 14
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 153,
+    "gap": 4
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 246,
+    "gap": 1
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 284,
+    "gap": 0
+   }
+  ],
+  "pdftex": [
+   1,
+   2,
+   3,
+   4
+  ]
+ },
+ {
+  "id": 312,
+  "total": 1,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.9",
+  "botfrac": "0.5",
+  "textfrac": "0.2",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 256,
+    "gap": 7
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 151,
+    "gap": 6
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 250,
+    "gap": 7
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 271,
+    "gap": 5
+   }
+  ],
+  "pdftex": [
+   1,
+   2,
+   3,
+   4
+  ]
+ },
+ {
+  "id": 313,
+  "total": 1,
+  "top": 1,
+  "bot": 1,
+  "topfrac": "0.9",
+  "botfrac": "0.3",
+  "textfrac": "0.1",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 107,
+    "gap": 11
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 113,
+    "gap": 3
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 133,
+    "gap": 7
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 183,
+    "gap": 2
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 168,
+    "gap": 3
+   }
+  ],
+  "pdftex": [
+   2,
+   2,
+   2,
+   3,
+   4
+  ]
+ },
+ {
+  "id": 314,
+  "total": 1,
+  "top": 1,
+  "bot": 1,
+  "topfrac": "0.7",
+  "botfrac": "0.3",
+  "textfrac": "0.1",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 278,
+    "gap": 30
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 83,
+    "gap": 3
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 61,
+    "gap": 1
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 295,
+    "gap": 6
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 113,
+    "gap": 2
+   }
+  ],
+  "pdftex": [
+   2,
+   2,
+   4,
+   4,
+   9
+  ]
+ },
+ {
+  "id": 315,
+  "total": 1,
+  "top": 2,
+  "bot": 1,
+  "topfrac": "0.7",
+  "botfrac": "0.3",
+  "textfrac": "0.2",
+  "fpfrac": "0.5",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 242,
+    "gap": 5
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 66,
+    "gap": 2
+   },
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 157,
+    "gap": 3
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 238,
+    "gap": 4
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 231,
+    "gap": 2
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 62,
+    "gap": 2
+   }
+  ],
+  "pdftex": [
+   2,
+   2,
+   3,
+   4,
+   5,
+   2
+  ]
+ },
+ {
+  "id": 316,
+  "total": 3,
+  "top": 1,
+  "bot": 1,
+  "topfrac": "0.7",
+  "botfrac": "0.3",
+  "textfrac": "0.2",
+  "fpfrac": "0.5",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 179,
+    "gap": 18
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 177,
+    "gap": 5
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 253,
+    "gap": 3
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 92,
+    "gap": 6
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 250,
+    "gap": 0
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 226,
+    "gap": 5
+   }
+  ],
+  "pdftex": [
+   2,
+   2,
+   3,
+   3,
+   4,
+   5
+  ]
+ },
+ {
+  "id": 317,
+  "total": 1,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.9",
+  "botfrac": "0.3",
+  "textfrac": "0.1",
+  "fpfrac": "0.8",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 261,
+    "gap": 18
+   },
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 137,
+    "gap": 7
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 177,
+    "gap": 2
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 160,
+    "gap": 3
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 79,
+    "gap": 3
+   }
+  ],
+  "pdftex": [
+   2,
+   3,
+   4,
+   4,
+   5
+  ]
+ },
+ {
+  "id": 318,
+  "total": 1,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.7",
+  "botfrac": "0.3",
+  "textfrac": "0.3",
+  "fpfrac": "0.5",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 249,
+    "gap": 30
+   },
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 135,
+    "gap": 5
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 260,
+    "gap": 2
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 240,
+    "gap": 7
+   }
+  ],
+  "pdftex": [
+   2,
+   3,
+   4,
+   5
+  ]
+ },
+ {
+  "id": 319,
+  "total": 4,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.9",
+  "botfrac": "0.5",
+  "textfrac": "0.2",
+  "fpsep": 4,
+  "floats": [
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 282,
+    "gap": 19
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 257,
+    "gap": 0
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 94,
+    "gap": 0
+   }
+  ],
+  "pdftex": [
+   2,
+   3,
+   3
+  ]
+ },
+ {
+  "id": 320,
+  "total": 3,
+  "top": 2,
+  "bot": 1,
+  "topfrac": "0.9",
+  "botfrac": "0.5",
+  "textfrac": "0.1",
+  "fpfrac": "0.65",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 130,
+    "gap": 34
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 223,
+    "gap": 3
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 136,
+    "gap": 2
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 300,
+    "gap": 0
+   }
+  ],
+  "pdftex": [
+   3,
+   3,
+   9,
+   4
+  ]
+ },
+ {
+  "id": 321,
+  "total": 4,
+  "top": 2,
+  "bot": 1,
+  "topfrac": "0.9",
+  "botfrac": "0.3",
+  "textfrac": "0.3",
+  "fpsep": 4,
+  "floats": [
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 255,
+    "gap": 14
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 173,
+    "gap": 4
+   }
+  ],
+  "pdftex": [
+   2,
+   8
+  ]
+ },
+ {
+  "id": 322,
+  "total": 1,
+  "top": 2,
+  "bot": 1,
+  "topfrac": "0.5",
+  "botfrac": "0.3",
+  "textfrac": "0.1",
+  "fpfrac": "0.8",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 156,
+    "gap": 15
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 96,
+    "gap": 1
+   },
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 82,
+    "gap": 0
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 202,
+    "gap": 7
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 284,
+    "gap": 0
+   }
+  ],
+  "pdftex": [
+   2,
+   2,
+   2,
+   8,
+   9
+  ]
+ },
+ {
+  "id": 323,
+  "total": 1,
+  "top": 2,
+  "bot": 2,
+  "topfrac": "0.7",
+  "botfrac": "0.3",
+  "textfrac": "0.2",
+  "fpsep": 20,
+  "floats": [
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 197,
+    "gap": 33
+   },
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 77,
+    "gap": 3
+   }
+  ],
+  "pdftex": [
+   2,
+   3
+  ]
+ },
+ {
+  "id": 324,
+  "total": 3,
+  "top": 1,
+  "bot": 1,
+  "topfrac": "0.9",
+  "botfrac": "0.3",
+  "textfrac": "0.2",
+  "fpfrac": "0.35",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 116,
+    "gap": 21
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 296,
+    "gap": 7
+   }
+  ],
+  "pdftex": [
+   1,
+   3
+  ]
+ },
+ {
+  "id": 325,
+  "total": 2,
+  "top": 1,
+  "bot": 1,
+  "topfrac": "0.7",
+  "botfrac": "0.5",
+  "textfrac": "0.3",
+  "fpsep": 30,
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 215,
+    "gap": 18
+   },
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 267,
+    "gap": 3
+   },
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 206,
+    "gap": 0
+   },
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 193,
+    "gap": 4
+   }
+  ],
+  "pdftex": [
+   2,
+   3,
+   4,
+   5
+  ]
+ },
+ {
+  "id": 326,
+  "total": 1,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.9",
+  "botfrac": "0.5",
+  "textfrac": "0.1",
+  "fpfrac": "0.65",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 238,
+    "gap": 33
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 171,
+    "gap": 3
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 125,
+    "gap": 2
+   },
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 70,
+    "gap": 4
+   }
+  ],
+  "pdftex": [
+   2,
+   3,
+   3,
+   3
+  ]
+ },
+ {
+  "id": 327,
+  "total": 1,
+  "top": 2,
+  "bot": 2,
+  "topfrac": "0.5",
+  "botfrac": "0.5",
+  "textfrac": "0.1",
+  "fpfrac": "0.5",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 61,
+    "gap": 33
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 292,
+    "gap": 6
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 236,
+    "gap": 3
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 284,
+    "gap": 7
+   }
+  ],
+  "pdftex": [
+   2,
+   3,
+   4,
+   5
+  ]
+ },
+ {
+  "id": 328,
+  "total": 4,
+  "top": 2,
+  "bot": 2,
+  "topfrac": "0.5",
+  "botfrac": "0.5",
+  "textfrac": "0.1",
+  "fpsep": 20,
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 159,
+    "gap": 9
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 183,
+    "gap": 0
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 259,
+    "gap": 5
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 97,
+    "gap": 1
+   }
+  ],
+  "pdftex": [
+   6,
+   6,
+   7,
+   7
+  ]
+ },
+ {
+  "id": 329,
+  "total": 2,
+  "top": 2,
+  "bot": 1,
+  "topfrac": "0.9",
+  "botfrac": "0.5",
+  "textfrac": "0.2",
+  "fpfrac": "0.5",
+  "fpsep": 20,
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 300,
+    "gap": 7
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 103,
+    "gap": 7
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 229,
+    "gap": 3
+   }
+  ],
+  "pdftex": [
+   2,
+   3,
+   3
+  ]
+ },
+ {
+  "id": 330,
+  "total": 2,
+  "top": 1,
+  "bot": 1,
+  "topfrac": "0.5",
+  "botfrac": "0.3",
+  "textfrac": "0.3",
+  "fpsep": 30,
+  "floats": [
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 242,
+    "gap": 13
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 237,
+    "gap": 3
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 291,
+    "gap": 2
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 162,
+    "gap": 3
+   },
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 150,
+    "gap": 2
+   }
+  ],
+  "pdftex": [
+   2,
+   3,
+   4,
+   5,
+   5
+  ]
+ },
+ {
+  "id": 331,
+  "total": 1,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.7",
+  "botfrac": "0.3",
+  "textfrac": "0.2",
+  "fpfrac": "0.35",
+  "fpsep": 4,
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 263,
+    "gap": 13
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 195,
+    "gap": 5
+   },
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 272,
+    "gap": 5
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 202,
+    "gap": 0
+   }
+  ],
+  "pdftex": [
+   3,
+   2,
+   4,
+   5
+  ]
+ },
+ {
+  "id": 332,
+  "total": 4,
+  "top": 2,
+  "bot": 2,
+  "topfrac": "0.9",
+  "botfrac": "0.3",
+  "textfrac": "0.2",
+  "fpfrac": "0.5",
+  "fpsep": 4,
+  "floats": [
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 296,
+    "gap": 21
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 109,
+    "gap": 3
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 114,
+    "gap": 5
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 280,
+    "gap": 1
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 169,
+    "gap": 1
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 230,
+    "gap": 5
+   }
+  ],
+  "pdftex": [
+   2,
+   3,
+   3,
+   4,
+   10,
+   11
+  ]
+ },
+ {
+  "id": 333,
+  "total": 1,
+  "top": 2,
+  "bot": 1,
+  "topfrac": "0.9",
+  "botfrac": "0.5",
+  "textfrac": "0.2",
+  "fpfrac": "0.8",
+  "fpsep": 4,
+  "floats": [
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 267,
+    "gap": 7
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 202,
+    "gap": 6
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 71,
+    "gap": 0
+   }
+  ],
+  "pdftex": [
+   1,
+   2,
+   8
+  ]
+ },
+ {
+  "id": 334,
+  "total": 1,
+  "top": 2,
+  "bot": 1,
+  "topfrac": "0.7",
+  "botfrac": "0.3",
+  "textfrac": "0.1",
+  "fpsep": 30,
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 288,
+    "gap": 27
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 127,
+    "gap": 3
+   },
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 76,
+    "gap": 5
+   },
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 175,
+    "gap": 6
+   }
+  ],
+  "pdftex": [
+   2,
+   3,
+   4,
+   5
+  ]
+ },
+ {
+  "id": 335,
+  "total": 4,
+  "top": 1,
+  "bot": 1,
+  "topfrac": "0.7",
+  "botfrac": "0.5",
+  "textfrac": "0.1",
+  "fpfrac": "0.8",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 119,
+    "gap": 12
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 268,
+    "gap": 0
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 162,
+    "gap": 3
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 136,
+    "gap": 2
+   }
+  ],
+  "pdftex": [
+   2,
+   2,
+   1,
+   8
+  ]
+ },
+ {
+  "id": 336,
+  "total": 1,
+  "top": 1,
+  "bot": 1,
+  "topfrac": "0.9",
+  "botfrac": "0.3",
+  "textfrac": "0.2",
+  "fpfrac": "0.35",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 70,
+    "gap": 15
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 64,
+    "gap": 6
+   }
+  ],
+  "pdftex": [
+   1,
+   2
+  ]
+ },
+ {
+  "id": 337,
+  "total": 4,
+  "top": 2,
+  "bot": 1,
+  "topfrac": "0.7",
+  "botfrac": "0.5",
+  "textfrac": "0.2",
+  "fpfrac": "0.8",
+  "fpsep": 30,
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 169,
+    "gap": 31
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 238,
+    "gap": 4
+   }
+  ],
+  "pdftex": [
+   2,
+   8
+  ]
+ },
+ {
+  "id": 338,
+  "total": 2,
+  "top": 2,
+  "bot": 1,
+  "topfrac": "0.5",
+  "botfrac": "0.5",
+  "textfrac": "0.2",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 155,
+    "gap": 32
+   },
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 262,
+    "gap": 2
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 166,
+    "gap": 0
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 98,
+    "gap": 3
+   },
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 237,
+    "gap": 1
+   }
+  ],
+  "pdftex": [
+   2,
+   3,
+   4,
+   4,
+   9
+  ]
+ },
+ {
+  "id": 339,
+  "total": 3,
+  "top": 1,
+  "bot": 1,
+  "topfrac": "0.7",
+  "botfrac": "0.5",
+  "textfrac": "0.1",
+  "fpfrac": "0.5",
+  "fpsep": 20,
+  "floats": [
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 188,
+    "gap": 9
+   },
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 222,
+    "gap": 7
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 248,
+    "gap": 6
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 261,
+    "gap": 4
+   },
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 126,
+    "gap": 4
+   }
+  ],
+  "pdftex": [
+   1,
+   2,
+   3,
+   4,
+   5
+  ]
+ },
+ {
+  "id": 340,
+  "total": 2,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.7",
+  "botfrac": "0.5",
+  "textfrac": "0.3",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 90,
+    "gap": 5
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 135,
+    "gap": 1
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 168,
+    "gap": 2
+   }
+  ],
+  "pdftex": [
+   7,
+   1,
+   2
+  ]
+ },
+ {
+  "id": 341,
+  "total": 2,
+  "top": 2,
+  "bot": 1,
+  "topfrac": "0.7",
+  "botfrac": "0.3",
+  "textfrac": "0.3",
+  "fpsep": 20,
+  "floats": [
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 266,
+    "gap": 26
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 92,
+    "gap": 5
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 153,
+    "gap": 7
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 299,
+    "gap": 7
+   },
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 263,
+    "gap": 2
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 281,
+    "gap": 2
+   }
+  ],
+  "pdftex": [
+   2,
+   2,
+   3,
+   4,
+   5,
+   6
+  ]
+ },
+ {
+  "id": 342,
+  "total": 1,
+  "top": 1,
+  "bot": 1,
+  "topfrac": "0.5",
+  "botfrac": "0.3",
+  "textfrac": "0.2",
+  "fpfrac": "0.5",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 71,
+    "gap": 7
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 158,
+    "gap": 5
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 252,
+    "gap": 6
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 177,
+    "gap": 0
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 189,
+    "gap": 2
+   }
+  ],
+  "pdftex": [
+   1,
+   2,
+   3,
+   9,
+   2
+  ]
+ },
+ {
+  "id": 343,
+  "total": 4,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.9",
+  "botfrac": "0.5",
+  "textfrac": "0.1",
+  "fpsep": 30,
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 197,
+    "gap": 21
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 120,
+    "gap": 6
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 71,
+    "gap": 6
+   }
+  ],
+  "pdftex": [
+   2,
+   2,
+   8
+  ]
+ },
+ {
+  "id": 344,
+  "total": 1,
+  "top": 1,
+  "bot": 1,
+  "topfrac": "0.7",
+  "botfrac": "0.5",
+  "textfrac": "0.2",
+  "fpfrac": "0.65",
+  "fpsep": 20,
+  "floats": [
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 155,
+    "gap": 22
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 223,
+    "gap": 4
+   }
+  ],
+  "pdftex": [
+   2,
+   3
+  ]
+ },
+ {
+  "id": 345,
+  "total": 3,
+  "top": 2,
+  "bot": 2,
+  "topfrac": "0.9",
+  "botfrac": "0.3",
+  "textfrac": "0.1",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 151,
+    "gap": 18
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 270,
+    "gap": 4
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 266,
+    "gap": 2
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 91,
+    "gap": 2
+   }
+  ],
+  "pdftex": [
+   1,
+   2,
+   3,
+   4
+  ]
+ },
+ {
+  "id": 346,
+  "total": 4,
+  "top": 2,
+  "bot": 2,
+  "topfrac": "0.9",
+  "botfrac": "0.5",
+  "textfrac": "0.1",
+  "fpfrac": "0.65",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 240,
+    "gap": 19
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 277,
+    "gap": 0
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 250,
+    "gap": 4
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 172,
+    "gap": 5
+   },
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 223,
+    "gap": 7
+   }
+  ],
+  "pdftex": [
+   3,
+   2,
+   4,
+   5,
+   6
+  ]
+ },
+ {
+  "id": 347,
+  "total": 1,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.9",
+  "botfrac": "0.3",
+  "textfrac": "0.1",
+  "fpfrac": "0.5",
+  "fpsep": 4,
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 205,
+    "gap": 14
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 146,
+    "gap": 0
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 79,
+    "gap": 5
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 142,
+    "gap": 3
+   }
+  ],
+  "pdftex": [
+   1,
+   2,
+   3,
+   4
+  ]
+ },
+ {
+  "id": 348,
+  "total": 1,
+  "top": 2,
+  "bot": 1,
+  "topfrac": "0.7",
+  "botfrac": "0.5",
+  "textfrac": "0.1",
+  "fpfrac": "0.8",
+  "fpsep": 20,
+  "floats": [
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 109,
+    "gap": 19
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 273,
+    "gap": 1
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 244,
+    "gap": 3
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 69,
+    "gap": 6
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 156,
+    "gap": 6
+   }
+  ],
+  "pdftex": [
+   2,
+   3,
+   2,
+   3,
+   4
+  ]
+ },
+ {
+  "id": 349,
+  "total": 4,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.5",
+  "botfrac": "0.5",
+  "textfrac": "0.1",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 279,
+    "gap": 12
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 238,
+    "gap": 0
+   },
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 282,
+    "gap": 2
+   },
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 293,
+    "gap": 3
+   },
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 206,
+    "gap": 3
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 71,
+    "gap": 6
+   }
+  ],
+  "pdftex": [
+   2,
+   10,
+   3,
+   4,
+   11,
+   11
+  ]
+ },
+ {
+  "id": 350,
+  "total": 3,
+  "top": 1,
+  "bot": 1,
+  "topfrac": "0.7",
+  "botfrac": "0.5",
+  "textfrac": "0.1",
+  "fpfrac": "0.35",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 194,
+    "gap": 8
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 266,
+    "gap": 3
+   },
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 123,
+    "gap": 7
+   }
+  ],
+  "pdftex": [
+   1,
+   2,
+   3
+  ]
+ },
+ {
+  "id": 351,
+  "total": 1,
+  "top": 2,
+  "bot": 1,
+  "topfrac": "0.5",
+  "botfrac": "0.5",
+  "textfrac": "0.1",
+  "fpfrac": "0.5",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 225,
+    "gap": 8
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 296,
+    "gap": 3
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 232,
+    "gap": 5
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 200,
+    "gap": 5
+   }
+  ],
+  "pdftex": [
+   2,
+   3,
+   4,
+   10
+  ]
+ },
+ {
+  "id": 352,
+  "total": 2,
+  "top": 1,
+  "bot": 1,
+  "topfrac": "0.5",
+  "botfrac": "0.5",
+  "textfrac": "0.1",
+  "fpsep": 20,
+  "floats": [
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 273,
+    "gap": 18
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 71,
+    "gap": 3
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 104,
+    "gap": 6
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 190,
+    "gap": 4
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 179,
+    "gap": 2
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 290,
+    "gap": 0
+   }
+  ],
+  "pdftex": [
+   2,
+   1,
+   3,
+   4,
+   4,
+   5
+  ]
+ },
+ {
+  "id": 353,
+  "total": 3,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.5",
+  "botfrac": "0.3",
+  "textfrac": "0.2",
+  "fpfrac": "0.5",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 113,
+    "gap": 33
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 158,
+    "gap": 7
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 278,
+    "gap": 7
+   },
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 274,
+    "gap": 0
+   }
+  ],
+  "pdftex": [
+   2,
+   5,
+   3,
+   4
+  ]
+ },
+ {
+  "id": 354,
+  "total": 4,
+  "top": 2,
+  "bot": 2,
+  "topfrac": "0.9",
+  "botfrac": "0.3",
+  "textfrac": "0.2",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 229,
+    "gap": 19
+   },
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 147,
+    "gap": 4
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 252,
+    "gap": 0
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 107,
+    "gap": 4
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 270,
+    "gap": 6
+   },
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 208,
+    "gap": 4
+   }
+  ],
+  "pdftex": [
+   2,
+   4,
+   3,
+   5,
+   5,
+   6
+  ]
+ },
+ {
+  "id": 355,
+  "total": 1,
+  "top": 2,
+  "bot": 1,
+  "topfrac": "0.5",
+  "botfrac": "0.5",
+  "textfrac": "0.2",
+  "fpfrac": "0.8",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 61,
+    "gap": 30
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 260,
+    "gap": 2
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 120,
+    "gap": 1
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 228,
+    "gap": 0
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 185,
+    "gap": 1
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 81,
+    "gap": 4
+   }
+  ],
+  "pdftex": [
+   2,
+   2,
+   3,
+   9,
+   10,
+   4
+  ]
+ },
+ {
+  "id": 356,
+  "total": 4,
+  "top": 2,
+  "bot": 1,
+  "topfrac": "0.9",
+  "botfrac": "0.3",
+  "textfrac": "0.2",
+  "fpfrac": "0.35",
+  "fpsep": 4,
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 169,
+    "gap": 24
+   },
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 135,
+    "gap": 0
+   },
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 226,
+    "gap": 5
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 141,
+    "gap": 2
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 282,
+    "gap": 7
+   },
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 205,
+    "gap": 4
+   }
+  ],
+  "pdftex": [
+   2,
+   2,
+   3,
+   3,
+   5,
+   4
+  ]
+ },
+ {
+  "id": 357,
+  "total": 2,
+  "top": 2,
+  "bot": 2,
+  "topfrac": "0.7",
+  "botfrac": "0.3",
+  "textfrac": "0.2",
+  "fpsep": 4,
+  "floats": [
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 228,
+    "gap": 6
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 69,
+    "gap": 5
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 158,
+    "gap": 3
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 246,
+    "gap": 7
+   },
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 157,
+    "gap": 2
+   }
+  ],
+  "pdftex": [
+   1,
+   2,
+   4,
+   3,
+   4
+  ]
+ },
+ {
+  "id": 358,
+  "total": 3,
+  "top": 2,
+  "bot": 2,
+  "topfrac": "0.7",
+  "botfrac": "0.5",
+  "textfrac": "0.2",
+  "fpfrac": "0.65",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 79,
+    "gap": 5
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 63,
+    "gap": 6
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 254,
+    "gap": 4
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 160,
+    "gap": 5
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 165,
+    "gap": 0
+   }
+  ],
+  "pdftex": [
+   1,
+   1,
+   8,
+   3,
+   3
+  ]
+ },
+ {
+  "id": 359,
+  "total": 4,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.7",
+  "botfrac": "0.5",
+  "textfrac": "0.2",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 90,
+    "gap": 20
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 100,
+    "gap": 3
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 256,
+    "gap": 0
+   },
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 118,
+    "gap": 3
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 92,
+    "gap": 4
+   },
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 121,
+    "gap": 7
+   }
+  ],
+  "pdftex": [
+   1,
+   2,
+   2,
+   3,
+   3,
+   4
+  ]
+ },
+ {
+  "id": 360,
+  "total": 4,
+  "top": 2,
+  "bot": 2,
+  "topfrac": "0.5",
+  "botfrac": "0.3",
+  "textfrac": "0.2",
+  "fpsep": 30,
+  "floats": [
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 233,
+    "gap": 13
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 90,
+    "gap": 7
+   }
+  ],
+  "pdftex": [
+   2,
+   2
+  ]
+ },
+ {
+  "id": 361,
+  "total": 2,
+  "top": 2,
+  "bot": 2,
+  "topfrac": "0.9",
+  "botfrac": "0.3",
+  "textfrac": "0.1",
+  "fpfrac": "0.8",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 151,
+    "gap": 16
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 271,
+    "gap": 4
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 231,
+    "gap": 3
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 281,
+    "gap": 4
+   },
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 272,
+    "gap": 2
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 210,
+    "gap": 3
+   }
+  ],
+  "pdftex": [
+   7,
+   8,
+   9,
+   10,
+   11,
+   12
+  ]
+ },
+ {
+  "id": 362,
+  "total": 1,
+  "top": 2,
+  "bot": 1,
+  "topfrac": "0.9",
+  "botfrac": "0.5",
+  "textfrac": "0.1",
+  "fpfrac": "0.65",
+  "fpsep": 30,
+  "floats": [
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 182,
+    "gap": 5
+   },
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 180,
+    "gap": 1
+   },
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 162,
+    "gap": 7
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 112,
+    "gap": 1
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 226,
+    "gap": 7
+   },
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 208,
+    "gap": 1
+   }
+  ],
+  "pdftex": [
+   1,
+   2,
+   3,
+   4,
+   9,
+   10
+  ]
+ },
+ {
+  "id": 363,
+  "total": 2,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.9",
+  "botfrac": "0.3",
+  "textfrac": "0.1",
+  "fpfrac": "0.8",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 65,
+    "gap": 5
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 98,
+    "gap": 0
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 147,
+    "gap": 6
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 77,
+    "gap": 3
+   }
+  ],
+  "pdftex": [
+   1,
+   1,
+   7,
+   7
+  ]
+ },
+ {
+  "id": 364,
+  "total": 2,
+  "top": 2,
+  "bot": 1,
+  "topfrac": "0.7",
+  "botfrac": "0.3",
+  "textfrac": "0.1",
+  "fpfrac": "0.35",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 63,
+    "gap": 24
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 162,
+    "gap": 4
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 99,
+    "gap": 0
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 115,
+    "gap": 1
+   }
+  ],
+  "pdftex": [
+   1,
+   2,
+   3,
+   3
+  ]
+ },
+ {
+  "id": 365,
+  "total": 4,
+  "top": 2,
+  "bot": 1,
+  "topfrac": "0.9",
+  "botfrac": "0.3",
+  "textfrac": "0.1",
+  "fpfrac": "0.8",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 227,
+    "gap": 11
+   },
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 243,
+    "gap": 6
+   },
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 91,
+    "gap": 3
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 116,
+    "gap": 5
+   }
+  ],
+  "pdftex": [
+   1,
+   2,
+   3,
+   8
+  ]
+ },
+ {
+  "id": 366,
+  "total": 4,
+  "top": 2,
+  "bot": 2,
+  "topfrac": "0.7",
+  "botfrac": "0.5",
+  "textfrac": "0.1",
+  "fpfrac": "0.35",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 146,
+    "gap": 18
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 213,
+    "gap": 3
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 260,
+    "gap": 6
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 182,
+    "gap": 4
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 212,
+    "gap": 3
+   }
+  ],
+  "pdftex": [
+   1,
+   3,
+   4,
+   5,
+   6
+  ]
+ },
+ {
+  "id": 367,
+  "total": 4,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.9",
+  "botfrac": "0.5",
+  "textfrac": "0.3",
+  "fpfrac": "0.8",
+  "fpsep": 20,
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 285,
+    "gap": 13
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 247,
+    "gap": 3
+   }
+  ],
+  "pdftex": [
+   7,
+   8
+  ]
+ },
+ {
+  "id": 368,
+  "total": 2,
+  "top": 2,
+  "bot": 2,
+  "topfrac": "0.5",
+  "botfrac": "0.5",
+  "textfrac": "0.1",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 155,
+    "gap": 6
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 205,
+    "gap": 7
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 83,
+    "gap": 5
+   },
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 274,
+    "gap": 4
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 275,
+    "gap": 0
+   },
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 156,
+    "gap": 3
+   }
+  ],
+  "pdftex": [
+   1,
+   9,
+   3,
+   10,
+   3,
+   4
+  ]
+ },
+ {
+  "id": 369,
+  "total": 1,
+  "top": 2,
+  "bot": 2,
+  "topfrac": "0.7",
+  "botfrac": "0.3",
+  "textfrac": "0.1",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 76,
+    "gap": 14
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 131,
+    "gap": 3
+   },
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 207,
+    "gap": 5
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 89,
+    "gap": 6
+   },
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 167,
+    "gap": 7
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 280,
+    "gap": 5
+   }
+  ],
+  "pdftex": [
+   1,
+   2,
+   2,
+   4,
+   3,
+   4
+  ]
+ },
+ {
+  "id": 370,
+  "total": 4,
+  "top": 1,
+  "bot": 1,
+  "topfrac": "0.7",
+  "botfrac": "0.5",
+  "textfrac": "0.2",
+  "fpfrac": "0.65",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 145,
+    "gap": 13
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 83,
+    "gap": 4
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 269,
+    "gap": 4
+   },
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 260,
+    "gap": 5
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 205,
+    "gap": 7
+   }
+  ],
+  "pdftex": [
+   1,
+   3,
+   3,
+   4,
+   9
+  ]
+ },
+ {
+  "id": 371,
+  "total": 2,
+  "top": 1,
+  "bot": 1,
+  "topfrac": "0.7",
+  "botfrac": "0.5",
+  "textfrac": "0.2",
+  "fpfrac": "0.35",
+  "fpsep": 30,
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 131,
+    "gap": 18
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 239,
+    "gap": 7
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 236,
+    "gap": 5
+   }
+  ],
+  "pdftex": [
+   1,
+   3,
+   4
+  ]
+ },
+ {
+  "id": 372,
+  "total": 4,
+  "top": 1,
+  "bot": 1,
+  "topfrac": "0.7",
+  "botfrac": "0.5",
+  "textfrac": "0.3",
+  "fpsep": 20,
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 201,
+    "gap": 33
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 244,
+    "gap": 7
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 288,
+    "gap": 2
+   },
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 175,
+    "gap": 7
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 165,
+    "gap": 2
+   }
+  ],
+  "pdftex": [
+   2,
+   3,
+   10,
+   4,
+   11
+  ]
+ },
+ {
+  "id": 373,
+  "total": 3,
+  "top": 1,
+  "bot": 1,
+  "topfrac": "0.5",
+  "botfrac": "0.5",
+  "textfrac": "0.2",
+  "fpfrac": "0.35",
+  "fpsep": 20,
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 165,
+    "gap": 11
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 260,
+    "gap": 0
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 76,
+    "gap": 1
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 89,
+    "gap": 4
+   }
+  ],
+  "pdftex": [
+   1,
+   2,
+   2,
+   3
+  ]
+ },
+ {
+  "id": 374,
+  "total": 3,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.7",
+  "botfrac": "0.5",
+  "textfrac": "0.3",
+  "fpfrac": "0.35",
+  "fpsep": 4,
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 146,
+    "gap": 15
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 117,
+    "gap": 5
+   },
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 221,
+    "gap": 1
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 298,
+    "gap": 5
+   }
+  ],
+  "pdftex": [
+   1,
+   2,
+   2,
+   4
+  ]
+ },
+ {
+  "id": 375,
+  "total": 1,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.9",
+  "botfrac": "0.3",
+  "textfrac": "0.2",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 87,
+    "gap": 7
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 152,
+    "gap": 4
+   },
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 204,
+    "gap": 5
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 198,
+    "gap": 6
+   }
+  ],
+  "pdftex": [
+   3,
+   4,
+   2,
+   3
+  ]
+ },
+ {
+  "id": 376,
+  "total": 3,
+  "top": 2,
+  "bot": 1,
+  "topfrac": "0.5",
+  "botfrac": "0.5",
+  "textfrac": "0.3",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 66,
+    "gap": 31
+   },
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 214,
+    "gap": 7
+   }
+  ],
+  "pdftex": [
+   2,
+   2
+  ]
+ },
+ {
+  "id": 377,
+  "total": 4,
+  "top": 2,
+  "bot": 1,
+  "topfrac": "0.7",
+  "botfrac": "0.3",
+  "textfrac": "0.2",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 285,
+    "gap": 25
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 257,
+    "gap": 4
+   }
+  ],
+  "pdftex": [
+   8,
+   2
+  ]
+ },
+ {
+  "id": 378,
+  "total": 4,
+  "top": 1,
+  "bot": 1,
+  "topfrac": "0.5",
+  "botfrac": "0.5",
+  "textfrac": "0.2",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 253,
+    "gap": 12
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 116,
+    "gap": 5
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 64,
+    "gap": 3
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 121,
+    "gap": 1
+   }
+  ],
+  "pdftex": [
+   7,
+   7,
+   8,
+   8
+  ]
+ },
+ {
+  "id": 379,
+  "total": 1,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.7",
+  "botfrac": "0.3",
+  "textfrac": "0.3",
+  "fpfrac": "0.65",
+  "fpsep": 30,
+  "floats": [
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 106,
+    "gap": 23
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 154,
+    "gap": 2
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 295,
+    "gap": 6
+   }
+  ],
+  "pdftex": [
+   3,
+   8,
+   2
+  ]
+ },
+ {
+  "id": 380,
+  "total": 1,
+  "top": 2,
+  "bot": 1,
+  "topfrac": "0.9",
+  "botfrac": "0.3",
+  "textfrac": "0.1",
+  "fpfrac": "0.8",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 122,
+    "gap": 14
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 69,
+    "gap": 5
+   }
+  ],
+  "pdftex": [
+   7,
+   1
+  ]
+ },
+ {
+  "id": 381,
+  "total": 3,
+  "top": 2,
+  "bot": 2,
+  "topfrac": "0.9",
+  "botfrac": "0.5",
+  "textfrac": "0.1",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 164,
+    "gap": 27
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 117,
+    "gap": 3
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 208,
+    "gap": 0
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 250,
+    "gap": 4
+   }
+  ],
+  "pdftex": [
+   2,
+   3,
+   3,
+   4
+  ]
+ },
+ {
+  "id": 382,
+  "total": 4,
+  "top": 1,
+  "bot": 1,
+  "topfrac": "0.5",
+  "botfrac": "0.5",
+  "textfrac": "0.1",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 164,
+    "gap": 29
+   },
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 93,
+    "gap": 4
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 179,
+    "gap": 2
+   },
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 76,
+    "gap": 4
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 70,
+    "gap": 2
+   }
+  ],
+  "pdftex": [
+   2,
+   2,
+   3,
+   3,
+   3
+  ]
+ },
+ {
+  "id": 383,
+  "total": 2,
+  "top": 1,
+  "bot": 1,
+  "topfrac": "0.7",
+  "botfrac": "0.3",
+  "textfrac": "0.1",
+  "fpsep": 30,
+  "floats": [
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 86,
+    "gap": 21
+   },
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 261,
+    "gap": 2
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 104,
+    "gap": 5
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 291,
+    "gap": 2
+   }
+  ],
+  "pdftex": [
+   2,
+   2,
+   8,
+   9
+  ]
+ },
+ {
+  "id": 384,
+  "total": 3,
+  "top": 1,
+  "bot": 1,
+  "topfrac": "0.9",
+  "botfrac": "0.5",
+  "textfrac": "0.1",
+  "fpfrac": "0.5",
+  "fpsep": 30,
+  "floats": [
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 78,
+    "gap": 8
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 206,
+    "gap": 0
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 223,
+    "gap": 0
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 286,
+    "gap": 1
+   }
+  ],
+  "pdftex": [
+   1,
+   2,
+   3,
+   4
+  ]
+ },
+ {
+  "id": 385,
+  "total": 3,
+  "top": 2,
+  "bot": 2,
+  "topfrac": "0.9",
+  "botfrac": "0.3",
+  "textfrac": "0.1",
+  "fpfrac": "0.5",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 247,
+    "gap": 12
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 275,
+    "gap": 4
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 265,
+    "gap": 6
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 297,
+    "gap": 0
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 104,
+    "gap": 4
+   },
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 130,
+    "gap": 4
+   }
+  ],
+  "pdftex": [
+   3,
+   4,
+   2,
+   5,
+   2,
+   6
+  ]
+ },
+ {
+  "id": 386,
+  "total": 1,
+  "top": 2,
+  "bot": 2,
+  "topfrac": "0.9",
+  "botfrac": "0.3",
+  "textfrac": "0.2",
+  "fpsep": 30,
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 266,
+    "gap": 28
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 280,
+    "gap": 3
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 182,
+    "gap": 6
+   }
+  ],
+  "pdftex": [
+   2,
+   3,
+   4
+  ]
+ },
+ {
+  "id": 387,
+  "total": 2,
+  "top": 2,
+  "bot": 2,
+  "topfrac": "0.7",
+  "botfrac": "0.3",
+  "textfrac": "0.1",
+  "fpfrac": "0.5",
+  "fpsep": 4,
+  "floats": [
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 271,
+    "gap": 12
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 162,
+    "gap": 5
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 225,
+    "gap": 0
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 255,
+    "gap": 2
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 102,
+    "gap": 5
+   }
+  ],
+  "pdftex": [
+   2,
+   1,
+   3,
+   4,
+   5
+  ]
+ },
+ {
+  "id": 388,
+  "total": 1,
+  "top": 2,
+  "bot": 1,
+  "topfrac": "0.5",
+  "botfrac": "0.5",
+  "textfrac": "0.1",
+  "fpfrac": "0.65",
+  "fpsep": 4,
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 84,
+    "gap": 10
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 125,
+    "gap": 3
+   }
+  ],
+  "pdftex": [
+   1,
+   7
+  ]
+ },
+ {
+  "id": 389,
+  "total": 1,
+  "top": 2,
+  "bot": 2,
+  "topfrac": "0.9",
+  "botfrac": "0.3",
+  "textfrac": "0.2",
+  "fpfrac": "0.8",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 291,
+    "gap": 24
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 261,
+    "gap": 1
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 213,
+    "gap": 1
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 262,
+    "gap": 3
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 297,
+    "gap": 3
+   }
+  ],
+  "pdftex": [
+   7,
+   8,
+   9,
+   10,
+   11
+  ]
+ },
+ {
+  "id": 390,
+  "total": 1,
+  "top": 2,
+  "bot": 2,
+  "topfrac": "0.5",
+  "botfrac": "0.5",
+  "textfrac": "0.2",
+  "fpfrac": "0.8",
+  "fpsep": 30,
+  "floats": [
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 142,
+    "gap": 30
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 61,
+    "gap": 2
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 81,
+    "gap": 6
+   }
+  ],
+  "pdftex": [
+   2,
+   3,
+   8
+  ]
+ },
+ {
+  "id": 391,
+  "total": 2,
+  "top": 2,
+  "bot": 2,
+  "topfrac": "0.9",
+  "botfrac": "0.5",
+  "textfrac": "0.1",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 63,
+    "gap": 33
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 124,
+    "gap": 2
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 203,
+    "gap": 2
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 176,
+    "gap": 4
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 141,
+    "gap": 3
+   }
+  ],
+  "pdftex": [
+   2,
+   3,
+   3,
+   9,
+   2
+  ]
+ },
+ {
+  "id": 392,
+  "total": 1,
+  "top": 1,
+  "bot": 1,
+  "topfrac": "0.7",
+  "botfrac": "0.3",
+  "textfrac": "0.1",
+  "fpfrac": "0.65",
+  "fpsep": 20,
+  "floats": [
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 291,
+    "gap": 28
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 190,
+    "gap": 2
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 147,
+    "gap": 1
+   }
+  ],
+  "pdftex": [
+   2,
+   3,
+   3
+  ]
+ },
+ {
+  "id": 393,
+  "total": 2,
+  "top": 2,
+  "bot": 1,
+  "topfrac": "0.5",
+  "botfrac": "0.5",
+  "textfrac": "0.1",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 215,
+    "gap": 33
+   },
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 218,
+    "gap": 2
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 231,
+    "gap": 1
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 111,
+    "gap": 4
+   }
+  ],
+  "pdftex": [
+   2,
+   9,
+   4,
+   4
+  ]
+ },
+ {
+  "id": 394,
+  "total": 4,
+  "top": 2,
+  "bot": 2,
+  "topfrac": "0.9",
+  "botfrac": "0.5",
+  "textfrac": "0.3",
+  "fpfrac": "0.65",
+  "fpsep": 4,
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 91,
+    "gap": 8
+   },
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 230,
+    "gap": 4
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 294,
+    "gap": 6
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 212,
+    "gap": 4
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 156,
+    "gap": 6
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 286,
+    "gap": 5
+   }
+  ],
+  "pdftex": [
+   1,
+   2,
+   3,
+   4,
+   4,
+   5
+  ]
+ },
+ {
+  "id": 395,
+  "total": 4,
+  "top": 2,
+  "bot": 1,
+  "topfrac": "0.5",
+  "botfrac": "0.3",
+  "textfrac": "0.2",
+  "fpfrac": "0.65",
+  "fpsep": 30,
+  "floats": [
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 297,
+    "gap": 32
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 283,
+    "gap": 4
+   },
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 255,
+    "gap": 6
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 95,
+    "gap": 3
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 150,
+    "gap": 0
+   }
+  ],
+  "pdftex": [
+   2,
+   4,
+   9,
+   9,
+   10
+  ]
+ },
+ {
+  "id": 396,
+  "total": 1,
+  "top": 1,
+  "bot": 1,
+  "topfrac": "0.9",
+  "botfrac": "0.3",
+  "textfrac": "0.2",
+  "fpfrac": "0.8",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 259,
+    "gap": 13
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 80,
+    "gap": 7
+   },
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 209,
+    "gap": 3
+   },
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 291,
+    "gap": 2
+   }
+  ],
+  "pdftex": [
+   2,
+   2,
+   3,
+   4
+  ]
+ },
+ {
+  "id": 397,
+  "total": 4,
+  "top": 2,
+  "bot": 1,
+  "topfrac": "0.7",
+  "botfrac": "0.5",
+  "textfrac": "0.3",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 75,
+    "gap": 20
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 160,
+    "gap": 0
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 216,
+    "gap": 0
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 276,
+    "gap": 2
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 76,
+    "gap": 5
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 287,
+    "gap": 3
+   }
+  ],
+  "pdftex": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6
+  ]
+ },
+ {
+  "id": 398,
+  "total": 4,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.7",
+  "botfrac": "0.5",
+  "textfrac": "0.3",
+  "fpfrac": "0.8",
+  "fpsep": 4,
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 161,
+    "gap": 27
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 170,
+    "gap": 2
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 108,
+    "gap": 3
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 293,
+    "gap": 0
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 186,
+    "gap": 1
+   }
+  ],
+  "pdftex": [
+   2,
+   2,
+   8,
+   9,
+   10
+  ]
+ },
+ {
+  "id": 399,
+  "total": 1,
+  "top": 1,
+  "bot": 1,
+  "topfrac": "0.9",
+  "botfrac": "0.3",
+  "textfrac": "0.2",
+  "fpfrac": "0.65",
+  "fpsep": 30,
+  "floats": [
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 231,
+    "gap": 26
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 154,
+    "gap": 2
+   }
+  ],
+  "pdftex": [
+   2,
+   3
+  ]
+ },
+ {
+  "id": 400,
+  "total": 1,
+  "top": 2,
+  "bot": 2,
+  "topfrac": "0.5",
+  "botfrac": "0.3",
+  "textfrac": "0.3",
+  "fpfrac": "0.5",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 175,
+    "gap": 18
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 87,
+    "gap": 4
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 206,
+    "gap": 3
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 223,
+    "gap": 6
+   }
+  ],
+  "pdftex": [
+   2,
+   2,
+   3,
+   4
+  ]
+ },
+ {
+  "id": 401,
+  "total": 3,
+  "top": 2,
+  "bot": 2,
+  "topfrac": "0.9",
+  "botfrac": "0.3",
+  "textfrac": "0.1",
+  "fpfrac": "0.8",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 186,
+    "gap": 10
+   },
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 146,
+    "gap": 1
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 288,
+    "gap": 6
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 193,
+    "gap": 1
+   }
+  ],
+  "pdftex": [
+   2,
+   1,
+   3,
+   2
+  ]
+ },
+ {
+  "id": 402,
+  "total": 3,
+  "top": 1,
+  "bot": 1,
+  "topfrac": "0.9",
+  "botfrac": "0.5",
+  "textfrac": "0.3",
+  "fpfrac": "0.8",
+  "fpsep": 4,
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 131,
+    "gap": 16
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 283,
+    "gap": 1
+   },
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 285,
+    "gap": 5
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 299,
+    "gap": 1
+   }
+  ],
+  "pdftex": [
+   1,
+   7,
+   8,
+   9
+  ]
+ },
+ {
+  "id": 403,
+  "total": 4,
+  "top": 2,
+  "bot": 2,
+  "topfrac": "0.9",
+  "botfrac": "0.3",
+  "textfrac": "0.2",
+  "fpsep": 20,
+  "floats": [
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 257,
+    "gap": 25
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 202,
+    "gap": 0
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 67,
+    "gap": 3
+   }
+  ],
+  "pdftex": [
+   2,
+   3,
+   3
+  ]
+ },
+ {
+  "id": 404,
+  "total": 1,
+  "top": 2,
+  "bot": 1,
+  "topfrac": "0.9",
+  "botfrac": "0.5",
+  "textfrac": "0.1",
+  "fpsep": 4,
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 263,
+    "gap": 31
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 175,
+    "gap": 2
+   }
+  ],
+  "pdftex": [
+   2,
+   3
+  ]
+ },
+ {
+  "id": 405,
+  "total": 1,
+  "top": 1,
+  "bot": 1,
+  "topfrac": "0.7",
+  "botfrac": "0.5",
+  "textfrac": "0.1",
+  "fpfrac": "0.35",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 116,
+    "gap": 19
+   },
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 261,
+    "gap": 0
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 259,
+    "gap": 4
+   }
+  ],
+  "pdftex": [
+   1,
+   2,
+   4
+  ]
+ },
+ {
+  "id": 406,
+  "total": 1,
+  "top": 2,
+  "bot": 1,
+  "topfrac": "0.5",
+  "botfrac": "0.5",
+  "textfrac": "0.1",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 140,
+    "gap": 27
+   },
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 62,
+    "gap": 0
+   }
+  ],
+  "pdftex": [
+   2,
+   3
+  ]
+ },
+ {
+  "id": 407,
+  "total": 3,
+  "top": 1,
+  "bot": 1,
+  "topfrac": "0.7",
+  "botfrac": "0.5",
+  "textfrac": "0.2",
+  "fpfrac": "0.65",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 144,
+    "gap": 12
+   },
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 154,
+    "gap": 1
+   },
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 64,
+    "gap": 0
+   }
+  ],
+  "pdftex": [
+   1,
+   2,
+   2
+  ]
+ },
+ {
+  "id": 408,
+  "total": 3,
+  "top": 2,
+  "bot": 1,
+  "topfrac": "0.5",
+  "botfrac": "0.5",
+  "textfrac": "0.2",
+  "fpfrac": "0.35",
+  "fpsep": 30,
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 132,
+    "gap": 5
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 156,
+    "gap": 4
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 232,
+    "gap": 7
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 85,
+    "gap": 7
+   }
+  ],
+  "pdftex": [
+   7,
+   7,
+   8,
+   8
+  ]
+ },
+ {
+  "id": 409,
+  "total": 3,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.7",
+  "botfrac": "0.3",
+  "textfrac": "0.3",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 129,
+    "gap": 20
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 151,
+    "gap": 3
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 92,
+    "gap": 6
+   }
+  ],
+  "pdftex": [
+   1,
+   3,
+   3
+  ]
+ },
+ {
+  "id": 410,
+  "total": 2,
+  "top": 1,
+  "bot": 1,
+  "topfrac": "0.7",
+  "botfrac": "0.3",
+  "textfrac": "0.3",
+  "fpfrac": "0.8",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 267,
+    "gap": 28
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 156,
+    "gap": 5
+   }
+  ],
+  "pdftex": [
+   7,
+   8
+  ]
+ },
+ {
+  "id": 411,
+  "total": 3,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.9",
+  "botfrac": "0.5",
+  "textfrac": "0.1",
+  "fpfrac": "0.35",
+  "fpsep": 4,
+  "floats": [
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 101,
+    "gap": 18
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 200,
+    "gap": 3
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 67,
+    "gap": 4
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 281,
+    "gap": 7
+   }
+  ],
+  "pdftex": [
+   1,
+   2,
+   4,
+   4
+  ]
+ },
+ {
+  "id": 412,
+  "total": 1,
+  "top": 2,
+  "bot": 2,
+  "topfrac": "0.9",
+  "botfrac": "0.3",
+  "textfrac": "0.1",
+  "fpfrac": "0.5",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 298,
+    "gap": 28
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 245,
+    "gap": 7
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 96,
+    "gap": 2
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 186,
+    "gap": 3
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 279,
+    "gap": 3
+   }
+  ],
+  "pdftex": [
+   2,
+   3,
+   4,
+   4,
+   5
+  ]
+ },
+ {
+  "id": 413,
+  "total": 4,
+  "top": 2,
+  "bot": 1,
+  "topfrac": "0.9",
+  "botfrac": "0.3",
+  "textfrac": "0.2",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 180,
+    "gap": 30
+   },
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 205,
+    "gap": 3
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 261,
+    "gap": 5
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 132,
+    "gap": 2
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 133,
+    "gap": 0
+   },
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 231,
+    "gap": 3
+   }
+  ],
+  "pdftex": [
+   2,
+   2,
+   4,
+   5,
+   5,
+   3
+  ]
+ },
+ {
+  "id": 414,
+  "total": 4,
+  "top": 2,
+  "bot": 1,
+  "topfrac": "0.9",
+  "botfrac": "0.3",
+  "textfrac": "0.1",
+  "fpfrac": "0.8",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 237,
+    "gap": 23
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 204,
+    "gap": 1
+   },
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 177,
+    "gap": 6
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 236,
+    "gap": 1
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 179,
+    "gap": 2
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 166,
+    "gap": 6
+   }
+  ],
+  "pdftex": [
+   2,
+   3,
+   3,
+   9,
+   10,
+   10
+  ]
+ },
+ {
+  "id": 415,
+  "total": 4,
+  "top": 1,
+  "bot": 1,
+  "topfrac": "0.9",
+  "botfrac": "0.5",
+  "textfrac": "0.1",
+  "fpfrac": "0.65",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 197,
+    "gap": 6
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 67,
+    "gap": 5
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 207,
+    "gap": 4
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 75,
+    "gap": 5
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 114,
+    "gap": 2
+   }
+  ],
+  "pdftex": [
+   1,
+   2,
+   2,
+   3,
+   8
+  ]
+ },
+ {
+  "id": 416,
+  "total": 1,
+  "top": 1,
+  "bot": 1,
+  "topfrac": "0.9",
+  "botfrac": "0.5",
+  "textfrac": "0.3",
+  "fpfrac": "0.35",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 117,
+    "gap": 21
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 105,
+    "gap": 3
+   }
+  ],
+  "pdftex": [
+   2,
+   2
+  ]
+ },
+ {
+  "id": 417,
+  "total": 2,
+  "top": 2,
+  "bot": 2,
+  "topfrac": "0.7",
+  "botfrac": "0.5",
+  "textfrac": "0.2",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 241,
+    "gap": 29
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 180,
+    "gap": 0
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 287,
+    "gap": 0
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 257,
+    "gap": 1
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 139,
+    "gap": 2
+   },
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 112,
+    "gap": 1
+   }
+  ],
+  "pdftex": [
+   2,
+   3,
+   4,
+   5,
+   3,
+   5
+  ]
+ },
+ {
+  "id": 418,
+  "total": 4,
+  "top": 1,
+  "bot": 1,
+  "topfrac": "0.7",
+  "botfrac": "0.3",
+  "textfrac": "0.1",
+  "fpfrac": "0.5",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 278,
+    "gap": 32
+   },
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 212,
+    "gap": 3
+   },
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 243,
+    "gap": 4
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 120,
+    "gap": 3
+   },
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 205,
+    "gap": 3
+   }
+  ],
+  "pdftex": [
+   2,
+   3,
+   4,
+   4,
+   5
+  ]
+ },
+ {
+  "id": 419,
+  "total": 3,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.7",
+  "botfrac": "0.3",
+  "textfrac": "0.3",
+  "fpfrac": "0.35",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 75,
+    "gap": 34
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 285,
+    "gap": 4
+   }
+  ],
+  "pdftex": [
+   2,
+   3
+  ]
+ },
+ {
+  "id": 420,
+  "total": 4,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.5",
+  "botfrac": "0.5",
+  "textfrac": "0.2",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 102,
+    "gap": 14
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 97,
+    "gap": 5
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 293,
+    "gap": 4
+   },
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 168,
+    "gap": 5
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 123,
+    "gap": 2
+   }
+  ],
+  "pdftex": [
+   1,
+   2,
+   2,
+   3,
+   9
+  ]
+ },
+ {
+  "id": 421,
+  "total": 1,
+  "top": 1,
+  "bot": 1,
+  "topfrac": "0.7",
+  "botfrac": "0.5",
+  "textfrac": "0.3",
+  "fpfrac": "0.65",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 101,
+    "gap": 22
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 141,
+    "gap": 1
+   },
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 197,
+    "gap": 5
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 235,
+    "gap": 1
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 174,
+    "gap": 3
+   }
+  ],
+  "pdftex": [
+   1,
+   2,
+   3,
+   8,
+   9
+  ]
+ },
+ {
+  "id": 422,
+  "total": 2,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.9",
+  "botfrac": "0.3",
+  "textfrac": "0.2",
+  "fpfrac": "0.65",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 109,
+    "gap": 22
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 169,
+    "gap": 3
+   },
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 278,
+    "gap": 0
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 299,
+    "gap": 6
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 103,
+    "gap": 2
+   }
+  ],
+  "pdftex": [
+   2,
+   2,
+   3,
+   4,
+   10
+  ]
+ },
+ {
+  "id": 423,
+  "total": 4,
+  "top": 1,
+  "bot": 1,
+  "topfrac": "0.9",
+  "botfrac": "0.5",
+  "textfrac": "0.3",
+  "fpsep": 20,
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 88,
+    "gap": 10
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 162,
+    "gap": 0
+   },
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 70,
+    "gap": 0
+   }
+  ],
+  "pdftex": [
+   1,
+   2,
+   2
+  ]
+ },
+ {
+  "id": 424,
+  "total": 1,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.9",
+  "botfrac": "0.5",
+  "textfrac": "0.2",
+  "fpfrac": "0.8",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 83,
+    "gap": 17
+   },
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 240,
+    "gap": 3
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 111,
+    "gap": 2
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 220,
+    "gap": 1
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 169,
+    "gap": 1
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 280,
+    "gap": 5
+   }
+  ],
+  "pdftex": [
+   1,
+   2,
+   3,
+   3,
+   9,
+   10
+  ]
+ },
+ {
+  "id": 425,
+  "total": 3,
+  "top": 1,
+  "bot": 1,
+  "topfrac": "0.7",
+  "botfrac": "0.5",
+  "textfrac": "0.1",
+  "fpsep": 30,
+  "floats": [
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 204,
+    "gap": 17
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 253,
+    "gap": 0
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 251,
+    "gap": 0
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 229,
+    "gap": 2
+   }
+  ],
+  "pdftex": [
+   2,
+   3,
+   4,
+   5
+  ]
+ },
+ {
+  "id": 426,
+  "total": 2,
+  "top": 2,
+  "bot": 2,
+  "topfrac": "0.9",
+  "botfrac": "0.3",
+  "textfrac": "0.1",
+  "fpfrac": "0.35",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 217,
+    "gap": 11
+   },
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 298,
+    "gap": 7
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 279,
+    "gap": 3
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 206,
+    "gap": 0
+   }
+  ],
+  "pdftex": [
+   1,
+   2,
+   4,
+   5
+  ]
+ },
+ {
+  "id": 427,
+  "total": 4,
+  "top": 2,
+  "bot": 1,
+  "topfrac": "0.9",
+  "botfrac": "0.5",
+  "textfrac": "0.2",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 212,
+    "gap": 16
+   },
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 217,
+    "gap": 0
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 171,
+    "gap": 4
+   }
+  ],
+  "pdftex": [
+   2,
+   3,
+   2
+  ]
+ },
+ {
+  "id": 428,
+  "total": 4,
+  "top": 2,
+  "bot": 1,
+  "topfrac": "0.7",
+  "botfrac": "0.3",
+  "textfrac": "0.2",
+  "fpfrac": "0.65",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 207,
+    "gap": 30
+   },
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 215,
+    "gap": 7
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 282,
+    "gap": 5
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 173,
+    "gap": 1
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 298,
+    "gap": 6
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 252,
+    "gap": 5
+   }
+  ],
+  "pdftex": [
+   2,
+   4,
+   3,
+   6,
+   5,
+   7
+  ]
+ },
+ {
+  "id": 429,
+  "total": 2,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.9",
+  "botfrac": "0.3",
+  "textfrac": "0.3",
+  "fpfrac": "0.8",
+  "fpsep": 4,
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 267,
+    "gap": 19
+   },
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 237,
+    "gap": 3
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 246,
+    "gap": 1
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 299,
+    "gap": 0
+   },
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 148,
+    "gap": 2
+   }
+  ],
+  "pdftex": [
+   7,
+   8,
+   9,
+   10,
+   9
+  ]
+ },
+ {
+  "id": 430,
+  "total": 4,
+  "top": 1,
+  "bot": 1,
+  "topfrac": "0.9",
+  "botfrac": "0.5",
+  "textfrac": "0.2",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 213,
+    "gap": 19
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 111,
+    "gap": 4
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 152,
+    "gap": 1
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 203,
+    "gap": 5
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 148,
+    "gap": 1
+   }
+  ],
+  "pdftex": [
+   2,
+   2,
+   3,
+   3,
+   4
+  ]
+ },
+ {
+  "id": 431,
+  "total": 4,
+  "top": 1,
+  "bot": 1,
+  "topfrac": "0.5",
+  "botfrac": "0.3",
+  "textfrac": "0.3",
+  "fpfrac": "0.35",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 160,
+    "gap": 24
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 191,
+    "gap": 6
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 105,
+    "gap": 6
+   }
+  ],
+  "pdftex": [
+   2,
+   3,
+   9
+  ]
+ },
+ {
+  "id": 432,
+  "total": 1,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.9",
+  "botfrac": "0.3",
+  "textfrac": "0.3",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 259,
+    "gap": 12
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 237,
+    "gap": 7
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 270,
+    "gap": 4
+   },
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 135,
+    "gap": 5
+   }
+  ],
+  "pdftex": [
+   2,
+   3,
+   9,
+   3
+  ]
+ },
+ {
+  "id": 433,
+  "total": 4,
+  "top": 2,
+  "bot": 2,
+  "topfrac": "0.5",
+  "botfrac": "0.5",
+  "textfrac": "0.1",
+  "fpfrac": "0.35",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 193,
+    "gap": 9
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 243,
+    "gap": 7
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 244,
+    "gap": 4
+   }
+  ],
+  "pdftex": [
+   2,
+   3,
+   4
+  ]
+ },
+ {
+  "id": 434,
+  "total": 1,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.5",
+  "botfrac": "0.3",
+  "textfrac": "0.1",
+  "fpfrac": "0.5",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 227,
+    "gap": 6
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 179,
+    "gap": 0
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 205,
+    "gap": 3
+   }
+  ],
+  "pdftex": [
+   2,
+   3,
+   3
+  ]
+ },
+ {
+  "id": 435,
+  "total": 2,
+  "top": 2,
+  "bot": 2,
+  "topfrac": "0.7",
+  "botfrac": "0.3",
+  "textfrac": "0.1",
+  "fpfrac": "0.8",
+  "fpsep": 4,
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 247,
+    "gap": 34
+   },
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 265,
+    "gap": 3
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 266,
+    "gap": 5
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 172,
+    "gap": 0
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 115,
+    "gap": 5
+   }
+  ],
+  "pdftex": [
+   2,
+   3,
+   9,
+   10,
+   10
+  ]
+ },
+ {
+  "id": 436,
+  "total": 2,
+  "top": 2,
+  "bot": 2,
+  "topfrac": "0.7",
+  "botfrac": "0.5",
+  "textfrac": "0.1",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 167,
+    "gap": 29
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 134,
+    "gap": 4
+   },
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 78,
+    "gap": 6
+   }
+  ],
+  "pdftex": [
+   2,
+   2,
+   3
+  ]
+ },
+ {
+  "id": 437,
+  "total": 3,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.7",
+  "botfrac": "0.3",
+  "textfrac": "0.2",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 255,
+    "gap": 14
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 64,
+    "gap": 5
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 268,
+    "gap": 0
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 292,
+    "gap": 3
+   }
+  ],
+  "pdftex": [
+   2,
+   1,
+   3,
+   4
+  ]
+ },
+ {
+  "id": 438,
+  "total": 4,
+  "top": 2,
+  "bot": 1,
+  "topfrac": "0.7",
+  "botfrac": "0.3",
+  "textfrac": "0.2",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 270,
+    "gap": 27
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 199,
+    "gap": 1
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 200,
+    "gap": 6
+   },
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 75,
+    "gap": 6
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 86,
+    "gap": 1
+   },
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 140,
+    "gap": 1
+   }
+  ],
+  "pdftex": [
+   2,
+   3,
+   4,
+   3,
+   4,
+   5
+  ]
+ },
+ {
+  "id": 439,
+  "total": 4,
+  "top": 2,
+  "bot": 1,
+  "topfrac": "0.5",
+  "botfrac": "0.5",
+  "textfrac": "0.3",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 190,
+    "gap": 12
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 152,
+    "gap": 1
+   },
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 137,
+    "gap": 3
+   }
+  ],
+  "pdftex": [
+   1,
+   2,
+   2
+  ]
+ },
+ {
+  "id": 440,
+  "total": 2,
+  "top": 2,
+  "bot": 2,
+  "topfrac": "0.5",
+  "botfrac": "0.3",
+  "textfrac": "0.3",
+  "fpfrac": "0.5",
+  "fpsep": 20,
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 250,
+    "gap": 31
+   },
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 158,
+    "gap": 4
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 245,
+    "gap": 4
+   },
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 160,
+    "gap": 0
+   }
+  ],
+  "pdftex": [
+   2,
+   3,
+   4,
+   5
+  ]
+ },
+ {
+  "id": 441,
+  "total": 4,
+  "top": 1,
+  "bot": 1,
+  "topfrac": "0.9",
+  "botfrac": "0.5",
+  "textfrac": "0.2",
+  "fpsep": 30,
+  "floats": [
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 78,
+    "gap": 14
+   },
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 125,
+    "gap": 2
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 177,
+    "gap": 0
+   }
+  ],
+  "pdftex": [
+   1,
+   2,
+   2
+  ]
+ },
+ {
+  "id": 442,
+  "total": 3,
+  "top": 2,
+  "bot": 2,
+  "topfrac": "0.5",
+  "botfrac": "0.3",
+  "textfrac": "0.1",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 63,
+    "gap": 29
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 119,
+    "gap": 7
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 92,
+    "gap": 4
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 298,
+    "gap": 5
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 143,
+    "gap": 1
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 249,
+    "gap": 7
+   }
+  ],
+  "pdftex": [
+   2,
+   2,
+   4,
+   3,
+   6,
+   5
+  ]
+ },
+ {
+  "id": 443,
+  "total": 4,
+  "top": 1,
+  "bot": 1,
+  "topfrac": "0.7",
+  "botfrac": "0.3",
+  "textfrac": "0.2",
+  "fpfrac": "0.65",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 255,
+    "gap": 14
+   },
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 122,
+    "gap": 6
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 170,
+    "gap": 4
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 119,
+    "gap": 2
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 205,
+    "gap": 6
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 254,
+    "gap": 7
+   }
+  ],
+  "pdftex": [
+   2,
+   3,
+   4,
+   3,
+   5,
+   10
+  ]
+ },
+ {
+  "id": 444,
+  "total": 2,
+  "top": 2,
+  "bot": 1,
+  "topfrac": "0.7",
+  "botfrac": "0.5",
+  "textfrac": "0.1",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 161,
+    "gap": 32
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 261,
+    "gap": 5
+   }
+  ],
+  "pdftex": [
+   2,
+   3
+  ]
+ },
+ {
+  "id": 445,
+  "total": 2,
+  "top": 2,
+  "bot": 2,
+  "topfrac": "0.9",
+  "botfrac": "0.5",
+  "textfrac": "0.1",
+  "fpfrac": "0.65",
+  "fpsep": 4,
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 238,
+    "gap": 14
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 180,
+    "gap": 6
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 126,
+    "gap": 5
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 137,
+    "gap": 2
+   }
+  ],
+  "pdftex": [
+   2,
+   3,
+   2,
+   3
+  ]
+ },
+ {
+  "id": 446,
+  "total": 1,
+  "top": 2,
+  "bot": 1,
+  "topfrac": "0.9",
+  "botfrac": "0.3",
+  "textfrac": "0.1",
+  "fpsep": 20,
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 227,
+    "gap": 7
+   },
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 194,
+    "gap": 5
+   }
+  ],
+  "pdftex": [
+   2,
+   1
+  ]
+ },
+ {
+  "id": 447,
+  "total": 2,
+  "top": 1,
+  "bot": 1,
+  "topfrac": "0.9",
+  "botfrac": "0.5",
+  "textfrac": "0.2",
+  "fpfrac": "0.5",
+  "fpsep": 30,
+  "floats": [
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 206,
+    "gap": 29
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 205,
+    "gap": 2
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 243,
+    "gap": 4
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 268,
+    "gap": 1
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 196,
+    "gap": 7
+   }
+  ],
+  "pdftex": [
+   2,
+   3,
+   4,
+   5,
+   11
+  ]
+ },
+ {
+  "id": 448,
+  "total": 2,
+  "top": 2,
+  "bot": 2,
+  "topfrac": "0.9",
+  "botfrac": "0.5",
+  "textfrac": "0.3",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 70,
+    "gap": 25
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 288,
+    "gap": 6
+   },
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 144,
+    "gap": 5
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 158,
+    "gap": 4
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 78,
+    "gap": 7
+   }
+  ],
+  "pdftex": [
+   2,
+   2,
+   3,
+   4,
+   4
+  ]
+ },
+ {
+  "id": 449,
+  "total": 2,
+  "top": 2,
+  "bot": 2,
+  "topfrac": "0.7",
+  "botfrac": "0.5",
+  "textfrac": "0.2",
+  "fpfrac": "0.65",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 287,
+    "gap": 6
+   },
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 84,
+    "gap": 1
+   }
+  ],
+  "pdftex": [
+   2,
+   1
+  ]
+ },
+ {
+  "id": 450,
+  "total": 4,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.9",
+  "botfrac": "0.5",
+  "textfrac": "0.1",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 257,
+    "gap": 24
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 283,
+    "gap": 7
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 166,
+    "gap": 3
+   }
+  ],
+  "pdftex": [
+   2,
+   3,
+   9
+  ]
+ },
+ {
+  "id": 451,
+  "total": 4,
+  "top": 2,
+  "bot": 1,
+  "topfrac": "0.7",
+  "botfrac": "0.3",
+  "textfrac": "0.3",
+  "fpfrac": "0.65",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 105,
+    "gap": 19
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 132,
+    "gap": 0
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 108,
+    "gap": 7
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 272,
+    "gap": 4
+   },
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 255,
+    "gap": 4
+   }
+  ],
+  "pdftex": [
+   2,
+   2,
+   2,
+   8,
+   9
+  ]
+ },
+ {
+  "id": 452,
+  "total": 1,
+  "top": 2,
+  "bot": 2,
+  "topfrac": "0.7",
+  "botfrac": "0.3",
+  "textfrac": "0.3",
+  "fpfrac": "0.8",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 200,
+    "gap": 19
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 71,
+    "gap": 5
+   }
+  ],
+  "pdftex": [
+   7,
+   1
+  ]
+ },
+ {
+  "id": 453,
+  "total": 2,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.9",
+  "botfrac": "0.3",
+  "textfrac": "0.1",
+  "fpsep": 30,
+  "floats": [
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 286,
+    "gap": 27
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 89,
+    "gap": 0
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 95,
+    "gap": 6
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 91,
+    "gap": 1
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 247,
+    "gap": 3
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 170,
+    "gap": 3
+   }
+  ],
+  "pdftex": [
+   2,
+   3,
+   3,
+   4,
+   5,
+   6
+  ]
+ },
+ {
+  "id": 454,
+  "total": 4,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.7",
+  "botfrac": "0.5",
+  "textfrac": "0.3",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 265,
+    "gap": 30
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 179,
+    "gap": 0
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 260,
+    "gap": 4
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 152,
+    "gap": 1
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 221,
+    "gap": 7
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 158,
+    "gap": 1
+   }
+  ],
+  "pdftex": [
+   2,
+   3,
+   10,
+   11,
+   4,
+   4
+  ]
+ },
+ {
+  "id": 455,
+  "total": 3,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.5",
+  "botfrac": "0.5",
+  "textfrac": "0.1",
+  "fpsep": 30,
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 193,
+    "gap": 23
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 250,
+    "gap": 1
+   }
+  ],
+  "pdftex": [
+   8,
+   2
+  ]
+ },
+ {
+  "id": 456,
+  "total": 2,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.5",
+  "botfrac": "0.3",
+  "textfrac": "0.3",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 142,
+    "gap": 10
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 133,
+    "gap": 6
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 263,
+    "gap": 1
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 85,
+    "gap": 4
+   },
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 228,
+    "gap": 6
+   }
+  ],
+  "pdftex": [
+   1,
+   3,
+   2,
+   3,
+   9
+  ]
+ },
+ {
+  "id": 457,
+  "total": 1,
+  "top": 1,
+  "bot": 1,
+  "topfrac": "0.5",
+  "botfrac": "0.5",
+  "textfrac": "0.2",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 204,
+    "gap": 14
+   },
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 234,
+    "gap": 7
+   }
+  ],
+  "pdftex": [
+   1,
+   2
+  ]
+ },
+ {
+  "id": 458,
+  "total": 1,
+  "top": 1,
+  "bot": 1,
+  "topfrac": "0.9",
+  "botfrac": "0.3",
+  "textfrac": "0.3",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 187,
+    "gap": 27
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 255,
+    "gap": 4
+   },
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 191,
+    "gap": 5
+   }
+  ],
+  "pdftex": [
+   9,
+   2,
+   3
+  ]
+ },
+ {
+  "id": 459,
+  "total": 1,
+  "top": 2,
+  "bot": 1,
+  "topfrac": "0.9",
+  "botfrac": "0.5",
+  "textfrac": "0.1",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 212,
+    "gap": 11
+   },
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 66,
+    "gap": 5
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 141,
+    "gap": 6
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 175,
+    "gap": 4
+   },
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 234,
+    "gap": 4
+   }
+  ],
+  "pdftex": [
+   2,
+   1,
+   2,
+   3,
+   4
+  ]
+ },
+ {
+  "id": 460,
+  "total": 3,
+  "top": 1,
+  "bot": 1,
+  "topfrac": "0.5",
+  "botfrac": "0.3",
+  "textfrac": "0.3",
+  "fpsep": 4,
+  "floats": [
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 61,
+    "gap": 9
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 241,
+    "gap": 7
+   },
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 168,
+    "gap": 4
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 234,
+    "gap": 5
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 264,
+    "gap": 6
+   },
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 292,
+    "gap": 5
+   }
+  ],
+  "pdftex": [
+   2,
+   2,
+   3,
+   10,
+   11,
+   4
+  ]
+ },
+ {
+  "id": 461,
+  "total": 1,
+  "top": 2,
+  "bot": 2,
+  "topfrac": "0.7",
+  "botfrac": "0.5",
+  "textfrac": "0.3",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 194,
+    "gap": 20
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 168,
+    "gap": 7
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 265,
+    "gap": 0
+   }
+  ],
+  "pdftex": [
+   7,
+   7,
+   8
+  ]
+ },
+ {
+  "id": 462,
+  "total": 1,
+  "top": 2,
+  "bot": 2,
+  "topfrac": "0.7",
+  "botfrac": "0.5",
+  "textfrac": "0.1",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 278,
+    "gap": 23
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 259,
+    "gap": 1
+   },
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 158,
+    "gap": 1
+   },
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 66,
+    "gap": 6
+   },
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 82,
+    "gap": 2
+   }
+  ],
+  "pdftex": [
+   2,
+   3,
+   4,
+   5,
+   6
+  ]
+ },
+ {
+  "id": 463,
+  "total": 4,
+  "top": 2,
+  "bot": 2,
+  "topfrac": "0.7",
+  "botfrac": "0.3",
+  "textfrac": "0.3",
+  "fpfrac": "0.8",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 89,
+    "gap": 5
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 261,
+    "gap": 4
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 256,
+    "gap": 6
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 279,
+    "gap": 1
+   }
+  ],
+  "pdftex": [
+   2,
+   2,
+   8,
+   9
+  ]
+ },
+ {
+  "id": 464,
+  "total": 4,
+  "top": 2,
+  "bot": 1,
+  "topfrac": "0.7",
+  "botfrac": "0.3",
+  "textfrac": "0.2",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 217,
+    "gap": 23
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 152,
+    "gap": 1
+   }
+  ],
+  "pdftex": [
+   2,
+   2
+  ]
+ },
+ {
+  "id": 465,
+  "total": 1,
+  "top": 1,
+  "bot": 1,
+  "topfrac": "0.9",
+  "botfrac": "0.3",
+  "textfrac": "0.1",
+  "fpsep": 30,
+  "floats": [
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 89,
+    "gap": 20
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 241,
+    "gap": 6
+   }
+  ],
+  "pdftex": [
+   1,
+   2
+  ]
+ },
+ {
+  "id": 466,
+  "total": 2,
+  "top": 2,
+  "bot": 1,
+  "topfrac": "0.9",
+  "botfrac": "0.3",
+  "textfrac": "0.2",
+  "fpfrac": "0.8",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 144,
+    "gap": 27
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 179,
+    "gap": 7
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 140,
+    "gap": 4
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 153,
+    "gap": 7
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 148,
+    "gap": 6
+   }
+  ],
+  "pdftex": [
+   2,
+   8,
+   8,
+   9,
+   9
+  ]
+ },
+ {
+  "id": 467,
+  "total": 4,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.5",
+  "botfrac": "0.5",
+  "textfrac": "0.3",
+  "fpsep": 30,
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 69,
+    "gap": 23
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 192,
+    "gap": 2
+   }
+  ],
+  "pdftex": [
+   1,
+   7
+  ]
+ },
+ {
+  "id": 468,
+  "total": 2,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.9",
+  "botfrac": "0.3",
+  "textfrac": "0.3",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 289,
+    "gap": 18
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 282,
+    "gap": 7
+   },
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 179,
+    "gap": 6
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 99,
+    "gap": 7
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 188,
+    "gap": 6
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 295,
+    "gap": 2
+   }
+  ],
+  "pdftex": [
+   2,
+   3,
+   4,
+   5,
+   5,
+   6
+  ]
+ },
+ {
+  "id": 469,
+  "total": 2,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.5",
+  "botfrac": "0.5",
+  "textfrac": "0.1",
+  "fpfrac": "0.5",
+  "fpsep": 4,
+  "floats": [
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 273,
+    "gap": 31
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 259,
+    "gap": 2
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 76,
+    "gap": 7
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 269,
+    "gap": 7
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 290,
+    "gap": 7
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 142,
+    "gap": 5
+   }
+  ],
+  "pdftex": [
+   2,
+   3,
+   4,
+   5,
+   6,
+   12
+  ]
+ },
+ {
+  "id": 470,
+  "total": 1,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.7",
+  "botfrac": "0.5",
+  "textfrac": "0.1",
+  "fpfrac": "0.8",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 235,
+    "gap": 24
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 275,
+    "gap": 2
+   },
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 117,
+    "gap": 2
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 204,
+    "gap": 6
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 190,
+    "gap": 0
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 108,
+    "gap": 7
+   }
+  ],
+  "pdftex": [
+   4,
+   9,
+   9,
+   2,
+   3,
+   4
+  ]
+ },
+ {
+  "id": 471,
+  "total": 4,
+  "top": 2,
+  "bot": 1,
+  "topfrac": "0.9",
+  "botfrac": "0.5",
+  "textfrac": "0.3",
+  "fpfrac": "0.5",
+  "fpsep": 30,
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 188,
+    "gap": 28
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 252,
+    "gap": 0
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 150,
+    "gap": 3
+   },
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 205,
+    "gap": 4
+   },
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 70,
+    "gap": 7
+   }
+  ],
+  "pdftex": [
+   3,
+   2,
+   3,
+   4,
+   5
+  ]
+ },
+ {
+  "id": 472,
+  "total": 3,
+  "top": 1,
+  "bot": 1,
+  "topfrac": "0.5",
+  "botfrac": "0.5",
+  "textfrac": "0.2",
+  "fpfrac": "0.65",
+  "fpsep": 4,
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 130,
+    "gap": 34
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 126,
+    "gap": 0
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 122,
+    "gap": 6
+   }
+  ],
+  "pdftex": [
+   2,
+   8,
+   2
+  ]
+ },
+ {
+  "id": 473,
+  "total": 2,
+  "top": 2,
+  "bot": 1,
+  "topfrac": "0.5",
+  "botfrac": "0.3",
+  "textfrac": "0.1",
+  "fpfrac": "0.65",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 254,
+    "gap": 19
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 269,
+    "gap": 6
+   },
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 69,
+    "gap": 5
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 240,
+    "gap": 3
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 136,
+    "gap": 2
+   }
+  ],
+  "pdftex": [
+   9,
+   2,
+   9,
+   4,
+   4
+  ]
+ },
+ {
+  "id": 474,
+  "total": 4,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.9",
+  "botfrac": "0.3",
+  "textfrac": "0.2",
+  "fpfrac": "0.5",
+  "fpsep": 4,
+  "floats": [
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 265,
+    "gap": 8
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 258,
+    "gap": 4
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 233,
+    "gap": 5
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 72,
+    "gap": 2
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 166,
+    "gap": 7
+   }
+  ],
+  "pdftex": [
+   1,
+   3,
+   4,
+   2,
+   5
+  ]
+ },
+ {
+  "id": 475,
+  "total": 2,
+  "top": 1,
+  "bot": 1,
+  "topfrac": "0.9",
+  "botfrac": "0.5",
+  "textfrac": "0.2",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 287,
+    "gap": 25
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 223,
+    "gap": 7
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 156,
+    "gap": 7
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 199,
+    "gap": 1
+   }
+  ],
+  "pdftex": [
+   2,
+   3,
+   3,
+   4
+  ]
+ },
+ {
+  "id": 476,
+  "total": 3,
+  "top": 2,
+  "bot": 1,
+  "topfrac": "0.5",
+  "botfrac": "0.5",
+  "textfrac": "0.3",
+  "fpfrac": "0.8",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 253,
+    "gap": 23
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 168,
+    "gap": 4
+   },
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 159,
+    "gap": 5
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 84,
+    "gap": 5
+   }
+  ],
+  "pdftex": [
+   8,
+   9,
+   2,
+   9
+  ]
+ },
+ {
+  "id": 477,
+  "total": 3,
+  "top": 1,
+  "bot": 1,
+  "topfrac": "0.5",
+  "botfrac": "0.3",
+  "textfrac": "0.3",
+  "fpfrac": "0.65",
+  "fpsep": 4,
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 127,
+    "gap": 33
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 299,
+    "gap": 3
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 280,
+    "gap": 0
+   }
+  ],
+  "pdftex": [
+   2,
+   3,
+   4
+  ]
+ },
+ {
+  "id": 478,
+  "total": 2,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.7",
+  "botfrac": "0.3",
+  "textfrac": "0.2",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 271,
+    "gap": 12
+   },
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 211,
+    "gap": 0
+   },
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 145,
+    "gap": 5
+   },
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 277,
+    "gap": 2
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 233,
+    "gap": 3
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 207,
+    "gap": 7
+   }
+  ],
+  "pdftex": [
+   2,
+   1,
+   3,
+   4,
+   5,
+   6
+  ]
+ },
+ {
+  "id": 479,
+  "total": 2,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.5",
+  "botfrac": "0.5",
+  "textfrac": "0.3",
+  "fpfrac": "0.65",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 115,
+    "gap": 9
+   },
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 106,
+    "gap": 7
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 83,
+    "gap": 2
+   }
+  ],
+  "pdftex": [
+   1,
+   2,
+   2
+  ]
+ },
+ {
+  "id": 480,
+  "total": 4,
+  "top": 1,
+  "bot": 1,
+  "topfrac": "0.7",
+  "botfrac": "0.5",
+  "textfrac": "0.1",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 85,
+    "gap": 33
+   },
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 287,
+    "gap": 6
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 104,
+    "gap": 6
+   }
+  ],
+  "pdftex": [
+   2,
+   3,
+   3
+  ]
+ },
+ {
+  "id": 481,
+  "total": 3,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.5",
+  "botfrac": "0.3",
+  "textfrac": "0.3",
+  "fpfrac": "0.35",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 89,
+    "gap": 18
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 239,
+    "gap": 1
+   }
+  ],
+  "pdftex": [
+   2,
+   2
+  ]
+ },
+ {
+  "id": 482,
+  "total": 1,
+  "top": 2,
+  "bot": 2,
+  "topfrac": "0.7",
+  "botfrac": "0.5",
+  "textfrac": "0.2",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 143,
+    "gap": 15
+   },
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 109,
+    "gap": 4
+   }
+  ],
+  "pdftex": [
+   1,
+   2
+  ]
+ },
+ {
+  "id": 483,
+  "total": 4,
+  "top": 2,
+  "bot": 2,
+  "topfrac": "0.7",
+  "botfrac": "0.5",
+  "textfrac": "0.2",
+  "fpfrac": "0.35",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 224,
+    "gap": 15
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 79,
+    "gap": 1
+   }
+  ],
+  "pdftex": [
+   2,
+   2
+  ]
+ },
+ {
+  "id": 484,
+  "total": 1,
+  "top": 2,
+  "bot": 2,
+  "topfrac": "0.7",
+  "botfrac": "0.3",
+  "textfrac": "0.1",
+  "fpfrac": "0.65",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 142,
+    "gap": 28
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 118,
+    "gap": 5
+   }
+  ],
+  "pdftex": [
+   2,
+   2
+  ]
+ },
+ {
+  "id": 485,
+  "total": 2,
+  "top": 2,
+  "bot": 1,
+  "topfrac": "0.9",
+  "botfrac": "0.5",
+  "textfrac": "0.3",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 203,
+    "gap": 17
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 228,
+    "gap": 4
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 118,
+    "gap": 6
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 87,
+    "gap": 0
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 116,
+    "gap": 6
+   }
+  ],
+  "pdftex": [
+   2,
+   3,
+   4,
+   5,
+   5
+  ]
+ },
+ {
+  "id": 486,
+  "total": 1,
+  "top": 2,
+  "bot": 1,
+  "topfrac": "0.5",
+  "botfrac": "0.3",
+  "textfrac": "0.3",
+  "fpsep": 30,
+  "floats": [
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 234,
+    "gap": 33
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 177,
+    "gap": 1
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 76,
+    "gap": 6
+   },
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 96,
+    "gap": 1
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 97,
+    "gap": 6
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 289,
+    "gap": 7
+   }
+  ],
+  "pdftex": [
+   2,
+   3,
+   4,
+   5,
+   6,
+   7
+  ]
+ },
+ {
+  "id": 487,
+  "total": 1,
+  "top": 1,
+  "bot": 1,
+  "topfrac": "0.5",
+  "botfrac": "0.3",
+  "textfrac": "0.2",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 293,
+    "gap": 27
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 259,
+    "gap": 3
+   },
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 62,
+    "gap": 2
+   },
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 297,
+    "gap": 5
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 116,
+    "gap": 0
+   },
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 272,
+    "gap": 2
+   }
+  ],
+  "pdftex": [
+   2,
+   3,
+   3,
+   4,
+   5,
+   10
+  ]
+ },
+ {
+  "id": 488,
+  "total": 1,
+  "top": 1,
+  "bot": 1,
+  "topfrac": "0.9",
+  "botfrac": "0.3",
+  "textfrac": "0.2",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 87,
+    "gap": 22
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 175,
+    "gap": 4
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 226,
+    "gap": 6
+   },
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 101,
+    "gap": 0
+   }
+  ],
+  "pdftex": [
+   1,
+   2,
+   3,
+   3
+  ]
+ },
+ {
+  "id": 489,
+  "total": 1,
+  "top": 2,
+  "bot": 2,
+  "topfrac": "0.7",
+  "botfrac": "0.5",
+  "textfrac": "0.1",
+  "fpfrac": "0.5",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 283,
+    "gap": 5
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 188,
+    "gap": 7
+   },
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 163,
+    "gap": 2
+   },
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 136,
+    "gap": 5
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 254,
+    "gap": 3
+   }
+  ],
+  "pdftex": [
+   9,
+   10,
+   1,
+   2,
+   3
+  ]
+ },
+ {
+  "id": 490,
+  "total": 4,
+  "top": 1,
+  "bot": 1,
+  "topfrac": "0.7",
+  "botfrac": "0.5",
+  "textfrac": "0.1",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 229,
+    "gap": 14
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 287,
+    "gap": 4
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 222,
+    "gap": 3
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 105,
+    "gap": 6
+   }
+  ],
+  "pdftex": [
+   2,
+   3,
+   4,
+   5
+  ]
+ },
+ {
+  "id": 491,
+  "total": 2,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.9",
+  "botfrac": "0.3",
+  "textfrac": "0.3",
+  "fpfrac": "0.8",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 231,
+    "gap": 31
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 81,
+    "gap": 0
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 111,
+    "gap": 0
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 77,
+    "gap": 4
+   }
+  ],
+  "pdftex": [
+   2,
+   8,
+   8,
+   3
+  ]
+ },
+ {
+  "id": 492,
+  "total": 4,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.5",
+  "botfrac": "0.3",
+  "textfrac": "0.2",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 220,
+    "gap": 20
+   },
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 121,
+    "gap": 6
+   },
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 86,
+    "gap": 4
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 162,
+    "gap": 4
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 170,
+    "gap": 4
+   }
+  ],
+  "pdftex": [
+   2,
+   2,
+   3,
+   4,
+   5
+  ]
+ },
+ {
+  "id": 493,
+  "total": 3,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.9",
+  "botfrac": "0.3",
+  "textfrac": "0.2",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 116,
+    "gap": 30
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 83,
+    "gap": 7
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 238,
+    "gap": 1
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 197,
+    "gap": 3
+   },
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 78,
+    "gap": 4
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 150,
+    "gap": 6
+   }
+  ],
+  "pdftex": [
+   2,
+   2,
+   3,
+   4,
+   3,
+   10
+  ]
+ },
+ {
+  "id": 494,
+  "total": 2,
+  "top": 2,
+  "bot": 2,
+  "topfrac": "0.9",
+  "botfrac": "0.3",
+  "textfrac": "0.1",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 127,
+    "gap": 6
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 231,
+    "gap": 6
+   }
+  ],
+  "pdftex": [
+   1,
+   2
+  ]
+ },
+ {
+  "id": 495,
+  "total": 3,
+  "top": 2,
+  "bot": 2,
+  "topfrac": "0.9",
+  "botfrac": "0.3",
+  "textfrac": "0.3",
+  "fpfrac": "0.35",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 219,
+    "gap": 6
+   },
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 187,
+    "gap": 0
+   }
+  ],
+  "pdftex": [
+   1,
+   2
+  ]
+ },
+ {
+  "id": 496,
+  "total": 1,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.5",
+  "botfrac": "0.5",
+  "textfrac": "0.3",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 128,
+    "gap": 6
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 207,
+    "gap": 7
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 182,
+    "gap": 2
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 78,
+    "gap": 7
+   }
+  ],
+  "pdftex": [
+   1,
+   2,
+   2,
+   8
+  ]
+ },
+ {
+  "id": 497,
+  "total": 4,
+  "top": 1,
+  "bot": 1,
+  "topfrac": "0.5",
+  "botfrac": "0.5",
+  "textfrac": "0.3",
+  "fpfrac": "0.8",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 278,
+    "gap": 34
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 75,
+    "gap": 5
+   },
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 131,
+    "gap": 1
+   }
+  ],
+  "pdftex": [
+   3,
+   3,
+   4
+  ]
+ },
+ {
+  "id": 498,
+  "total": 1,
+  "top": 1,
+  "bot": 1,
+  "topfrac": "0.9",
+  "botfrac": "0.5",
+  "textfrac": "0.2",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 299,
+    "gap": 21
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 270,
+    "gap": 4
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 84,
+    "gap": 6
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 89,
+    "gap": 2
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 162,
+    "gap": 5
+   }
+  ],
+  "pdftex": [
+   2,
+   3,
+   3,
+   4,
+   5
+  ]
+ },
+ {
+  "id": 499,
+  "total": 4,
+  "top": 1,
+  "bot": 1,
+  "topfrac": "0.7",
+  "botfrac": "0.5",
+  "textfrac": "0.2",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 297,
+    "gap": 30
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 143,
+    "gap": 5
+   }
+  ],
+  "pdftex": [
+   2,
+   8
+  ]
+ },
+ {
+  "id": 500,
+  "total": 2,
+  "top": 2,
+  "bot": 1,
+  "topfrac": "0.7",
+  "botfrac": "0.5",
+  "textfrac": "0.3",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 143,
+    "gap": 23
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 218,
+    "gap": 0
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 254,
+    "gap": 3
+   }
+  ],
+  "pdftex": [
+   2,
+   2,
+   3
+  ]
+ },
+ {
+  "id": 501,
+  "total": 4,
+  "top": 2,
+  "bot": 2,
+  "topfrac": "0.5",
+  "botfrac": "0.5",
+  "textfrac": "0.2",
+  "fpfrac": "0.35",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 278,
+    "gap": 22
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 292,
+    "gap": 3
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 266,
+    "gap": 0
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 203,
+    "gap": 5
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 273,
+    "gap": 7
+   },
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 105,
+    "gap": 0
+   }
+  ],
+  "pdftex": [
+   2,
+   3,
+   10,
+   4,
+   11,
+   5
+  ]
+ },
+ {
+  "id": 502,
+  "total": 1,
+  "top": 2,
+  "bot": 2,
+  "topfrac": "0.9",
+  "botfrac": "0.5",
+  "textfrac": "0.3",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 236,
+    "gap": 20
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 92,
+    "gap": 4
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 98,
+    "gap": 6
+   }
+  ],
+  "pdftex": [
+   2,
+   2,
+   8
+  ]
+ },
+ {
+  "id": 503,
+  "total": 2,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.9",
+  "botfrac": "0.5",
+  "textfrac": "0.3",
+  "fpfrac": "0.35",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 157,
+    "gap": 31
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 178,
+    "gap": 4
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 146,
+    "gap": 2
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 61,
+    "gap": 4
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 153,
+    "gap": 5
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 294,
+    "gap": 3
+   }
+  ],
+  "pdftex": [
+   2,
+   3,
+   4,
+   3,
+   5,
+   6
+  ]
+ },
+ {
+  "id": 504,
+  "total": 2,
+  "top": 2,
+  "bot": 2,
+  "topfrac": "0.5",
+  "botfrac": "0.5",
+  "textfrac": "0.2",
+  "fpfrac": "0.35",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 209,
+    "gap": 8
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 91,
+    "gap": 1
+   },
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 151,
+    "gap": 1
+   },
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 184,
+    "gap": 4
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 165,
+    "gap": 6
+   }
+  ],
+  "pdftex": [
+   2,
+   2,
+   1,
+   3,
+   4
+  ]
+ },
+ {
+  "id": 505,
+  "total": 2,
+  "top": 2,
+  "bot": 2,
+  "topfrac": "0.9",
+  "botfrac": "0.5",
+  "textfrac": "0.1",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 220,
+    "gap": 30
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 277,
+    "gap": 1
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 106,
+    "gap": 4
+   },
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 172,
+    "gap": 1
+   }
+  ],
+  "pdftex": [
+   2,
+   3,
+   4,
+   4
+  ]
+ },
+ {
+  "id": 506,
+  "total": 1,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.9",
+  "botfrac": "0.3",
+  "textfrac": "0.3",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 112,
+    "gap": 12
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 217,
+    "gap": 6
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 287,
+    "gap": 6
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 159,
+    "gap": 0
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 113,
+    "gap": 1
+   }
+  ],
+  "pdftex": [
+   8,
+   8,
+   2,
+   9,
+   9
+  ]
+ },
+ {
+  "id": 507,
+  "total": 3,
+  "top": 2,
+  "bot": 1,
+  "topfrac": "0.7",
+  "botfrac": "0.3",
+  "textfrac": "0.3",
+  "fpfrac": "0.35",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 252,
+    "gap": 34
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 167,
+    "gap": 1
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 274,
+    "gap": 3
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 86,
+    "gap": 3
+   },
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 133,
+    "gap": 4
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 79,
+    "gap": 7
+   }
+  ],
+  "pdftex": [
+   3,
+   4,
+   5,
+   2,
+   2,
+   6
+  ]
+ },
+ {
+  "id": 508,
+  "total": 1,
+  "top": 2,
+  "bot": 1,
+  "topfrac": "0.5",
+  "botfrac": "0.3",
+  "textfrac": "0.2",
+  "fpfrac": "0.5",
+  "fpsep": 30,
+  "floats": [
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 232,
+    "gap": 29
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 248,
+    "gap": 6
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 76,
+    "gap": 6
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 103,
+    "gap": 6
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 70,
+    "gap": 2
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 166,
+    "gap": 1
+   }
+  ],
+  "pdftex": [
+   2,
+   4,
+   4,
+   3,
+   5,
+   5
+  ]
+ },
+ {
+  "id": 509,
+  "total": 1,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.9",
+  "botfrac": "0.5",
+  "textfrac": "0.2",
+  "fpfrac": "0.5",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 259,
+    "gap": 22
+   },
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 291,
+    "gap": 5
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 258,
+    "gap": 1
+   }
+  ],
+  "pdftex": [
+   2,
+   3,
+   4
+  ]
+ },
+ {
+  "id": 510,
+  "total": 2,
+  "top": 2,
+  "bot": 1,
+  "topfrac": "0.5",
+  "botfrac": "0.5",
+  "textfrac": "0.2",
+  "fpfrac": "0.8",
+  "fpsep": 20,
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 139,
+    "gap": 34
+   },
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 172,
+    "gap": 5
+   }
+  ],
+  "pdftex": [
+   3,
+   3
+  ]
+ },
+ {
+  "id": 511,
+  "total": 3,
+  "top": 1,
+  "bot": 1,
+  "topfrac": "0.9",
+  "botfrac": "0.3",
+  "textfrac": "0.1",
+  "fpfrac": "0.8",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 184,
+    "gap": 28
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 88,
+    "gap": 2
+   }
+  ],
+  "pdftex": [
+   2,
+   7
+  ]
+ },
+ {
+  "id": 512,
+  "total": 1,
+  "top": 2,
+  "bot": 1,
+  "topfrac": "0.9",
+  "botfrac": "0.3",
+  "textfrac": "0.1",
+  "fpfrac": "0.8",
+  "fpsep": 4,
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 281,
+    "gap": 11
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 63,
+    "gap": 1
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 246,
+    "gap": 0
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 277,
+    "gap": 0
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 113,
+    "gap": 0
+   },
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 287,
+    "gap": 6
+   }
+  ],
+  "pdftex": [
+   8,
+   1,
+   2,
+   9,
+   9,
+   3
+  ]
+ },
+ {
+  "id": 513,
+  "total": 3,
+  "top": 1,
+  "bot": 1,
+  "topfrac": "0.7",
+  "botfrac": "0.5",
+  "textfrac": "0.3",
+  "fpfrac": "0.65",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 74,
+    "gap": 10
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 60,
+    "gap": 7
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 279,
+    "gap": 2
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 273,
+    "gap": 6
+   },
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 265,
+    "gap": 0
+   },
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 161,
+    "gap": 3
+   }
+  ],
+  "pdftex": [
+   1,
+   2,
+   9,
+   10,
+   2,
+   3
+  ]
+ },
+ {
+  "id": 514,
+  "total": 3,
+  "top": 1,
+  "bot": 1,
+  "topfrac": "0.7",
+  "botfrac": "0.3",
+  "textfrac": "0.2",
+  "fpfrac": "0.5",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 252,
+    "gap": 23
+   },
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 194,
+    "gap": 2
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 151,
+    "gap": 1
+   }
+  ],
+  "pdftex": [
+   2,
+   3,
+   3
+  ]
+ },
+ {
+  "id": 515,
+  "total": 2,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.7",
+  "botfrac": "0.5",
+  "textfrac": "0.1",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 137,
+    "gap": 27
+   },
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 194,
+    "gap": 3
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 197,
+    "gap": 3
+   },
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 267,
+    "gap": 0
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 298,
+    "gap": 3
+   }
+  ],
+  "pdftex": [
+   2,
+   3,
+   4,
+   5,
+   6
+  ]
+ },
+ {
+  "id": 516,
+  "total": 2,
+  "top": 2,
+  "bot": 1,
+  "topfrac": "0.9",
+  "botfrac": "0.3",
+  "textfrac": "0.3",
+  "fpfrac": "0.35",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 207,
+    "gap": 7
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 65,
+    "gap": 4
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 143,
+    "gap": 7
+   },
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 133,
+    "gap": 1
+   }
+  ],
+  "pdftex": [
+   1,
+   3,
+   3,
+   3
+  ]
+ },
+ {
+  "id": 517,
+  "total": 3,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.7",
+  "botfrac": "0.3",
+  "textfrac": "0.1",
+  "fpfrac": "0.5",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 177,
+    "gap": 6
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 195,
+    "gap": 2
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 277,
+    "gap": 5
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 108,
+    "gap": 3
+   },
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 184,
+    "gap": 3
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 244,
+    "gap": 1
+   }
+  ],
+  "pdftex": [
+   2,
+   2,
+   4,
+   3,
+   3,
+   5
+  ]
+ },
+ {
+  "id": 518,
+  "total": 1,
+  "top": 2,
+  "bot": 2,
+  "topfrac": "0.7",
+  "botfrac": "0.5",
+  "textfrac": "0.1",
+  "fpfrac": "0.35",
+  "fpsep": 4,
+  "floats": [
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 175,
+    "gap": 11
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 261,
+    "gap": 6
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 114,
+    "gap": 5
+   },
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 160,
+    "gap": 0
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 77,
+    "gap": 2
+   }
+  ],
+  "pdftex": [
+   1,
+   2,
+   4,
+   3,
+   4
+  ]
+ },
+ {
+  "id": 519,
+  "total": 3,
+  "top": 2,
+  "bot": 1,
+  "topfrac": "0.5",
+  "botfrac": "0.5",
+  "textfrac": "0.2",
+  "fpfrac": "0.35",
+  "fpsep": 20,
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 196,
+    "gap": 19
+   },
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 258,
+    "gap": 3
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 248,
+    "gap": 0
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 280,
+    "gap": 2
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 171,
+    "gap": 1
+   }
+  ],
+  "pdftex": [
+   2,
+   10,
+   3,
+   11,
+   4
+  ]
+ },
+ {
+  "id": 520,
+  "total": 3,
+  "top": 1,
+  "bot": 1,
+  "topfrac": "0.5",
+  "botfrac": "0.5",
+  "textfrac": "0.3",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 137,
+    "gap": 19
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 293,
+    "gap": 6
+   },
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 238,
+    "gap": 6
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 94,
+    "gap": 1
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 276,
+    "gap": 6
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 210,
+    "gap": 4
+   }
+  ],
+  "pdftex": [
+   2,
+   9,
+   2,
+   9,
+   4,
+   10
+  ]
+ },
+ {
+  "id": 521,
+  "total": 3,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.7",
+  "botfrac": "0.5",
+  "textfrac": "0.2",
+  "fpfrac": "0.8",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 250,
+    "gap": 12
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 143,
+    "gap": 4
+   },
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 160,
+    "gap": 4
+   },
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 106,
+    "gap": 6
+   }
+  ],
+  "pdftex": [
+   2,
+   3,
+   3,
+   4
+  ]
+ },
+ {
+  "id": 522,
+  "total": 3,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.7",
+  "botfrac": "0.3",
+  "textfrac": "0.2",
+  "fpsep": 30,
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 289,
+    "gap": 22
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 62,
+    "gap": 3
+   }
+  ],
+  "pdftex": [
+   2,
+   3
+  ]
+ },
+ {
+  "id": 523,
+  "total": 3,
+  "top": 2,
+  "bot": 1,
+  "topfrac": "0.5",
+  "botfrac": "0.5",
+  "textfrac": "0.2",
+  "fpfrac": "0.65",
+  "fpsep": 4,
+  "floats": [
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 157,
+    "gap": 22
+   },
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 160,
+    "gap": 2
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 139,
+    "gap": 0
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 231,
+    "gap": 5
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 187,
+    "gap": 6
+   }
+  ],
+  "pdftex": [
+   2,
+   2,
+   3,
+   3,
+   9
+  ]
+ },
+ {
+  "id": 524,
+  "total": 2,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.9",
+  "botfrac": "0.5",
+  "textfrac": "0.2",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 72,
+    "gap": 32
+   },
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 88,
+    "gap": 5
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 194,
+    "gap": 1
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 138,
+    "gap": 7
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 75,
+    "gap": 0
+   }
+  ],
+  "pdftex": [
+   2,
+   2,
+   3,
+   3,
+   4
+  ]
+ },
+ {
+  "id": 525,
+  "total": 1,
+  "top": 2,
+  "bot": 2,
+  "topfrac": "0.9",
+  "botfrac": "0.5",
+  "textfrac": "0.2",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 181,
+    "gap": 10
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 188,
+    "gap": 1
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 148,
+    "gap": 4
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 229,
+    "gap": 4
+   },
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 245,
+    "gap": 7
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 203,
+    "gap": 2
+   }
+  ],
+  "pdftex": [
+   1,
+   2,
+   2,
+   3,
+   5,
+   4
+  ]
+ },
+ {
+  "id": 526,
+  "total": 2,
+  "top": 2,
+  "bot": 1,
+  "topfrac": "0.5",
+  "botfrac": "0.5",
+  "textfrac": "0.1",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 292,
+    "gap": 16
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 247,
+    "gap": 2
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 285,
+    "gap": 0
+   },
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 155,
+    "gap": 7
+   }
+  ],
+  "pdftex": [
+   2,
+   3,
+   4,
+   5
+  ]
+ },
+ {
+  "id": 527,
+  "total": 2,
+  "top": 2,
+  "bot": 2,
+  "topfrac": "0.5",
+  "botfrac": "0.5",
+  "textfrac": "0.1",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 221,
+    "gap": 13
+   },
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 154,
+    "gap": 1
+   }
+  ],
+  "pdftex": [
+   2,
+   1
+  ]
+ },
+ {
+  "id": 528,
+  "total": 4,
+  "top": 2,
+  "bot": 2,
+  "topfrac": "0.5",
+  "botfrac": "0.3",
+  "textfrac": "0.2",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 198,
+    "gap": 10
+   },
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 252,
+    "gap": 0
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 139,
+    "gap": 6
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 104,
+    "gap": 6
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 242,
+    "gap": 0
+   }
+  ],
+  "pdftex": [
+   3,
+   1,
+   3,
+   4,
+   4
+  ]
+ },
+ {
+  "id": 529,
+  "total": 4,
+  "top": 2,
+  "bot": 1,
+  "topfrac": "0.5",
+  "botfrac": "0.3",
+  "textfrac": "0.1",
+  "fpfrac": "0.8",
+  "fpsep": 20,
+  "floats": [
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 164,
+    "gap": 17
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 213,
+    "gap": 7
+   }
+  ],
+  "pdftex": [
+   1,
+   7
+  ]
+ },
+ {
+  "id": 530,
+  "total": 1,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.5",
+  "botfrac": "0.5",
+  "textfrac": "0.3",
+  "fpfrac": "0.5",
+  "fpsep": 30,
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 181,
+    "gap": 11
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 176,
+    "gap": 0
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 104,
+    "gap": 0
+   },
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 166,
+    "gap": 3
+   }
+  ],
+  "pdftex": [
+   2,
+   3,
+   2,
+   3
+  ]
+ },
+ {
+  "id": 531,
+  "total": 1,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.7",
+  "botfrac": "0.5",
+  "textfrac": "0.3",
+  "fpfrac": "0.5",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 69,
+    "gap": 12
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 193,
+    "gap": 6
+   },
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 177,
+    "gap": 4
+   }
+  ],
+  "pdftex": [
+   2,
+   2,
+   3
+  ]
+ },
+ {
+  "id": 532,
+  "total": 2,
+  "top": 2,
+  "bot": 2,
+  "topfrac": "0.7",
+  "botfrac": "0.5",
+  "textfrac": "0.2",
+  "fpfrac": "0.65",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 149,
+    "gap": 30
+   },
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 186,
+    "gap": 2
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 84,
+    "gap": 2
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 246,
+    "gap": 3
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 156,
+    "gap": 2
+   }
+  ],
+  "pdftex": [
+   2,
+   2,
+   4,
+   4,
+   5
+  ]
+ },
+ {
+  "id": 533,
+  "total": 2,
+  "top": 2,
+  "bot": 2,
+  "topfrac": "0.9",
+  "botfrac": "0.3",
+  "textfrac": "0.2",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 217,
+    "gap": 19
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 130,
+    "gap": 4
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 220,
+    "gap": 0
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 181,
+    "gap": 6
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 175,
+    "gap": 4
+   }
+  ],
+  "pdftex": [
+   2,
+   2,
+   3,
+   4,
+   4
+  ]
+ },
+ {
+  "id": 534,
+  "total": 4,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.9",
+  "botfrac": "0.3",
+  "textfrac": "0.1",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 136,
+    "gap": 24
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 204,
+    "gap": 3
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 146,
+    "gap": 6
+   }
+  ],
+  "pdftex": [
+   3,
+   2,
+   4
+  ]
+ },
+ {
+  "id": 535,
+  "total": 4,
+  "top": 2,
+  "bot": 1,
+  "topfrac": "0.9",
+  "botfrac": "0.3",
+  "textfrac": "0.3",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 101,
+    "gap": 22
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 228,
+    "gap": 2
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 157,
+    "gap": 6
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 246,
+    "gap": 2
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 190,
+    "gap": 4
+   },
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 114,
+    "gap": 6
+   }
+  ],
+  "pdftex": [
+   1,
+   3,
+   3,
+   4,
+   10,
+   10
+  ]
+ },
+ {
+  "id": 536,
+  "total": 2,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.5",
+  "botfrac": "0.5",
+  "textfrac": "0.1",
+  "fpfrac": "0.65",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 249,
+    "gap": 21
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 115,
+    "gap": 7
+   }
+  ],
+  "pdftex": [
+   2,
+   2
+  ]
+ },
+ {
+  "id": 537,
+  "total": 2,
+  "top": 1,
+  "bot": 1,
+  "topfrac": "0.9",
+  "botfrac": "0.5",
+  "textfrac": "0.2",
+  "fpsep": 20,
+  "floats": [
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 213,
+    "gap": 17
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 196,
+    "gap": 3
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 73,
+    "gap": 0
+   },
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 119,
+    "gap": 2
+   },
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 249,
+    "gap": 4
+   }
+  ],
+  "pdftex": [
+   2,
+   3,
+   3,
+   5,
+   4
+  ]
+ },
+ {
+  "id": 538,
+  "total": 2,
+  "top": 1,
+  "bot": 1,
+  "topfrac": "0.5",
+  "botfrac": "0.5",
+  "textfrac": "0.2",
+  "fpfrac": "0.5",
+  "fpsep": 30,
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 106,
+    "gap": 34
+   },
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 81,
+    "gap": 0
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 172,
+    "gap": 7
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 70,
+    "gap": 3
+   },
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 68,
+    "gap": 4
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 207,
+    "gap": 1
+   }
+  ],
+  "pdftex": [
+   8,
+   2,
+   8,
+   9,
+   2,
+   9
+  ]
+ },
+ {
+  "id": 539,
+  "total": 1,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.5",
+  "botfrac": "0.3",
+  "textfrac": "0.1",
+  "fpfrac": "0.5",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 160,
+    "gap": 21
+   },
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 129,
+    "gap": 0
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 204,
+    "gap": 5
+   }
+  ],
+  "pdftex": [
+   2,
+   1,
+   8
+  ]
+ },
+ {
+  "id": 540,
+  "total": 3,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.5",
+  "botfrac": "0.5",
+  "textfrac": "0.2",
+  "fpsep": 20,
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 181,
+    "gap": 34
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 183,
+    "gap": 7
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 97,
+    "gap": 6
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 166,
+    "gap": 3
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 200,
+    "gap": 6
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 193,
+    "gap": 5
+   }
+  ],
+  "pdftex": [
+   2,
+   3,
+   3,
+   4,
+   10,
+   11
+  ]
+ },
+ {
+  "id": 541,
+  "total": 4,
+  "top": 1,
+  "bot": 1,
+  "topfrac": "0.5",
+  "botfrac": "0.5",
+  "textfrac": "0.1",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 68,
+    "gap": 20
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 198,
+    "gap": 0
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 84,
+    "gap": 5
+   }
+  ],
+  "pdftex": [
+   2,
+   2,
+   2
+  ]
+ },
+ {
+  "id": 542,
+  "total": 3,
+  "top": 2,
+  "bot": 2,
+  "topfrac": "0.7",
+  "botfrac": "0.3",
+  "textfrac": "0.2",
+  "fpfrac": "0.65",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 119,
+    "gap": 16
+   },
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 262,
+    "gap": 0
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 277,
+    "gap": 2
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 104,
+    "gap": 7
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 284,
+    "gap": 0
+   },
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 279,
+    "gap": 7
+   }
+  ],
+  "pdftex": [
+   10,
+   2,
+   11,
+   3,
+   3,
+   4
+  ]
+ },
+ {
+  "id": 543,
+  "total": 1,
+  "top": 2,
+  "bot": 1,
+  "topfrac": "0.7",
+  "botfrac": "0.3",
+  "textfrac": "0.2",
+  "fpfrac": "0.65",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 85,
+    "gap": 21
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 213,
+    "gap": 3
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 106,
+    "gap": 1
+   }
+  ],
+  "pdftex": [
+   1,
+   2,
+   3
+  ]
+ },
+ {
+  "id": 544,
+  "total": 4,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.9",
+  "botfrac": "0.5",
+  "textfrac": "0.3",
+  "fpfrac": "0.35",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 126,
+    "gap": 32
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 291,
+    "gap": 6
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 152,
+    "gap": 6
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 249,
+    "gap": 0
+   }
+  ],
+  "pdftex": [
+   2,
+   3,
+   4,
+   5
+  ]
+ },
+ {
+  "id": 545,
+  "total": 4,
+  "top": 2,
+  "bot": 1,
+  "topfrac": "0.9",
+  "botfrac": "0.3",
+  "textfrac": "0.3",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 284,
+    "gap": 27
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 137,
+    "gap": 5
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 254,
+    "gap": 7
+   }
+  ],
+  "pdftex": [
+   2,
+   3,
+   4
+  ]
+ },
+ {
+  "id": 546,
+  "total": 4,
+  "top": 1,
+  "bot": 1,
+  "topfrac": "0.9",
+  "botfrac": "0.3",
+  "textfrac": "0.2",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 217,
+    "gap": 18
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 65,
+    "gap": 4
+   }
+  ],
+  "pdftex": [
+   2,
+   2
+  ]
+ },
+ {
+  "id": 547,
+  "total": 3,
+  "top": 2,
+  "bot": 2,
+  "topfrac": "0.9",
+  "botfrac": "0.3",
+  "textfrac": "0.2",
+  "fpfrac": "0.5",
+  "fpsep": 20,
+  "floats": [
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 114,
+    "gap": 23
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 84,
+    "gap": 4
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 283,
+    "gap": 4
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 156,
+    "gap": 1
+   },
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 136,
+    "gap": 7
+   }
+  ],
+  "pdftex": [
+   2,
+   2,
+   3,
+   10,
+   4
+  ]
+ },
+ {
+  "id": 548,
+  "total": 2,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.5",
+  "botfrac": "0.5",
+  "textfrac": "0.2",
+  "fpfrac": "0.65",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 134,
+    "gap": 6
+   },
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 87,
+    "gap": 0
+   }
+  ],
+  "pdftex": [
+   1,
+   1
+  ]
+ },
+ {
+  "id": 549,
+  "total": 4,
+  "top": 1,
+  "bot": 1,
+  "topfrac": "0.9",
+  "botfrac": "0.3",
+  "textfrac": "0.3",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 263,
+    "gap": 26
+   },
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 167,
+    "gap": 5
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 90,
+    "gap": 7
+   }
+  ],
+  "pdftex": [
+   8,
+   2,
+   8
+  ]
+ },
+ {
+  "id": 550,
+  "total": 1,
+  "top": 2,
+  "bot": 1,
+  "topfrac": "0.7",
+  "botfrac": "0.3",
+  "textfrac": "0.3",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 148,
+    "gap": 8
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 192,
+    "gap": 0
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 167,
+    "gap": 5
+   }
+  ],
+  "pdftex": [
+   1,
+   2,
+   2
+  ]
+ },
+ {
+  "id": 551,
+  "total": 2,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.5",
+  "botfrac": "0.3",
+  "textfrac": "0.3",
+  "fpsep": 20,
+  "floats": [
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 119,
+    "gap": 24
+   },
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 66,
+    "gap": 6
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 228,
+    "gap": 4
+   }
+  ],
+  "pdftex": [
+   2,
+   2,
+   4
+  ]
+ },
+ {
+  "id": 552,
+  "total": 2,
+  "top": 2,
+  "bot": 1,
+  "topfrac": "0.5",
+  "botfrac": "0.5",
+  "textfrac": "0.3",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 74,
+    "gap": 29
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 111,
+    "gap": 4
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 88,
+    "gap": 6
+   }
+  ],
+  "pdftex": [
+   2,
+   2,
+   8
+  ]
+ },
+ {
+  "id": 553,
+  "total": 4,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.7",
+  "botfrac": "0.5",
+  "textfrac": "0.1",
+  "fpfrac": "0.8",
+  "fpsep": 4,
+  "floats": [
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 138,
+    "gap": 26
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 287,
+    "gap": 4
+   },
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 191,
+    "gap": 3
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 118,
+    "gap": 2
+   },
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 297,
+    "gap": 0
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 246,
+    "gap": 7
+   }
+  ],
+  "pdftex": [
+   2,
+   8,
+   9,
+   9,
+   10,
+   11
+  ]
+ },
+ {
+  "id": 554,
+  "total": 2,
+  "top": 2,
+  "bot": 2,
+  "topfrac": "0.5",
+  "botfrac": "0.3",
+  "textfrac": "0.1",
+  "fpfrac": "0.65",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 253,
+    "gap": 8
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 120,
+    "gap": 1
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 83,
+    "gap": 0
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 227,
+    "gap": 3
+   }
+  ],
+  "pdftex": [
+   2,
+   1,
+   2,
+   8
+  ]
+ },
+ {
+  "id": 555,
+  "total": 2,
+  "top": 1,
+  "bot": 1,
+  "topfrac": "0.9",
+  "botfrac": "0.3",
+  "textfrac": "0.1",
+  "fpsep": 20,
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 219,
+    "gap": 29
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 98,
+    "gap": 0
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 244,
+    "gap": 7
+   }
+  ],
+  "pdftex": [
+   2,
+   2,
+   3
+  ]
+ },
+ {
+  "id": 556,
+  "total": 2,
+  "top": 2,
+  "bot": 2,
+  "topfrac": "0.5",
+  "botfrac": "0.3",
+  "textfrac": "0.1",
+  "fpfrac": "0.5",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 228,
+    "gap": 25
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 101,
+    "gap": 4
+   }
+  ],
+  "pdftex": [
+   2,
+   2
+  ]
+ },
+ {
+  "id": 557,
+  "total": 1,
+  "top": 2,
+  "bot": 1,
+  "topfrac": "0.7",
+  "botfrac": "0.5",
+  "textfrac": "0.2",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 84,
+    "gap": 7
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 95,
+    "gap": 2
+   }
+  ],
+  "pdftex": [
+   7,
+   1
+  ]
+ },
+ {
+  "id": 558,
+  "total": 4,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.9",
+  "botfrac": "0.5",
+  "textfrac": "0.2",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 244,
+    "gap": 21
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 255,
+    "gap": 1
+   }
+  ],
+  "pdftex": [
+   2,
+   3
+  ]
+ },
+ {
+  "id": 559,
+  "total": 2,
+  "top": 2,
+  "bot": 1,
+  "topfrac": "0.7",
+  "botfrac": "0.5",
+  "textfrac": "0.3",
+  "fpsep": 20,
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 225,
+    "gap": 17
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 210,
+    "gap": 2
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 145,
+    "gap": 7
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 136,
+    "gap": 0
+   }
+  ],
+  "pdftex": [
+   2,
+   3,
+   3,
+   2
+  ]
+ },
+ {
+  "id": 560,
+  "total": 4,
+  "top": 2,
+  "bot": 2,
+  "topfrac": "0.5",
+  "botfrac": "0.5",
+  "textfrac": "0.2",
+  "fpfrac": "0.5",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 266,
+    "gap": 17
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 265,
+    "gap": 6
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 143,
+    "gap": 5
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 230,
+    "gap": 0
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 152,
+    "gap": 5
+   }
+  ],
+  "pdftex": [
+   2,
+   8,
+   3,
+   9,
+   9
+  ]
+ },
+ {
+  "id": 561,
+  "total": 4,
+  "top": 2,
+  "bot": 2,
+  "topfrac": "0.5",
+  "botfrac": "0.5",
+  "textfrac": "0.2",
+  "fpfrac": "0.5",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 102,
+    "gap": 31
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 196,
+    "gap": 1
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 186,
+    "gap": 4
+   }
+  ],
+  "pdftex": [
+   2,
+   2,
+   3
+  ]
+ },
+ {
+  "id": 562,
+  "total": 3,
+  "top": 2,
+  "bot": 1,
+  "topfrac": "0.5",
+  "botfrac": "0.5",
+  "textfrac": "0.1",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 146,
+    "gap": 18
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 97,
+    "gap": 6
+   },
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 260,
+    "gap": 1
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 229,
+    "gap": 7
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 265,
+    "gap": 4
+   }
+  ],
+  "pdftex": [
+   2,
+   2,
+   3,
+   4,
+   10
+  ]
+ },
+ {
+  "id": 563,
+  "total": 2,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.5",
+  "botfrac": "0.3",
+  "textfrac": "0.2",
+  "fpsep": 4,
+  "floats": [
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 233,
+    "gap": 32
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 199,
+    "gap": 1
+   }
+  ],
+  "pdftex": [
+   2,
+   8
+  ]
+ },
+ {
+  "id": 564,
+  "total": 1,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.7",
+  "botfrac": "0.3",
+  "textfrac": "0.1",
+  "fpfrac": "0.35",
+  "fpsep": 4,
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 276,
+    "gap": 6
+   },
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 215,
+    "gap": 0
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 151,
+    "gap": 3
+   }
+  ],
+  "pdftex": [
+   2,
+   3,
+   4
+  ]
+ },
+ {
+  "id": 565,
+  "total": 4,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.5",
+  "botfrac": "0.5",
+  "textfrac": "0.3",
+  "fpfrac": "0.35",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 149,
+    "gap": 34
+   },
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 166,
+    "gap": 5
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 186,
+    "gap": 7
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 121,
+    "gap": 7
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 181,
+    "gap": 5
+   }
+  ],
+  "pdftex": [
+   3,
+   3,
+   4,
+   2,
+   6
+  ]
+ },
+ {
+  "id": 566,
+  "total": 3,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.5",
+  "botfrac": "0.3",
+  "textfrac": "0.3",
+  "fpfrac": "0.65",
+  "fpsep": 4,
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 224,
+    "gap": 30
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 273,
+    "gap": 7
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 254,
+    "gap": 0
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 181,
+    "gap": 5
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 184,
+    "gap": 1
+   }
+  ],
+  "pdftex": [
+   7,
+   8,
+   9,
+   10,
+   10
+  ]
+ },
+ {
+  "id": 567,
+  "total": 3,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.5",
+  "botfrac": "0.3",
+  "textfrac": "0.2",
+  "fpfrac": "0.5",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 70,
+    "gap": 27
+   },
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 221,
+    "gap": 0
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 181,
+    "gap": 0
+   }
+  ],
+  "pdftex": [
+   2,
+   2,
+   8
+  ]
+ },
+ {
+  "id": 568,
+  "total": 3,
+  "top": 2,
+  "bot": 1,
+  "topfrac": "0.9",
+  "botfrac": "0.5",
+  "textfrac": "0.3",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 124,
+    "gap": 26
+   },
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 208,
+    "gap": 1
+   },
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 193,
+    "gap": 5
+   },
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 128,
+    "gap": 3
+   },
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 176,
+    "gap": 6
+   }
+  ],
+  "pdftex": [
+   2,
+   2,
+   3,
+   4,
+   4
+  ]
+ },
+ {
+  "id": 569,
+  "total": 3,
+  "top": 2,
+  "bot": 1,
+  "topfrac": "0.9",
+  "botfrac": "0.5",
+  "textfrac": "0.3",
+  "fpfrac": "0.5",
+  "fpsep": 20,
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 165,
+    "gap": 22
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 102,
+    "gap": 4
+   }
+  ],
+  "pdftex": [
+   2,
+   2
+  ]
+ },
+ {
+  "id": 570,
+  "total": 1,
+  "top": 2,
+  "bot": 2,
+  "topfrac": "0.7",
+  "botfrac": "0.3",
+  "textfrac": "0.3",
+  "fpsep": 30,
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 115,
+    "gap": 9
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 114,
+    "gap": 6
+   }
+  ],
+  "pdftex": [
+   1,
+   7
+  ]
+ },
+ {
+  "id": 571,
+  "total": 2,
+  "top": 2,
+  "bot": 2,
+  "topfrac": "0.5",
+  "botfrac": "0.3",
+  "textfrac": "0.3",
+  "fpfrac": "0.35",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 188,
+    "gap": 22
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 193,
+    "gap": 1
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 212,
+    "gap": 3
+   },
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 70,
+    "gap": 4
+   },
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 229,
+    "gap": 5
+   }
+  ],
+  "pdftex": [
+   2,
+   2,
+   3,
+   4,
+   4
+  ]
+ },
+ {
+  "id": 572,
+  "total": 2,
+  "top": 1,
+  "bot": 1,
+  "topfrac": "0.9",
+  "botfrac": "0.3",
+  "textfrac": "0.1",
+  "fpfrac": "0.5",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 283,
+    "gap": 10
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 143,
+    "gap": 0
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 203,
+    "gap": 1
+   },
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 169,
+    "gap": 5
+   },
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 182,
+    "gap": 5
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 126,
+    "gap": 4
+   }
+  ],
+  "pdftex": [
+   2,
+   3,
+   3,
+   4,
+   4,
+   5
+  ]
+ },
+ {
+  "id": 573,
+  "total": 4,
+  "top": 2,
+  "bot": 2,
+  "topfrac": "0.9",
+  "botfrac": "0.3",
+  "textfrac": "0.3",
+  "fpfrac": "0.8",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 60,
+    "gap": 31
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 236,
+    "gap": 5
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 93,
+    "gap": 0
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 300,
+    "gap": 1
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 67,
+    "gap": 0
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 65,
+    "gap": 0
+   }
+  ],
+  "pdftex": [
+   8,
+   2,
+   3,
+   8,
+   9,
+   9
+  ]
+ },
+ {
+  "id": 574,
+  "total": 3,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.7",
+  "botfrac": "0.3",
+  "textfrac": "0.1",
+  "fpfrac": "0.5",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 181,
+    "gap": 17
+   },
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 126,
+    "gap": 1
+   }
+  ],
+  "pdftex": [
+   2,
+   1
+  ]
+ },
+ {
+  "id": 575,
+  "total": 2,
+  "top": 2,
+  "bot": 1,
+  "topfrac": "0.9",
+  "botfrac": "0.3",
+  "textfrac": "0.2",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 267,
+    "gap": 31
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 245,
+    "gap": 3
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 106,
+    "gap": 1
+   },
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 246,
+    "gap": 0
+   }
+  ],
+  "pdftex": [
+   2,
+   3,
+   9,
+   9
+  ]
+ },
+ {
+  "id": 576,
+  "total": 1,
+  "top": 2,
+  "bot": 2,
+  "topfrac": "0.9",
+  "botfrac": "0.3",
+  "textfrac": "0.2",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 179,
+    "gap": 22
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 269,
+    "gap": 2
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 158,
+    "gap": 0
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 233,
+    "gap": 5
+   },
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 70,
+    "gap": 0
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 182,
+    "gap": 2
+   }
+  ],
+  "pdftex": [
+   3,
+   2,
+   3,
+   4,
+   4,
+   10
+  ]
+ },
+ {
+  "id": 577,
+  "total": 2,
+  "top": 1,
+  "bot": 1,
+  "topfrac": "0.9",
+  "botfrac": "0.5",
+  "textfrac": "0.1",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 282,
+    "gap": 26
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 234,
+    "gap": 6
+   },
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 281,
+    "gap": 0
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 129,
+    "gap": 1
+   },
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 182,
+    "gap": 3
+   }
+  ],
+  "pdftex": [
+   2,
+   3,
+   4,
+   11,
+   5
+  ]
+ },
+ {
+  "id": 578,
+  "total": 1,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.9",
+  "botfrac": "0.5",
+  "textfrac": "0.3",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 280,
+    "gap": 15
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 255,
+    "gap": 4
+   },
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 281,
+    "gap": 0
+   }
+  ],
+  "pdftex": [
+   2,
+   3,
+   4
+  ]
+ },
+ {
+  "id": 579,
+  "total": 3,
+  "top": 2,
+  "bot": 2,
+  "topfrac": "0.5",
+  "botfrac": "0.5",
+  "textfrac": "0.2",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 262,
+    "gap": 19
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 72,
+    "gap": 6
+   }
+  ],
+  "pdftex": [
+   2,
+   2
+  ]
+ },
+ {
+  "id": 580,
+  "total": 3,
+  "top": 2,
+  "bot": 2,
+  "topfrac": "0.5",
+  "botfrac": "0.5",
+  "textfrac": "0.3",
+  "fpfrac": "0.8",
+  "fpsep": 20,
+  "floats": [
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 112,
+    "gap": 12
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 273,
+    "gap": 7
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 299,
+    "gap": 3
+   }
+  ],
+  "pdftex": [
+   1,
+   7,
+   8
+  ]
+ },
+ {
+  "id": 581,
+  "total": 1,
+  "top": 2,
+  "bot": 1,
+  "topfrac": "0.9",
+  "botfrac": "0.5",
+  "textfrac": "0.2",
+  "fpfrac": "0.8",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 181,
+    "gap": 32
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 193,
+    "gap": 0
+   }
+  ],
+  "pdftex": [
+   2,
+   3
+  ]
+ },
+ {
+  "id": 582,
+  "total": 3,
+  "top": 1,
+  "bot": 1,
+  "topfrac": "0.7",
+  "botfrac": "0.5",
+  "textfrac": "0.3",
+  "fpfrac": "0.5",
+  "fpsep": 20,
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 109,
+    "gap": 20
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 104,
+    "gap": 4
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 268,
+    "gap": 0
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 215,
+    "gap": 2
+   }
+  ],
+  "pdftex": [
+   1,
+   3,
+   3,
+   4
+  ]
+ },
+ {
+  "id": 583,
+  "total": 4,
+  "top": 2,
+  "bot": 2,
+  "topfrac": "0.7",
+  "botfrac": "0.5",
+  "textfrac": "0.3",
+  "fpfrac": "0.35",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 109,
+    "gap": 26
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 281,
+    "gap": 5
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 115,
+    "gap": 7
+   }
+  ],
+  "pdftex": [
+   2,
+   2,
+   8
+  ]
+ },
+ {
+  "id": 584,
+  "total": 2,
+  "top": 2,
+  "bot": 2,
+  "topfrac": "0.9",
+  "botfrac": "0.5",
+  "textfrac": "0.2",
+  "fpfrac": "0.65",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 295,
+    "gap": 11
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 263,
+    "gap": 2
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 125,
+    "gap": 1
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 262,
+    "gap": 6
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 229,
+    "gap": 2
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 198,
+    "gap": 4
+   }
+  ],
+  "pdftex": [
+   2,
+   3,
+   3,
+   4,
+   5,
+   6
+  ]
+ },
+ {
+  "id": 585,
+  "total": 1,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.9",
+  "botfrac": "0.5",
+  "textfrac": "0.2",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 253,
+    "gap": 25
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 111,
+    "gap": 2
+   }
+  ],
+  "pdftex": [
+   2,
+   2
+  ]
+ },
+ {
+  "id": 586,
+  "total": 1,
+  "top": 2,
+  "bot": 2,
+  "topfrac": "0.5",
+  "botfrac": "0.5",
+  "textfrac": "0.1",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 202,
+    "gap": 14
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 101,
+    "gap": 1
+   },
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 205,
+    "gap": 6
+   }
+  ],
+  "pdftex": [
+   2,
+   2,
+   8
+  ]
+ },
+ {
+  "id": 587,
+  "total": 1,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.5",
+  "botfrac": "0.5",
+  "textfrac": "0.3",
+  "fpfrac": "0.5",
+  "fpsep": 4,
+  "floats": [
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 250,
+    "gap": 11
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 191,
+    "gap": 4
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 212,
+    "gap": 1
+   },
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 244,
+    "gap": 6
+   }
+  ],
+  "pdftex": [
+   2,
+   1,
+   4,
+   9
+  ]
+ },
+ {
+  "id": 588,
+  "total": 3,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.5",
+  "botfrac": "0.3",
+  "textfrac": "0.1",
+  "fpfrac": "0.8",
+  "fpsep": 4,
+  "floats": [
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 174,
+    "gap": 14
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 220,
+    "gap": 7
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 288,
+    "gap": 0
+   },
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 194,
+    "gap": 2
+   }
+  ],
+  "pdftex": [
+   1,
+   8,
+   9,
+   2
+  ]
+ },
+ {
+  "id": 589,
+  "total": 2,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.5",
+  "botfrac": "0.5",
+  "textfrac": "0.2",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 174,
+    "gap": 28
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 107,
+    "gap": 3
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 284,
+    "gap": 7
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 210,
+    "gap": 6
+   },
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 135,
+    "gap": 4
+   },
+   {
+    "env": "table",
+    "pos": "tb",
+    "h": 199,
+    "gap": 7
+   }
+  ],
+  "pdftex": [
+   2,
+   2,
+   4,
+   5,
+   5,
+   6
+  ]
+ },
+ {
+  "id": 590,
+  "total": 3,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.9",
+  "botfrac": "0.3",
+  "textfrac": "0.2",
+  "fpfrac": "0.8",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 258,
+    "gap": 25
+   },
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 130,
+    "gap": 4
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 126,
+    "gap": 5
+   }
+  ],
+  "pdftex": [
+   2,
+   2,
+   3
+  ]
+ },
+ {
+  "id": 591,
+  "total": 3,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.7",
+  "botfrac": "0.5",
+  "textfrac": "0.1",
+  "fpfrac": "0.5",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 76,
+    "gap": 24
+   },
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 270,
+    "gap": 3
+   },
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 249,
+    "gap": 5
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 124,
+    "gap": 4
+   }
+  ],
+  "pdftex": [
+   1,
+   2,
+   3,
+   4
+  ]
+ },
+ {
+  "id": 592,
+  "total": 2,
+  "top": 1,
+  "bot": 1,
+  "topfrac": "0.9",
+  "botfrac": "0.5",
+  "textfrac": "0.3",
+  "fpfrac": "0.35",
+  "fpsep": 20,
+  "floats": [
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 123,
+    "gap": 14
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 159,
+    "gap": 3
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 62,
+    "gap": 0
+   },
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 216,
+    "gap": 2
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 247,
+    "gap": 1
+   }
+  ],
+  "pdftex": [
+   2,
+   2,
+   2,
+   3,
+   4
+  ]
+ },
+ {
+  "id": 593,
+  "total": 2,
+  "top": 1,
+  "bot": 1,
+  "topfrac": "0.5",
+  "botfrac": "0.3",
+  "textfrac": "0.1",
+  "fpsep": 20,
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 65,
+    "gap": 23
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 163,
+    "gap": 5
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 298,
+    "gap": 2
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 282,
+    "gap": 4
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 277,
+    "gap": 5
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 290,
+    "gap": 1
+   }
+  ],
+  "pdftex": [
+   1,
+   7,
+   8,
+   9,
+   10,
+   11
+  ]
+ },
+ {
+  "id": 594,
+  "total": 1,
+  "top": 2,
+  "bot": 2,
+  "topfrac": "0.5",
+  "botfrac": "0.5",
+  "textfrac": "0.3",
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 290,
+    "gap": 30
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 279,
+    "gap": 0
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 211,
+    "gap": 6
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 233,
+    "gap": 6
+   }
+  ],
+  "pdftex": [
+   2,
+   3,
+   5,
+   6
+  ]
+ },
+ {
+  "id": 595,
+  "total": 1,
+  "top": 1,
+  "bot": 1,
+  "topfrac": "0.9",
+  "botfrac": "0.3",
+  "textfrac": "0.3",
+  "fpsep": 30,
+  "floats": [
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 84,
+    "gap": 10
+   },
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 154,
+    "gap": 3
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 214,
+    "gap": 7
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 234,
+    "gap": 5
+   }
+  ],
+  "pdftex": [
+   1,
+   2,
+   2,
+   3
+  ]
+ },
+ {
+  "id": 596,
+  "total": 1,
+  "top": 2,
+  "bot": 2,
+  "topfrac": "0.5",
+  "botfrac": "0.3",
+  "textfrac": "0.2",
+  "fpsep": 20,
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 188,
+    "gap": 16
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 186,
+    "gap": 6
+   },
+   {
+    "env": "figure",
+    "pos": "tb",
+    "h": 171,
+    "gap": 6
+   }
+  ],
+  "pdftex": [
+   1,
+   2,
+   3
+  ]
+ },
+ {
+  "id": 597,
+  "total": 1,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.9",
+  "botfrac": "0.3",
+  "textfrac": "0.1",
+  "fpfrac": "0.65",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 298,
+    "gap": 34
+   },
+   {
+    "env": "figure",
+    "pos": "p",
+    "h": 215,
+    "gap": 7
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 129,
+    "gap": 4
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 70,
+    "gap": 7
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 148,
+    "gap": 7
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 64,
+    "gap": 0
+   }
+  ],
+  "pdftex": [
+   2,
+   4,
+   3,
+   4,
+   5,
+   4
+  ]
+ },
+ {
+  "id": 598,
+  "total": 3,
+  "top": 1,
+  "bot": 2,
+  "topfrac": "0.9",
+  "botfrac": "0.3",
+  "textfrac": "0.3",
+  "fpfrac": "0.35",
+  "fpsep": 4,
+  "floats": [
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 254,
+    "gap": 24
+   },
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 141,
+    "gap": 6
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 147,
+    "gap": 1
+   }
+  ],
+  "pdftex": [
+   2,
+   2,
+   3
+  ]
+ },
+ {
+  "id": 599,
+  "total": 1,
+  "top": 2,
+  "bot": 1,
+  "topfrac": "0.5",
+  "botfrac": "0.5",
+  "textfrac": "0.3",
+  "fpfrac": "0.65",
+  "floats": [
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 109,
+    "gap": 28
+   },
+   {
+    "env": "table",
+    "pos": "p",
+    "h": 250,
+    "gap": 3
+   },
+   {
+    "env": "table",
+    "pos": "tbp",
+    "h": 150,
+    "gap": 4
+   },
+   {
+    "env": "figure",
+    "pos": "!tbp",
+    "h": 244,
+    "gap": 5
+   },
+   {
+    "env": "table",
+    "pos": "!tbp",
+    "h": 149,
+    "gap": 6
+   },
+   {
+    "env": "figure",
+    "pos": "tbp",
+    "h": 212,
+    "gap": 0
+   }
+  ],
+  "pdftex": [
+   2,
+   2,
+   3,
+   4,
+   5,
+   5
+  ]
  }
 ]

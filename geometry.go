@@ -895,6 +895,32 @@ func (e *Engine) applyRevtexGeometry(reprint bool, opts []string) {
 	}
 	g.paperW, g.paperH = revtexPaper(opts)
 	e.applyClassGeometry(g)
+	e.setNamedSkip("@fpsep", glueSpec{width: ptToSP(revtexFpsep(opts)), stretch: 2 * unity, stretchOrder: 1})
+}
+
+// revtexFpsep is the \@fpsep the class leaves: 8pt at 10pt, 10pt at 11pt and 12pt, each
+// plus 2fil (aps10pt4-2.rtx:129, aps11pt4-2.rtx:134, aps12pt4-2.rtx:134). The size is the
+// LAST of the options that set it, because each executes \ExecuteOptions{<size>} in turn
+// (revtex4-2.cls:5892-5900 reprint -> 10pt, preprint -> 12pt, and the 10pt/11pt/12pt
+// options themselves), and a document naming none gets 10pt. pdflatex agrees on
+// [aps] 8, [preprint,aps] 10, [reprint,11pt] 10, [11pt,reprint] 8, [preprint,10pt] 8,
+// [10pt,preprint] 10, [prl] 8 (TeX Live revtex4-2).
+func revtexFpsep(opts []string) float64 {
+	size := 10
+	for _, o := range opts {
+		switch strings.TrimSpace(o) {
+		case "preprint", "12pt":
+			size = 12
+		case "11pt":
+			size = 11
+		case "reprint", "10pt":
+			size = 10
+		}
+	}
+	if size == 10 {
+		return 8
+	}
+	return 10
 }
 
 // revtexPaper reads the sheet from revtex's paper option. The class declares the

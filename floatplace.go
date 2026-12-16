@@ -506,12 +506,12 @@ func (e *Engine) pagesWithFloats() []*boxNode {
 		// 19137-19149, \@tryfcolumn \@deferlist, then \@scolelt only if \@fcolmade is false).
 		// \@xtryfc takes the first deferred float that has the p bit and fits \@colht;
 		// \@ztryfc adds each later one whose type has not failed and that still fits with
-		// \@fpsep (8pt) between; the page is made when the total EXCEEDS
+		// \@fpsep (read from the class) between; the page is made when the total EXCEEDS
 		// \@fpmin = \floatpagefraction\@colht (19218), and \@whilesw\if@fcolmade repeats
 		// it before any text. Without this, a deferred pair that fills a float page
 		// (a 300pt and a 190pt figure) was fed to the column replay, whose \@textmin charge
 		// rejects the second one on a page that has no room for text anyway (go-tex/engine#1032).
-		if fpIdx := floatPageSelection(deferred, fh, vsize, floatPageMin, 8*65536); len(fpIdx) > 0 {
+		if fpIdx := floatPageSelection(deferred, fh, vsize, floatPageMin, e.fpSep()); len(fpIdx) > 0 {
 			var pageFloats, rest []anchoredFloat
 			k := 0
 			for i, af := range deferred {
@@ -1111,6 +1111,11 @@ func traceVlistHead(pageNum int, vlist []node) {
 func (e *Engine) floatSep() int { return e.namedSkip("floatsep").width }
 
 func (e *Engine) textFloatSep() int { return e.namedSkip("textfloatsep").width }
+
+// fpSep is \@fpsep, the space \@ztryfc (latex.ltx 19190-19230) leaves between two floats of a
+// float page. The class states it (8pt in the 10pt and 11pt size files, 10pt in size12.clo,
+// amsart's own 8pt), so it is read, never restated: a 12pt document has 10pt here.
+func (e *Engine) fpSep() int { return e.namedSkip("@fpsep").width }
 
 // bottomSeps is the separation the bottom list takes out of \@colroom beyond the
 // float heights: \@flupdates (ltoutput.dtx:6116-6125) subtracts \textfloatsep with
