@@ -888,14 +888,22 @@ func (e *Engine) applyElsarticleGeometry(opts []string) bool {
 //
 // inkedW follows the acmartFormats convention: for a two-column format it is
 // \textwidth minus \columnsep, the two columns' combined inked width.
-func (e *Engine) applyRevtexGeometry(reprint bool, opts []string) {
+func (e *Engine) applyRevtexGeometry(class string, reprint bool, opts []string) {
 	g := classGeometry{inkedW: 468, textH: 665.5, leading: 14}
 	if reprint {
 		g = classGeometry{inkedW: 510 - 18, textH: 672, leading: 11.5}
 	}
 	g.paperW, g.paperH = revtexPaper(opts)
 	e.applyClassGeometry(g)
-	e.setNamedSkip("@fpsep", glueSpec{width: ptToSP(revtexFpsep(opts)), stretch: 2 * unity, stretchOrder: 1})
+	e.setNamedSkip("@fpsep", glueSpec{width: ptToSP(revtexFpsep(class, opts)), stretch: 2 * unity, stretchOrder: 1})
+	// The class's own float fractions (revtex4-2.cls:6474-6482, the same in revtex4-1.cls
+	// and revtex4.cls; pdflatex prints .9/.9/.1/.9/.9/.9 for every option list tried).
+	for _, p := range [...]struct{ name, val string }{
+		{"topfraction", ".9"}, {"bottomfraction", ".9"}, {"textfraction", ".1"},
+		{"floatpagefraction", ".9"}, {"dbltopfraction", ".9"}, {"dblfloatpagefraction", ".9"},
+	} {
+		e.define(p.name, &meaning{kind: mMacro, body: stringToToks(p.val)}, true)
+	}
 }
 
 // revtexFpsep is the \@fpsep the class leaves: 8pt at 10pt, 10pt at 11pt and 12pt, each
@@ -910,23 +918,57 @@ func (e *Engine) applyRevtexGeometry(reprint bool, opts []string) {
 // aps10pt and 11pt/12pt to aps12pt, and its own default is 12pt: pdflatex gives [sor] 10,
 // [sor,aps] 10, [sor,prl] 10, [sor,twocolumn] 10, but [aps,sor] 8 and [10pt,sor] 8 (the
 // first society or size sets it), [sor,10pt] 8, [sor,reprint] 8, [sor,reprint,12pt] 10.
-func revtexFpsep(opts []string) float64 {
+// prl is a journal, not a society: [prl,sor] 10 like [prb,sor] and [pra,sor].
+//
+// Which societies default to 12pt depends on the class version, from the .rtx files
+// each one ships: sor and aapm exist only in revtex4-2 (sor4-2.rtx, aapm4-2.rtx; there is
+// no sor4-1.rtx, so revtex4-1 [sor] stays 8), and aip defaults to 12pt in revtex4-1 and
+// revtex4-2 (aip4-1.rtx, aip4-2.rtx; pdflatex [aip] 10, [aip,jcp] 10, [aip,reprint] 8,
+// [aip,10pt] 8, [jcp] 8) but not in the original revtex4 ([aip] 8).
+func revtexFpsep(class string, opts []string) float64 {
+	if class == "revtex4" {
+		// The original revtex4 is not last-wins: pdflatex gives 10 for [11pt], [12pt],
+		// [reprint,11pt], [11pt,reprint], [12pt,reprint] and [reprint,12pt], 8 for
+		// [preprint,10pt] and [10pt,preprint] in either order, and 10 for [reprint,preprint]
+		// in either order. A 11pt/12pt option wins, then 10pt, then the preprint default.
+		big, ten, pre := false, false, false
+		for _, o := range opts {
+			switch strings.TrimSpace(o) {
+			case "11pt", "12pt":
+				big = true
+			case "10pt":
+				ten = true
+			case "preprint":
+				pre = true
+			}
+		}
+		if big || (pre && !ten) {
+			return 10
+		}
+		return 8
+	}
 	size := 10
 	sized, society := false, false
 	for _, o := range opts {
-		switch strings.TrimSpace(o) {
+		switch o = strings.TrimSpace(o); o {
 		case "preprint", "12pt":
 			size, sized = 12, true
 		case "11pt":
 			size, sized = 11, true
 		case "reprint", "10pt":
 			size, sized = 10, true
-		case "sor":
-			if !sized && !society {
-				size = 12
+		case "sor", "aapm", "aip":
+			v2 := class == "revtex4-2"
+			if o == "aip" {
+				v2 = v2 || class == "revtex4-1"
 			}
-			society = true
-		case "aps", "prl":
+			if v2 {
+				if !sized && !society {
+					size = 12
+				}
+				society = true
+			}
+		case "aps":
 			society = true
 		}
 	}
@@ -1020,7 +1062,8 @@ func (e *Engine) applyIEEEtranFloatParams(opts []string) {
 // ieeeBaseline is the \baselineskip, in pt, IEEEtran leaves for an option list. The size
 // is the LARGEST of 9pt..12pt named (pdflatex: [10pt,12pt] and [12pt,9pt] give 12pt,
 // [9pt,11pt] and [11pt,9pt] give 11pt), 10pt by default; compsoc has its own table, and
-// compsoc,conference without a size option a smaller one; draft multiplies by 1.5.
+// compsoc,conference at 10pt (named or not) a smaller one; draft, draftcls and
+// draftclsnofoot each multiply by 1.5 (once, however many are named).
 func ieeeBaseline(opts []string) float64 {
 	size, compsoc, conference, draft := 0, false, false, false
 	for _, o := range opts {
@@ -1037,13 +1080,15 @@ func ieeeBaseline(opts []string) float64 {
 			compsoc = true
 		case "conference":
 			conference = true
-		case "draft":
+		case "draft", "draftcls", "draftclsnofoot":
 			draft = true
 		}
 	}
 	var b float64
 	switch {
-	case compsoc && conference && size == 0:
+	case compsoc && conference && (size == 0 || size == 10):
+		// pdflatex: [compsoc,conference] and [compsoc,conference,10pt] both 11.24199,
+		// while 9, 11 and 12pt keep the compsoc table.
 		b = 11.24199
 	case compsoc:
 		b = map[int]float64{0: 11.58327, 9: 10.8405, 10: 11.58327, 11: 13.2495, 12: 14.45398}[size]

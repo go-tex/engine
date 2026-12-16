@@ -631,7 +631,7 @@ func (e *Engine) doDocumentClass() {
 		// matching the reference closely — 2601.22272: 61 vs 62), and the live standard
 		// two-column path keeps the historical inline float.
 		e.revtexReprint = twoColumnOptIn() && revtexReprintMode(opts)
-		e.applyRevtexGeometry(revtexReprintMode(opts), opts)
+		e.applyRevtexGeometry(name, revtexReprintMode(opts), opts)
 		e.loadRevtexEmulation()
 		return
 	}
@@ -652,6 +652,13 @@ func (e *Engine) doDocumentClass() {
 				e.columnsep = ptToSP(18)
 				e.twoColumn = true
 				e.twoColLive = true
+			}
+			// The early return skips article's size file, which is where \@fpsep is
+			// set: 10pt in size12.clo, 8pt in size10.clo and size11.clo. pdflatex
+			// prints 10 for [5p,12pt], [12pt,5p], [1p,12pt], [3p,12pt], [5p,12pt,11pt]
+			// and 8 for [5p], [5p,10pt], [5p,11pt], [3p,11pt].
+			if hasOption(opts, "12pt") {
+				e.setNamedSkip("@fpsep", glueSpec{width: ptToSP(10), stretch: 2 * unity, stretchOrder: 1})
 			}
 			return // a journal type: the class sizes it with geometry, not article's
 		}

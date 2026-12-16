@@ -39,6 +39,29 @@ func TestIEEEtranFloatParametersAreTheClasss(t *testing.T) {
 		{"conference,compsoc", 8.43149},
 		{"compsoc,conference,12pt", 10.84048},
 		{"draft", 13.5},
+		// draftcls and draftclsnofoot multiply by 1.5 too (reviewer of #1037), once
+		{"draftcls", 13.5},
+		{"draftclsnofoot", 13.5},
+		{"draftcls,compsoc", 13.03116},
+		{"draftcls,11pt,onecolumn", 15.05766},
+		{"journal,draftclsnofoot,onecolumn", 13.5},
+		{"draft,draftcls", 13.5},
+		{"draft,compsoc", 13.03116},
+		{"draftcls,conference", 13.5},
+		{"technote,draftcls", 13.5},
+		{"compsoc,draftclsnofoot", 13.03116},
+		{"compsoc,conference,draftcls", 12.64723},
+		{"compsoc,conference,draft", 12.64723},
+		// compsoc+conference has its smaller leading at 10pt as well as with no size
+		{"compsoc,conference,10pt", 8.43149},
+		{"conference,compsoc,10pt", 8.43149},
+		{"10pt,compsoc,conference", 8.43149},
+		{"compsoc,conference,9pt", 8.13037},
+		{"compsoc,conference,11pt", 9.93712},
+		{"compsoc,conference,10pt,12pt", 10.84048},
+		{"compsoc,conference,9pt,10pt", 8.43149},
+		{"conference,10pt", 9},
+		{"conference,11pt", 10.03844},
 	} {
 		_, e := runLaTeX(t, `\documentclass[`+c.opts+`]{IEEEtran}\begin{document}x\end{document}`)
 		want := int(c.want * float64(unity))
