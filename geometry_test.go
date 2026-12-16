@@ -901,7 +901,7 @@ func TestRevtexGeometry(t *testing.T) {
 			e := New()
 			e.LoadLaTeX()
 			e.SetFont(spMock{})
-			e.applyRevtexGeometry(c.reprint, nil)
+			e.applyRevtexGeometry("revtex4-2", c.reprint, nil)
 			if want := ptToSP(c.wantW); e.hsize != want {
 				t.Errorf("hsize = %d, want %d (%.0fpt)", e.hsize, want, c.wantW)
 			}

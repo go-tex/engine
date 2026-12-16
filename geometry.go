@@ -873,6 +873,23 @@ func (e *Engine) applyElsarticleGeometry(opts []string) bool {
 	return false
 }
 
+// elsarticleJournalFpsep sets \@fpsep for an elsarticle JOURNAL type (1p/3p/5p) at
+// 12pt. The journal path returns before article's size file, which is where \@fpsep
+// is set: 10pt in size12.clo, 8pt in size10.clo and size11.clo. pdflatex prints 10
+// for [5p,12pt], [12pt,5p], [1p,12pt], [3p,12pt], [5p,12pt,11pt] and 8 for [5p],
+// [5p,10pt], [5p,11pt], [3p,11pt]. Other types reach article's size file.
+func (e *Engine) elsarticleJournalFpsep(opts []string) {
+	if !hasOption(opts, "12pt") {
+		return
+	}
+	for _, o := range opts {
+		if _, ok := elsarticleFormats[strings.TrimSpace(o)]; ok {
+			e.setNamedSkip("@fpsep", glueSpec{width: ptToSP(10), stretch: 2 * unity, stretchOrder: 1})
+			return
+		}
+	}
+}
+
 // applyRevtexGeometry gives the emulated revtex classes their real text block.
 // revtex is not embedded, so an unbundled paper falls to the article-shaped
 // emulation, whose block is narrower: measured on corpus paper 2407.11498 (aps,
@@ -888,14 +905,22 @@ func (e *Engine) applyElsarticleGeometry(opts []string) bool {
 //
 // inkedW follows the acmartFormats convention: for a two-column format it is
 // \textwidth minus \columnsep, the two columns' combined inked width.
-func (e *Engine) applyRevtexGeometry(reprint bool, opts []string) {
+func (e *Engine) applyRevtexGeometry(class string, reprint bool, opts []string) {
 	g := classGeometry{inkedW: 468, textH: 665.5, leading: 14}
 	if reprint {
 		g = classGeometry{inkedW: 510 - 18, textH: 672, leading: 11.5}
 	}
 	g.paperW, g.paperH = revtexPaper(opts)
 	e.applyClassGeometry(g)
-	e.setNamedSkip("@fpsep", glueSpec{width: ptToSP(revtexFpsep(opts)), stretch: 2 * unity, stretchOrder: 1})
+	e.setNamedSkip("@fpsep", glueSpec{width: ptToSP(revtexFpsep(class, opts)), stretch: 2 * unity, stretchOrder: 1})
+	// The class's own float fractions (revtex4-2.cls:6474-6482, the same in revtex4-1.cls
+	// and revtex4.cls; pdflatex prints .9/.9/.1/.9/.9/.9 for every option list tried).
+	for _, p := range [...]struct{ name, val string }{
+		{"topfraction", ".9"}, {"bottomfraction", ".9"}, {"textfraction", ".1"},
+		{"floatpagefraction", ".9"}, {"dbltopfraction", ".9"}, {"dblfloatpagefraction", ".9"},
+	} {
+		e.define(p.name, &meaning{kind: mMacro, body: stringToToks(p.val)}, true)
+	}
 }
 
 // revtexFpsep is the \@fpsep the class leaves: 8pt at 10pt, 10pt at 11pt and 12pt, each
@@ -905,16 +930,63 @@ func (e *Engine) applyRevtexGeometry(reprint bool, opts []string) {
 // options themselves), and a document naming none gets 10pt. pdflatex agrees on
 // [aps] 8, [preprint,aps] 10, [reprint,11pt] 10, [11pt,reprint] 8, [preprint,10pt] 8,
 // [10pt,preprint] 10, [prl] 8 (TeX Live revtex4-2).
-func revtexFpsep(opts []string) float64 {
+//
+// The sor society option (Society of Rheology, sor4-2.rtx:577-595) remaps 10pt to
+// aps10pt and 11pt/12pt to aps12pt, and its own default is 12pt: pdflatex gives [sor] 10,
+// [sor,aps] 10, [sor,prl] 10, [sor,twocolumn] 10, but [aps,sor] 8 and [10pt,sor] 8 (the
+// first society or size sets it), [sor,10pt] 8, [sor,reprint] 8, [sor,reprint,12pt] 10.
+// prl is a journal, not a society: [prl,sor] 10 like [prb,sor] and [pra,sor].
+//
+// Which societies default to 12pt depends on the class version, from the .rtx files
+// each one ships: sor and aapm exist only in revtex4-2 (sor4-2.rtx, aapm4-2.rtx; there is
+// no sor4-1.rtx, so revtex4-1 [sor] stays 8), and aip defaults to 12pt in revtex4-1 and
+// revtex4-2 (aip4-1.rtx, aip4-2.rtx; pdflatex [aip] 10, [aip,jcp] 10, [aip,reprint] 8,
+// [aip,10pt] 8, [jcp] 8) but not in the original revtex4 ([aip] 8).
+func revtexFpsep(class string, opts []string) float64 {
+	if class == "revtex4" {
+		// The original revtex4 is not last-wins: pdflatex gives 10 for [11pt], [12pt],
+		// [reprint,11pt], [11pt,reprint], [12pt,reprint] and [reprint,12pt], 8 for
+		// [preprint,10pt] and [10pt,preprint] in either order, and 10 for [reprint,preprint]
+		// in either order. A 11pt/12pt option wins, then 10pt, then the preprint default.
+		big, ten, pre := false, false, false
+		for _, o := range opts {
+			switch strings.TrimSpace(o) {
+			case "11pt", "12pt":
+				big = true
+			case "10pt":
+				ten = true
+			case "preprint":
+				pre = true
+			}
+		}
+		if big || (pre && !ten) {
+			return 10
+		}
+		return 8
+	}
 	size := 10
+	sized, society := false, false
 	for _, o := range opts {
-		switch strings.TrimSpace(o) {
+		switch o = strings.TrimSpace(o); o {
 		case "preprint", "12pt":
-			size = 12
+			size, sized = 12, true
 		case "11pt":
-			size = 11
+			size, sized = 11, true
 		case "reprint", "10pt":
-			size = 10
+			size, sized = 10, true
+		case "sor", "aapm", "aip":
+			v2 := class == "revtex4-2"
+			if o == "aip" {
+				v2 = v2 || class == "revtex4-1"
+			}
+			if v2 {
+				if !sized && !society {
+					size = 12
+				}
+				society = true
+			}
+		case "aps":
+			society = true
 		}
 	}
 	if size == 10 {
@@ -977,6 +1049,73 @@ func (e *Engine) applyIEEEtranGeometry(opts []string) {
 		}
 	}
 	e.applyClassGeometry(g)
+	e.applyIEEEtranFloatParams(opts)
+}
+
+// applyIEEEtranFloatParams installs the float-placement parameters IEEEtran states for
+// itself (IEEEtran.cls:2648-2688), which article's kernel defaults do not match:
+//
+//	\@fpsep 0.75\baselineskip plus 2fil      (2656; \@dblfpsep the same, 2679)
+//	\topfraction .9  \bottomfraction .4  \floatpagefraction .8  \textfraction .1
+//	\dbltopfraction .8  \dblfloatpagefraction .8
+//
+// \baselineskip is the size option's own: the class has already left it at 11.0476pt
+// (9pt), 12pt (10pt), 13.3846pt (11pt) or 13.92pt (12pt), and compsoc's at 10.8405,
+// 11.58327, 13.2495 and 14.45398pt, so the separation is 0.75 of that and not a fixed
+// 8pt. These are the values pdflatex prints for TeX Live's IEEEtran (ibid. witness lists
+// in floatieee_test.go).
+func (e *Engine) applyIEEEtranFloatParams(opts []string) {
+	sep := glueSpec{width: ptToSP(0.75 * ieeeBaseline(opts)), stretch: 2 * unity, stretchOrder: 1}
+	e.setNamedSkip("@fpsep", sep)
+	e.setNamedSkip("@dblfpsep", sep)
+	for _, p := range [...]struct{ name, val string }{
+		{"topfraction", "0.9"}, {"bottomfraction", "0.4"}, {"floatpagefraction", "0.8"},
+		{"textfraction", "0.1"}, {"dbltopfraction", "0.8"}, {"dblfloatpagefraction", "0.8"},
+	} {
+		e.define(p.name, &meaning{kind: mMacro, body: stringToToks(p.val)}, true)
+	}
+}
+
+// ieeeBaseline is the \baselineskip, in pt, IEEEtran leaves for an option list. The size
+// is the LARGEST of 9pt..12pt named (pdflatex: [10pt,12pt] and [12pt,9pt] give 12pt,
+// [9pt,11pt] and [11pt,9pt] give 11pt), 10pt by default; compsoc has its own table, and
+// compsoc,conference at 10pt (named or not) a smaller one; draft, draftcls and
+// draftclsnofoot each multiply by 1.5 (once, however many are named).
+func ieeeBaseline(opts []string) float64 {
+	size, compsoc, conference, draft := 0, false, false, false
+	for _, o := range opts {
+		switch o = strings.TrimSpace(o); o {
+		case "9pt":
+			size = max(size, 9)
+		case "10pt":
+			size = max(size, 10)
+		case "11pt":
+			size = max(size, 11)
+		case "12pt":
+			size = max(size, 12)
+		case "compsoc":
+			compsoc = true
+		case "conference":
+			conference = true
+		case "draft", "draftcls", "draftclsnofoot":
+			draft = true
+		}
+	}
+	var b float64
+	switch {
+	case compsoc && conference && (size == 0 || size == 10):
+		// pdflatex: [compsoc,conference] and [compsoc,conference,10pt] both 11.24199,
+		// while 9, 11 and 12pt keep the compsoc table.
+		b = 11.24199
+	case compsoc:
+		b = map[int]float64{0: 11.58327, 9: 10.8405, 10: 11.58327, 11: 13.2495, 12: 14.45398}[size]
+	default:
+		b = map[int]float64{0: 12, 9: 11.0476, 10: 12, 11: 13.3846, 12: 13.92}[size]
+	}
+	if draft {
+		b *= 1.5
+	}
+	return b
 }
 
 // classFileResolvable reports whether name's .cls can be found on the search path

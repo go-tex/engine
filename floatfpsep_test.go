@@ -76,10 +76,117 @@ func TestFloatPageSeparationOfANativeClassFollowsItsSize(t *testing.T) {
 		{"12pt,reprint", 8},
 		{"preprint,10pt", 8},
 		{"10pt,preprint", 10},
+		// the sor society option defaults to 12pt (sor4-2.rtx:577-595)
+		{"sor", 10},
+		{"sor,aps", 10},
+		{"sor,prl", 10},
+		{"sor,twocolumn", 10},
+		{"sor,11pt", 10},
+		{"11pt,sor", 10},
+		{"preprint,sor", 10},
+		{"aps,sor", 8},
+		{"10pt,sor", 8},
+		{"sor,10pt", 8},
+		{"sor,reprint", 8},
+		{"reprint,sor", 8},
+		{"sor,preprint,10pt", 8},
+		{"sor,reprint,12pt", 10},
+		// prl is a journal, not a society (reviewer of #1037)
+		{"prl,sor", 10},
+		{"prb,sor", 10},
+		{"pra,sor", 10},
+		// aip and aapm default to 12pt like sor (aip4-2.rtx, aapm4-2.rtx)
+		{"aip", 10},
+		{"aip,jcp", 10},
+		{"aapm", 10},
+		{"aip,preprint", 10},
+		{"aip,reprint", 8},
+		{"aip,10pt", 8},
+		{"aip,11pt", 10},
+		{"11pt,aip", 10},
+		{"aip,sor", 10},
+		{"sor,aip", 10},
+		{"aapm,sor", 10},
+		{"jcp", 8},
+		{"rmp", 8},
 	} {
 		_, e := runLaTeX(t, `\documentclass[`+c.opts+`]{revtex4-2}\begin{document}x\end{document}`)
 		if got := e.fpSep(); got != c.want*unity {
 			t.Errorf("[%s]{revtex4-2}: \\@fpsep = %d sp, want %dpt", c.opts, got, c.want)
+		}
+		// revtex4-2.cls:6474-6482: every option list leaves the same fractions
+		for _, f := range []struct {
+			name string
+			want float64
+		}{
+			{"topfraction", .9}, {"bottomfraction", .9}, {"textfraction", .1},
+			{"floatpagefraction", .9}, {"dbltopfraction", .9}, {"dblfloatpagefraction", .9},
+		} {
+			if got := e.floatFraction(f.name, -1); got != f.want {
+				t.Errorf("[%s]{revtex4-2}: \\%s = %v, want %v", c.opts, f.name, got, f.want)
+			}
+		}
+	}
+}
+
+// The society defaults depend on the class version (pdflatex, TeX Live 2025/dev/Debian):
+// there is no sor4-1.rtx, so revtex4-1 [sor] stays at 8pt where revtex4-2 gives 10 (the
+// v0.334.4 candidate had moved it to 10); revtex4 has neither sor nor an aip default. The
+// fractions are the same .9/.9/.1/.9/.9/.9 in all three classes.
+func TestFloatPageSeparationOfRevtexFollowsTheClassVersion(t *testing.T) {
+	for _, c := range []struct {
+		class, opts string
+		want        int
+	}{
+		{"revtex4-1", "sor", 8},
+		{"revtex4-1", "prl,sor", 8},
+		{"revtex4-1", "aip", 10},
+		{"revtex4-1", "aip,jcp", 10},
+		{"revtex4-1", "aip,reprint", 8},
+		{"revtex4-1", "aps", 8},
+		{"revtex4-1", "prl", 8},
+		{"revtex4-1", "reprint", 8},
+		{"revtex4-1", "preprint", 10},
+		{"revtex4-1", "reprint,11pt", 10},
+		{"revtex4-1", "11pt,reprint", 8},
+		{"revtex4", "sor", 8},
+		{"revtex4", "aip", 8},
+		{"revtex4", "aps", 8},
+		{"revtex4", "preprint", 10},
+		{"revtex4", "11pt,reprint", 10},
+		{"revtex4", "reprint,11pt", 10},
+		{"revtex4", "12pt,reprint", 10},
+		{"revtex4", "reprint,12pt", 10},
+		{"revtex4", "11pt", 10},
+		{"revtex4", "preprint,10pt", 8},
+		{"revtex4", "10pt,preprint", 8},
+		{"revtex4", "reprint,preprint", 10},
+		{"revtex4", "preprint,reprint", 10},
+	} {
+		_, e := runLaTeX(t, `\documentclass[`+c.opts+`]{`+c.class+`}\begin{document}x\end{document}`)
+		if got := e.fpSep(); got != c.want*unity {
+			t.Errorf("[%s]{%s}: \\@fpsep = %d sp, want %dpt", c.opts, c.class, got, c.want)
+		}
+		if got := e.floatFraction("floatpagefraction", -1); got != .9 {
+			t.Errorf("[%s]{%s}: \\floatpagefraction = %v, want .9", c.opts, c.class, got)
+		}
+	}
+}
+
+// elsarticle's journal types (1p/3p/5p) never load article's size file, which is where
+// \@fpsep is set; pdflatex gives 10pt at 12pt and 8pt otherwise.
+func TestElsarticleJournalTypeKeepsTheSizesFloatPageSeparation(t *testing.T) {
+	for _, c := range []struct {
+		opts string
+		want int
+	}{
+		{"5p,12pt", 10}, {"12pt,5p", 10}, {"1p,12pt", 10}, {"3p,12pt", 10},
+		{"5p,12pt,11pt", 10}, {"5p,11pt,12pt", 10}, {"preprint,12pt", 10},
+		{"5p", 8}, {"5p,10pt", 8}, {"5p,11pt", 8}, {"3p,11pt", 8},
+	} {
+		_, e := runLaTeX(t, `\documentclass[`+c.opts+`]{elsarticle}\begin{document}x\end{document}`)
+		if got := e.fpSep(); got != c.want*unity {
+			t.Errorf("[%s]{elsarticle}: \\@fpsep = %d sp, want %dpt", c.opts, got, c.want)
 		}
 	}
 }
