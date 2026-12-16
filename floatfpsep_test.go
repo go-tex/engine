@@ -191,6 +191,31 @@ func TestElsarticleJournalTypeKeepsTheSizesFloatPageSeparation(t *testing.T) {
 	}
 }
 
+// article-style classes keep the LARGEST declared size, not the last: pdflatex (TeX Live
+// 2025/dev/Debian) prints \@fpsep 10pt for [12pt,11pt], [11pt,12pt], [10pt,12pt] and
+// [12pt,10pt] alike, and 8pt for [11pt,10pt] and [10pt,11pt], in article and in elsarticle
+// with or without a journal type (go-tex/engine#281 follow-up).
+func TestArticleStyleClassKeepsTheLargestDeclaredSize(t *testing.T) {
+	for _, class := range []string{"article", "elsarticle"} {
+		for _, c := range []struct {
+			opts string
+			want int
+		}{
+			{"12pt,11pt", 10}, {"11pt,12pt", 10}, {"10pt,12pt", 10}, {"12pt,10pt", 10},
+			{"11pt,10pt", 8}, {"10pt,11pt", 8}, {"12pt,11pt,10pt", 10},
+			{"10pt,11pt,12pt", 10}, {"12pt", 10}, {"11pt", 8},
+			{"5p,12pt,11pt", 10}, {"5p,11pt,12pt", 10}, {"5p,12pt,10pt", 10},
+			{"5p,10pt,12pt", 10}, {"3p,11pt,12pt", 10}, {"preprint,12pt,11pt", 10},
+			{"preprint,11pt,12pt", 10}, {"review,12pt,11pt", 10},
+		} {
+			_, e := runLaTeX(t, `\documentclass[`+c.opts+`]{`+class+`}\begin{document}x\end{document}`)
+			if got := e.fpSep(); got != c.want*unity {
+				t.Errorf("[%s]{%s}: \\@fpsep = %d sp, want %dpt", c.opts, class, got, c.want)
+			}
+		}
+	}
+}
+
 func TestFloatPageSeparationIsTheClassFpsep(t *testing.T) {
 	const setSep = `\makeatletter\@fpsep=20pt\makeatother`
 	for _, c := range []struct {

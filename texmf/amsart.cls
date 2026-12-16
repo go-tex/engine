@@ -1399,6 +1399,12 @@
 \newskip\abovecaptionskip \abovecaptionskip=12pt \relax
 \newskip\belowcaptionskip \belowcaptionskip=12pt \relax
 \newdimen\captionindent \captionindent=3pc
+% The engine does not run \@makecaption; it sets the skips the way it does
+% (go-tex/engine#281): a figure gets \addvspace\abovecaptionskip before and
+% nothing after, any other float nothing before and \nobreak\vskip\belowcaptionskip after.
+\def\gotex@amsfigname{figure}
+\def\gotex@caption@pre{\edef\gotex@amstype{\@captype}\ifx\gotex@amstype\gotex@amsfigname\addvspace\abovecaptionskip\fi}
+\def\gotex@caption@post{\edef\gotex@amstype{\@captype}\ifx\gotex@amstype\gotex@amsfigname\else\nobreak\vskip\belowcaptionskip\fi}
 \def\nonbreakingspace{\unskip\nobreak\ \ignorespaces}
 \def~{\protect\nonbreakingspace}
 \def\@biblabel#1{\@ifnotempty{#1}{[#1]}}
