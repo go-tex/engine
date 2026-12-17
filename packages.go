@@ -1065,7 +1065,11 @@ func (e *Engine) skipOptDateBracket() {
 // \PassOptionsToClass: it stashes options to be merged when pkg/class is loaded.
 func (e *Engine) doPassOptionsTo() {
 	opts := e.readBraceGroupTextX()
-	target := e.readBraceName()
+	// The target is EXPANDED, as \LoadClass's name is: usthesis and stb-thesis write
+	// \PassOptionsToClass{\CurrentOption}{\US@basetype} and \LoadClass{\US@basetype}, so a
+	// name read unexpanded was stored under "\US@basetype", never found when report was
+	// loaded, and report ran at its default size (12.0pt for [12pt,10pt]; pdflatex 14.5pt).
+	target := e.readBraceNameX()
 	if e.passedOptions == nil {
 		e.passedOptions = map[string][]string{}
 	}

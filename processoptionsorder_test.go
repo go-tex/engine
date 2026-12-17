@@ -82,6 +82,15 @@ func TestSourceCallsStarProcessOptions(t *testing.T) {
 		{"\\ProcessOptions \n \t\r\n*\\relax", false},
 		{"\\ProcessOptions\n% note\n*\\relax", true},
 		{"\\ProcessOptions%\n*\\relax", true},
+		// pdfTeX (TeX Live 2025, ccdps-4) runs these four classes' \ProcessOptions in this order:
+		// comment+star and newline+star are the star form (user order, [12pt,10pt] ends on
+		// 10pt), comment+blank line+star and blank line+star are the plain form (declared
+		// order, ends on 12pt): a comment eats its own line end, never the \par after it.
+		{"\\ProcessOptions\n*\\relax", true},
+		{"\\ProcessOptions%\n\n*\\relax", false},
+		{"\\ProcessOptions\n\n*\\relax", false},
+		{"\\ProcessOptions%\n  \n*\\relax", false},
+		{"\\ProcessOptions%\n% a comment line\n*\\relax", true},
 		{``, false},
 	} {
 		if got := sourceCallsStarProcessOptions(c.src); got != c.want {
@@ -193,6 +202,79 @@ func TestLoadClassChainIsBounded(t *testing.T) {
 		} {
 			if got := e.classCallsStarProcessOptions(c.class); got != c.want {
 				t.Errorf("%s: %v, want %v", c.class, got, c.want)
+			}
+		}
+	})
+}
+
+// A cycle (fa -> fb -> fa) is stopped by a visited set at once, and the work is linear: each class
+// is read once, whatever the fan-out (the depth bound alone cost fan-out^5 reads: 52.8 s at
+// 16 \LoadClass per file).
+func TestLoadClassWalkReadsEachClassOnce(t *testing.T) {
+	reads := map[string]int{}
+	src := map[string]string{
+		"fa": `\LoadClass{fb}`,
+		"fb": `\LoadClass{fa}\LoadClass{fa}`,
+	}
+	read := func(name string) string { reads[name]++; return src[name] }
+	if classStarReach("fa", read) {
+		t.Error("a cycle with no star reported a star")
+	}
+	if reads["fa"] != 1 || reads["fb"] != 1 {
+		t.Errorf("a 2-class cycle was read %v, want each class once", reads)
+	}
+
+	// Four layers of 16 classes, each class loading all 16 of the next layer, and a star in
+	// the last one (four levels below the root): 16^4 paths, 1 + 4*16 = 65 classes.
+	const k = 16
+	layer := func(l, i int) string { return "L" + string(rune('a'+l)) + string(rune('a'+i)) }
+	wide := map[string]string{}
+	for l := 0; l < 3; l++ {
+		var b strings.Builder
+		for j := 0; j < k; j++ {
+			b.WriteString(`\LoadClass{` + layer(l+1, j) + `}`)
+		}
+		for i := 0; i < k; i++ {
+			wide[layer(l, i)] = b.String()
+		}
+	}
+	for i := 0; i < k; i++ {
+		wide[layer(3, i)] = `\ProcessOptions*\relax`
+	}
+	wide["root"] = `\LoadClass{` + layer(0, 0) + `}`
+	reads = map[string]int{}
+	if !classStarReach("root", func(name string) string { reads[name]++; return wide[name] }) {
+		t.Error("the star four levels below the root was not seen")
+	}
+	total := 0
+	for name, n := range reads {
+		if n != 1 {
+			t.Errorf("%s was read %d times", name, n)
+		}
+		total += n
+	}
+	if total > 1+16*4 {
+		t.Errorf("%d reads for 65 classes", total)
+	}
+}
+
+// usthesis and stb-thesis forward the document's options to their base class through a MACRO
+// target: \PassOptionsToClass{\CurrentOption}{\US@basetype} then \LoadClass{\US@basetype}.
+// The target was read unexpanded, so the options never reached report, which ran at its
+// default size: 12.0pt for [12pt,10pt] where pdfTeX (TeX Live 2025, the real usthesis.cls)
+// gives 14.5pt.
+func TestPassOptionsToClassExpandsItsTarget(t *testing.T) {
+	cls := `\newcommand{\US@basetype}{report}` +
+		`\DeclareOption*{\PassOptionsToClass{\CurrentOption}{\US@basetype}}` +
+		`\ProcessOptions*\relax\LoadClass[oneside,openany]{\US@basetype}`
+	withTempDir(t, map[string]string{"usthesis.cls": cls}, func() {
+		for _, c := range []struct{ opts, want string }{
+			{"12pt,10pt", "[BS14.5pt]"},
+			{"12pt,11pt", "[BS14.5pt]"},
+		} {
+			out, _ := runLaTeX(t, `\documentclass[`+c.opts+`]{usthesis}\begin{document}\typeout{[BS\the\baselineskip]}\end{document}`)
+			if !strings.Contains(out, c.want) {
+				t.Errorf("found usthesis [%s]: %q, want %s", c.opts, out, c.want)
 			}
 		}
 	})

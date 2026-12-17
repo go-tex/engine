@@ -69,24 +69,45 @@ const maxLoadClassDepth = 4
 // class whose source cannot be read and that was not measured is not a star class: the
 // largest-size rule applies, as it does to article.
 func (e *Engine) classCallsStarProcessOptions(name string) bool {
-	return e.classStarDepth(name, 0)
+	return classStarReach(name, func(class string) string {
+		data, _, _ := e.findTeXFile(class, []string{".cls"}) // unfound: no source, no star
+		return string(data)
+	})
 }
 
-func (e *Engine) classStarDepth(name string, depth int) bool {
-	if last, known := measuredSizeRule(name); known {
-		return last
+// classStarReach walks the \LoadClass graph breadth first from name, reading each class once
+// (a visited set, so a cycle ends at once and the work is linear in the number of classes, not
+// fan-out to the power of the depth) and never deeper than maxLoadClassDepth. Breadth first
+// gives each class its shortest distance, so the depth bound cuts exactly what it did before.
+// read returns a class's source ("" when it cannot be found).
+func classStarReach(name string, read func(class string) string) bool {
+	type item struct {
+		name  string
+		depth int
 	}
-	if depth > maxLoadClassDepth {
-		return false
-	}
-	data, _, _ := e.findTeXFile(name, []string{".cls"}) // unfound: no source, no star
-	src := stripClassComments(string(data))
-	if starAfterProcessOptions(src) {
-		return true
-	}
-	for _, parent := range loadedClasses(src) {
-		if parent != name && e.classStarDepth(parent, depth+1) {
+	seen := map[string]bool{name: true}
+	queue := []item{{name, 0}}
+	for len(queue) > 0 {
+		it := queue[0]
+		queue = queue[1:]
+		if last, known := measuredSizeRule(it.name); known {
+			if last {
+				return true
+			}
+			continue // measured as not a star class: its source does not speak
+		}
+		src := stripClassComments(read(it.name))
+		if starAfterProcessOptions(src) {
 			return true
+		}
+		if it.depth >= maxLoadClassDepth {
+			continue
+		}
+		for _, parent := range loadedClasses(src) {
+			if !seen[parent] {
+				seen[parent] = true
+				queue = append(queue, item{parent, it.depth + 1})
+			}
 		}
 	}
 	return false
@@ -103,7 +124,16 @@ func sourceCallsStarProcessOptions(src string) bool {
 // \% stays.
 func stripClassComments(src string) string {
 	var b strings.Builder
+	afterCut := false // the previous line ended in a comment, which swallowed its line end
 	for _, line := range strings.Split(src, "\n") {
+		// A line holding only blanks is a \par, because every line starts in state N: so it
+		// still is one after a comment that ate the previous line end, and the two newlines a
+		// \par needs here must be written out (the comment's own newline is gone).
+		if afterCut &&strings.TrimSpace(line) == "" {
+			b.WriteString("\n\n")
+			afterCut = false
+			continue
+		}
 		cut := false
 		for i := 0; i < len(line); i++ {
 			if line[i] == '\\' {
@@ -120,6 +150,7 @@ func stripClassComments(src string) string {
 		if !cut {
 			b.WriteByte('\n')
 		}
+		afterCut = cut
 	}
 	return b.String()
 }
