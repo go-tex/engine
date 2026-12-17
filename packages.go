@@ -1224,10 +1224,8 @@ func largestDeclaredSize(opts []string, pt string, permille, leading int) (strin
 // document's order. The same star-versus-plain switch as processingOrder, read from the
 // class source because setPtsize runs before the class does.
 func (e *Engine) classCallsStarProcessOptions(name string) bool {
-	data, _, ok := e.findTeXFile(name, []string{".cls"})
-	if !ok {
-		return false
-	}
+	// A class that cannot be found gives no data, hence no \ProcessOptions: false.
+	data, _, _ := e.findTeXFile(name, []string{".cls"})
 	src := string(data)
 	const cmd = `\ProcessOptions`
 	for {
