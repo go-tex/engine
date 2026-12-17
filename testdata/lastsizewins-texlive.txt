@@ -1,0 +1,99 @@
+# pdflatex (TeX Live 2025, Debian, /usr/share/texlive/texmf-dist) on every class of the tree that
+# calls \ProcessOptions* (14 files) or loads memoir (27 files). One line per class and option list:
+#   \documentclass[<opts>]{<class>}\begin{document}\typeout{[BS\the\baselineskip]}\end{document}
+# NONE: the class did not compile in a bare document (a missing package or a required option).
+# A last-size-wins class gives 12.0pt for [12pt,10pt] and 13.6pt for [12pt,11pt]; article, report,
+# book, elsarticle and llncs give 14.5pt for both (the largest declared size wins), and memoir
+# gives 12.0pt / 13.6pt / 14.5pt for [12pt,10pt] / [12pt,11pt] / [10pt,12pt].
+mluexercise [12pt,10pt] [BS13.79993pt]
+mluexercise [12pt,11pt] [BS15.63992pt]
+emisa [12pt,10pt] [BS13.6pt plus 0.5pt]
+emisa [12pt,11pt] [BS13.6pt plus 0.5pt]
+tudabeamer [12pt,10pt] [BS12.0pt]
+tudabeamer [12pt,11pt] [BS13.6pt]
+cc [12pt,10pt] [BS12.0pt]
+cc [12pt,11pt] [BS13.6pt]
+fbithesis [12pt,10pt] [BS12.0pt]
+fbithesis [12pt,11pt] [BS13.6pt]
+usthesis [12pt,10pt] [BS14.5pt]
+usthesis [12pt,11pt] [BS14.5pt]
+stb-thesis [12pt,10pt] [BS14.5pt]
+stb-thesis [12pt,11pt] [BS14.5pt]
+memoir [12pt,10pt] [BS12.0pt]
+memoir [12pt,11pt] [BS13.6pt]
+upmethodology-document [12pt,10pt] [BS14.5pt]
+upmethodology-document [12pt,11pt] [BS14.5pt]
+bjfuthesis [12pt,10pt] NONE
+bjfuthesis [12pt,11pt] NONE
+hgbarticle [12pt,10pt] [BS13.6pt]
+hgbarticle [12pt,11pt] [BS13.6pt]
+hgbreport [12pt,10pt] [BS13.6pt]
+hgbreport [12pt,11pt] [BS13.6pt]
+movie [12pt,10pt] [BS12.0pt]
+movie [12pt,11pt] [BS12.0pt]
+mynsfc [12pt,10pt] NONE
+mynsfc [12pt,11pt] NONE
+wallcalendar [12pt,10pt] NONE
+wallcalendar [12pt,11pt] NONE
+cjs-rcs-article [12pt,10pt] NONE
+cjs-rcs-article [12pt,11pt] NONE
+msu-thesis [12pt,10pt] [BS12.0pt]
+msu-thesis [12pt,11pt] [BS13.6pt]
+abntex2 [12pt,10pt] [BS15.0pt]
+abntex2 [12pt,11pt] [BS16.49677pt]
+h2020proposal [12pt,10pt] [BS13.6pt]
+h2020proposal [12pt,11pt] [BS13.6pt]
+ucbthesis [12pt,10pt] [BS14.5pt]
+ucbthesis [12pt,11pt] [BS14.5pt]
+udiss [12pt,10pt] NONE
+udiss [12pt,11pt] NONE
+willowtreebook [12pt,10pt] [BS12.0pt]
+willowtreebook [12pt,11pt] [BS13.6pt]
+hecthese [12pt,10pt] [BS21.75pt]
+hecthese [12pt,11pt] [BS21.75pt]
+rbt-mathnotes [12pt,10pt] [BS12.0pt]
+rbt-mathnotes [12pt,11pt] [BS12.0pt]
+uspatent [12pt,10pt] [BS14.5pt]
+uspatent [12pt,11pt] [BS14.5pt]
+aucklandthesis [12pt,10pt] [BS12.0pt]
+aucklandthesis [12pt,11pt] [BS13.6pt]
+isodoc [12pt,10pt] [BS12.0pt]
+isodoc [12pt,11pt] [BS13.6pt]
+tui [12pt,10pt] [BS12.0pt]
+tui [12pt,11pt] [BS12.0pt]
+mugsthesis [12pt,10pt] [BS23.99748pt]
+mugsthesis [12pt,11pt] [BS23.99748pt]
+fei [12pt,10pt] [BS21.59999pt]
+fei [12pt,11pt] [BS21.59999pt]
+fcavtex [12pt,10pt] [BS14.5pt]
+fcavtex [12pt,11pt] [BS14.5pt]
+ReadableCV [12pt,10pt] [BS12.0pt]
+ReadableCV [12pt,11pt] [BS12.0pt]
+skblncsbeamer [12pt,10pt] [BS10.0pt]
+skblncsbeamer [12pt,11pt] [BS10.0pt]
+skbbook [12pt,10pt] [BS13.6pt]
+skbbook [12pt,11pt] [BS13.6pt]
+skblncsppt [12pt,10pt] [BS10.0pt]
+skblncsppt [12pt,11pt] [BS10.0pt]
+skbarticle [12pt,10pt] [BS12.0pt]
+skbarticle [12pt,11pt] [BS12.0pt]
+ulthese [12pt,10pt] [BS17.99446pt]
+ulthese [12pt,11pt] [BS17.99446pt]
+matc3mem [12pt,10pt] [BS12.0pt]
+matc3mem [12pt,11pt] [BS13.6pt]
+ucalgmthesis [12pt,10pt] [BS15.0pt]
+ucalgmthesis [12pt,11pt] [BS16.49677pt]
+ukbill [12pt,10pt] NONE
+ukbill [12pt,11pt] NONE
+technionThesis [12pt,10pt] NONE
+technionThesis [12pt,11pt] NONE
+article [12pt,10pt] [BS14.5pt]
+article [12pt,11pt] [BS14.5pt]
+report [12pt,10pt] [BS14.5pt]
+report [12pt,11pt] [BS14.5pt]
+book [12pt,10pt] [BS14.5pt]
+book [12pt,11pt] [BS14.5pt]
+elsarticle [12pt,10pt] [BS14.5pt]
+elsarticle [12pt,11pt] [BS14.5pt]
+llncs [12pt,10pt] [BS14.5pt]
+llncs [12pt,11pt] [BS14.5pt]
