@@ -208,6 +208,10 @@ func TestLoadedClasses(t *testing.T) {
 		{`\LoadClassWithOptions{article}`, "article"},
 		{`\LoadClass{a}\LoadClass{b}`, "a b"},
 		{`\LoadClass[oops`, ""},
+		{`\LoadClass{abc`, ""},
+		{`\LoadClass{ }`, ""},
+		{`\LoadClass[x]{a}\LoadClass[oops`, "a"},
+		{`\LoadClass[x] z{a}`, ""},
 		{``, ""},
 	} {
 		if got := strings.Join(loadedClasses(c.src), " "); got != c.want {

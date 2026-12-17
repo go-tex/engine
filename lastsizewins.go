@@ -126,22 +126,19 @@ func stripClassComments(src string) string {
 
 func starAfterProcessOptions(src string) bool {
 	const cmd = `\ProcessOptions`
-	for {
-		i := strings.Index(src, cmd)
-		if i < 0 {
-			return false
-		}
-		src = src[i+len(cmd):]
-		rest := strings.TrimLeft(src, " \t\r\n")
+	// every part after the first follows one \ProcessOptions
+	for _, after := range strings.Split(src, cmd)[1:] {
+		rest := strings.TrimLeft(after, " \t\r\n")
 		if !strings.HasPrefix(rest, "*") {
 			continue
 		}
-		blanks := strings.ReplaceAll(src[:len(src)-len(rest)], "\r", "")
+		blanks := strings.ReplaceAll(after[:len(after)-len(rest)], "\r", "")
 		blanks = strings.ReplaceAll(strings.ReplaceAll(blanks, " ", ""), "\t", "")
 		if !strings.Contains(blanks, "\n\n") { // a blank line is a \par
 			return true
 		}
 	}
+	return false
 }
 
 // loadedClasses returns the class names a source loads with \LoadClass[...]{x} or
@@ -149,29 +146,26 @@ func starAfterProcessOptions(src string) bool {
 func loadedClasses(src string) []string {
 	const cmd = `\LoadClass`
 	var out []string
-	for {
-		i := strings.Index(src, cmd)
-		if i < 0 {
-			return out
-		}
-		src = strings.TrimPrefix(src[i+len(cmd):], "WithOptions")
-		rest := strings.TrimLeft(src, " \t\r\n")
+	// every part after the first follows one \LoadClass
+	for _, after := range strings.Split(src, cmd)[1:] {
+		rest := strings.TrimLeft(strings.TrimPrefix(after, "WithOptions"), " \t\r\n")
 		if strings.HasPrefix(rest, "[") {
-			j := strings.IndexByte(rest, ']')
-			if j < 0 {
+			_, tail, ok := strings.Cut(rest, "]")
+			if !ok {
 				continue
 			}
-			rest = strings.TrimLeft(rest[j+1:], " \t\r\n")
+			rest = strings.TrimLeft(tail, " \t\r\n")
 		}
 		if !strings.HasPrefix(rest, "{") {
 			continue
 		}
-		j := strings.IndexByte(rest, '}')
-		if j < 0 {
+		name, _, ok := strings.Cut(rest[1:], "}")
+		if !ok {
 			continue
 		}
-		if name := strings.TrimSpace(rest[1:j]); name != "" {
+		if name = strings.TrimSpace(name); name != "" {
 			out = append(out, name)
 		}
 	}
+	return out
 }
