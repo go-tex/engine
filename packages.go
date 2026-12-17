@@ -23,13 +23,14 @@ import (
 // loadFrame is one entry on the class/package load stack: what to restore when the
 // file finishes, plus its option-processing context.
 type loadFrame struct {
-	atcat    cat              // catcode of @ to restore when the file ends
-	name     string           // package/class base name (for the loaded registry + \CurrentOption)
-	endHook  string           // \@endofpackagehook / \@endofclasshook to reset after the file
-	passed   []string         // options requested for this file
-	declared map[string][]tok // \DeclareOption{name}{code}
-	star     []tok            // \DeclareOption*{code}
-	hasStar  bool
+	atcat     cat              // catcode of @ to restore when the file ends
+	name      string           // package/class base name (for the loaded registry + \CurrentOption)
+	endHook   string           // \@endofpackagehook / \@endofclasshook to reset after the file
+	passed    []string         // options requested for this file
+	declared  map[string][]tok // \DeclareOption{name}{code}
+	declOrder []string         // option names in first-declaration order (\@declaredoptions)
+	star      []tok            // \DeclareOption*{code}
+	hasStar   bool
 	// The \@currname / \@currext / \@currnamestack in force when this file was
 	// entered, restored when it ends. LaTeX keeps them on a stack for the same
 	// reason: a class that loads a package in the middle of its own option
@@ -452,6 +453,7 @@ func (e *Engine) doDocumentClass() {
 	}
 	e.hasClass = true
 	e.komaClass = isKomaClass(name)
+	e.classStarOptions = e.classCallsStarProcessOptions(name)
 	e.setPtsize(opts)          // record 10pt/11pt/12pt for \@ptsize even without the .cls
 	e.setClassOptionList(opts) // \@classoptionslist, for packages that read them back
 	// Record a paper-size class option (a4paper/letterpaper/…). The geometry package
@@ -944,10 +946,44 @@ func (e *Engine) doDeclareOption() {
 	code := e.readBraceToksRaw()
 	if fr != nil {
 		fr.declared[name] = code
+		noteDeclared(fr, name)
 	}
 	if name != "" {
 		e.define("ds@"+name, &meaning{kind: mMacro, body: code}, false)
 	}
+}
+
+// noteDeclared appends name to the declaration order. A redeclared name is
+// appended twice; processingOrder runs each option once, at its first position.
+func noteDeclared(fr *loadFrame, name string) {
+	fr.declOrder = append(fr.declOrder, name)
+}
+
+// processingOrder is the order \ProcessOptions runs the requested options in. The
+// plain form (ltclass.dtx \@options) walks the DECLARED options in declaration
+// order and runs those that were requested, then the remaining requested ones
+// (the \DeclareOption* default) in the user's order, so [12pt,11pt] in article
+// ends on 12pt, the last declared. \ProcessOptions* keeps the user's order.
+func processingOrder(fr *loadFrame, star bool) []string {
+	if star {
+		return fr.passed
+	}
+	var out []string
+	used := map[string]bool{}
+	for _, d := range fr.declOrder {
+		for _, p := range fr.passed {
+			if p == d && !used[d] {
+				used[d] = true
+				out = append(out, d)
+			}
+		}
+	}
+	for _, p := range fr.passed {
+		if !used[p] {
+			out = append(out, p)
+		}
+	}
+	return out
 }
 
 // doProcessOptions implements \ProcessOptions (and \ProcessOptions*): for each
@@ -955,13 +991,13 @@ func (e *Engine) doDeclareOption() {
 // code, or nothing), with \CurrentOption bound to the option, by pushing the
 // assembled token list so it executes before the rest of the file.
 func (e *Engine) doProcessOptions() {
-	e.peekStar() // \ProcessOptions* is accepted; order differences are not modelled
+	star := e.peekStar()
 	fr := e.curFrame()
 	if fr == nil {
 		return
 	}
 	var run []tok
-	for _, opt := range fr.passed {
+	for _, opt := range processingOrder(fr, star) {
 		code, ok := fr.declared[opt]
 		if !ok {
 			if !fr.hasStar {
@@ -1157,6 +1193,32 @@ func (e *Engine) applyLoadClassBaseSize(opts []string) {
 	}
 }
 
+// largestDeclaredSize is the size an article-style class ends up with when the document names
+// several of 10pt, 11pt and 12pt. article.cls declares them in that order and \ProcessOptions
+// runs the class's DECLARED options in declaration order, not the order the document wrote
+// them, so [12pt,11pt] is a 12pt document: pdflatex (TeX Live 2025/dev/Debian) prints
+// \@fpsep 10pt (size12.clo) for [12pt,11pt], [11pt,12pt] and [12pt,10pt] alike. The
+// last-named option wins only among sizes the class declares out of that order (amsart's 8pt
+// and 9pt), which keep the caller's choice; a list naming none of the three is unchanged.
+func largestDeclaredSize(opts []string, pt string, permille, leading int) (string, int, int) {
+	best := -1
+	for _, o := range opts {
+		o = strings.TrimSpace(o)
+		sz, ok := classBaseSizes[o]
+		if !ok {
+			continue
+		}
+		switch o {
+		case "10pt", "11pt", "12pt":
+			if rank := int(sz.permille); rank > best {
+				best = rank
+				pt, permille, leading = sz.ptsize, sz.permille, sz.leading
+			}
+		}
+	}
+	return pt, permille, leading
+}
+
 func (e *Engine) setPtsize(opts []string) {
 	pt := "0"                           // \@ptsize is (size-10): 0/1/2 for 10/11/12pt
 	permille, leading := 1000, 12*unity // class base size and \normalsize leading
@@ -1181,6 +1243,9 @@ func (e *Engine) setPtsize(opts []string) {
 		if sz, ok := classBaseSizes[strings.TrimSpace(o)]; ok {
 			pt, permille, leading = sz.ptsize, sz.permille, sz.leading
 		}
+	}
+	if !e.komaClass && !e.classStarOptions {
+		pt, permille, leading = largestDeclaredSize(opts, pt, permille, leading)
 	}
 	e.define("@ptsize", &meaning{kind: mMacro, body: stringToToks(pt)}, true)
 	// Wire the class base size into the font system and the leading. 10pt is the

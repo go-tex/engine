@@ -1350,7 +1350,9 @@ const MiniLaTeXKernel = `
 \def\gotex@caption@plain#1{\expandafter\gotex@caption@dispatch\csname c@\@captype\endcsname{#1}}
 \def\gotex@caption@dispatch#1#2{\ifx#1\relax\gotex@caption@untyped{#2}\else\gotex@caption@typed{#2}\fi}
 \def\gotex@caption@untyped#1{\par\vskip\abovecaptionskip{\captionfont #1}\par\vskip\belowcaptionskip}
-\def\gotex@caption@typed#1{\par\vskip\abovecaptionskip\global\expandafter\advance\csname c@\@captype\endcsname by1\relax\edef\@currentlabel{\csname the\@captype\endcsname}\edef\@currentreftype{\@captype}\def\@currentlabelname{#1}\@tocentry{\@captype}{1}{\csname the\@captype\endcsname}{#1}{\captionfont{\captionlabelfont\csname fnum@\@captype\endcsname:} #1}\par\vskip\belowcaptionskip}
+\def\gotex@caption@pre{\vskip\abovecaptionskip}
+\def\gotex@caption@post{\vskip\belowcaptionskip}
+\def\gotex@caption@typed#1{\par\gotex@caption@pre\global\expandafter\advance\csname c@\@captype\endcsname by1\relax\edef\@currentlabel{\csname the\@captype\endcsname}\edef\@currentreftype{\@captype}\def\@currentlabelname{#1}\@tocentry{\@captype}{1}{\csname the\@captype\endcsname}{#1}{\captionfont{\captionlabelfont\csname fnum@\@captype\endcsname:} #1}\par\gotex@caption@post}
 % The typed-reference layer's \@listitem REDEFINES the one above, so it takes the
 % same two arguments or every numbered item loses its label again the moment this
 % layer loads: #1 the counter's NAME (stepped through \refstepcounter, which

@@ -231,6 +231,10 @@ type Engine struct {
 	// komaClass records that \documentclass named a KOMA-Script class, whose base
 	// size default is 11pt rather than the standard classes' 10pt (see isKomaClass).
 	komaClass bool
+	// classStarOptions records that the class file of \documentclass calls
+	// \ProcessOptions*, which runs the options in the order the document wrote them
+	// (memoir.cls:702); setPtsize then keeps the LAST size named, not the largest.
+	classStarOptions bool
 	// prevBaselineskip is the \baselineskip in force just before the last stretch
 	// command changed it, so a group-local \setstretch can restore it.
 	prevBaselineskip int
