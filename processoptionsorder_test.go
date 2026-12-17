@@ -168,6 +168,36 @@ func TestUnmeasuredClassFollowsLoadClass(t *testing.T) {
 	})
 }
 
+// The \LoadClass chain is bounded: a cycle terminates, the star four levels down is seen, the
+// one five levels down is not.
+func TestLoadClassChainIsBounded(t *testing.T) {
+	withTempDir(t, map[string]string{
+		"cyca.cls": `\LoadClass{cycb}`,
+		"cycb.cls": `\LoadClass{cyca}`,
+		"ch0.cls":  `\LoadClass{ch1}`,
+		"ch1.cls":  `\LoadClass{ch2}`,
+		"ch2.cls":  `\LoadClass{ch3}`,
+		"ch3.cls":  `\LoadClass{ch4}`,
+		"ch4.cls":  `\ProcessOptions*\relax`,
+		"dp0.cls":  `\LoadClass{ch0}`,
+	}, func() {
+		e := New()
+		for _, c := range []struct {
+			class string
+			want  bool
+		}{
+			{"cyca", false},
+			{"ch0", true},  // ch4 is four levels down
+			{"dp0", false}, // five levels down
+			{"ch4", true},
+		} {
+			if got := e.classCallsStarProcessOptions(c.class); got != c.want {
+				t.Errorf("%s: %v, want %v", c.class, got, c.want)
+			}
+		}
+	})
+}
+
 func TestLoadedClasses(t *testing.T) {
 	for _, c := range []struct {
 		src  string

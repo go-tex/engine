@@ -79,10 +79,7 @@ func (e *Engine) classStarDepth(name string, depth int) bool {
 	if depth > maxLoadClassDepth {
 		return false
 	}
-	data, _, ok := e.findTeXFile(name, []string{".cls"})
-	if !ok {
-		return false
-	}
+	data, _, _ := e.findTeXFile(name, []string{".cls"}) // unfound: no source, no star
 	src := stripClassComments(string(data))
 	if starAfterProcessOptions(src) {
 		return true
