@@ -78,6 +78,10 @@ func TestSourceCallsStarProcessOptions(t *testing.T) {
 		{"\\ProcessOptions\\relax % \\ProcessOptions*", false},
 		{"\\def\\x{\\%}\\ProcessOptions*", true},
 		{"\\ProcessOptions\\relax\n\\ProcessOptions*", true},
+		{"\\ProcessOptions\n\n*\\relax", false},
+		{"\\ProcessOptions \n \t\r\n*\\relax", false},
+		{"\\ProcessOptions\n% note\n*\\relax", true},
+		{"\\ProcessOptions%\n*\\relax", true},
 		{``, false},
 	} {
 		if got := sourceCallsStarProcessOptions(c.src); got != c.want {
@@ -92,41 +96,92 @@ func TestLastSizeWinsClassesMatchTeXLive(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	measured := map[string][2]string{}
-	for _, line := range strings.Split(string(data), "\n") {
-		if line == "" || line[0] == '#' {
-			continue
-		}
-		name, rest, _ := strings.Cut(line, " ")
-		opts, bs, _ := strings.Cut(rest, " ")
-		m := measured[name]
-		switch opts {
-		case "[12pt,10pt]":
-			m[0] = bs
-		case "[12pt,11pt]":
-			m[1] = bs
-		default:
-			t.Fatalf("unexpected row %q", line)
-		}
-		measured[name] = m
+	if string(data) != lastSizeWinsFixture {
+		t.Fatal("the embedded fixture differs from the file")
 	}
-	want := map[string]bool{}
-	for name, m := range measured {
-		if m[0] == "[BS12.0pt]" && m[1] == "[BS13.6pt]" {
-			want[name] = true
+	for _, c := range []struct {
+		name        string
+		last, known bool
+	}{
+		{"memoir", true, true},
+		{"msu-thesis", true, true},
+		{"tudabeamer", true, true},
+		{"usthesis", false, true},
+		{"stb-thesis", false, true},
+		{"article", false, true},
+		{"elsarticle", false, true},
+		{"llncs", false, true},
+		{"no-such-class", false, false},
+	} {
+		last, known := measuredSizeRule(c.name)
+		if last != c.last || known != c.known {
+			t.Errorf("%s: measuredSizeRule = (%v, %v), want (%v, %v)", c.name, last, known, c.last, c.known)
 		}
 	}
-	if len(want) != len(lastSizeWinsClasses) {
-		t.Errorf("lastSizeWinsClasses has %d classes, the TeX Live measurement %d", len(lastSizeWinsClasses), len(want))
+	if len(measuredLast) != 9 {
+		t.Errorf("%d last-wins classes measured, want 9", len(measuredLast))
 	}
-	for name := range want {
-		if !lastSizeWinsClasses[name] {
-			t.Errorf("%s is last-size-wins in TeX Live but missing from lastSizeWinsClasses", name)
+}
+
+// The measured rows decide before the source scan, in both directions. msu-thesis loads memoir
+// through \LoadClass and has no star of its own (msu-thesis.cls:275): pdflatex gives 12.0pt and
+// 13.6pt. usthesis calls the star and pdflatex still gives 14.5pt for both.
+func TestMeasuredRowsDecideBeforeTheScan(t *testing.T) {
+	sizes := `\DeclareOption{10pt}{}\DeclareOption{11pt}{}\DeclareOption{12pt}{}`
+	withTempDir(t, map[string]string{
+		"msu-thesis.cls": sizes + "\\LoadClass[\n11pt]{memoir}\\ProcessOptions\\relax",
+		"usthesis.cls":   sizes + `\ProcessOptions*\relax`,
+	}, func() {
+		for _, c := range []struct{ class, opts, want string }{
+			{"msu-thesis", "12pt,10pt", "[BS12.0pt]"},
+			{"msu-thesis", "12pt,11pt", "[BS13.6pt]"},
+			{"usthesis", "12pt,10pt", "[BS14.5pt]"},
+			{"usthesis", "12pt,11pt", "[BS14.5pt]"},
+		} {
+			out, _ := runLaTeX(t, `\documentclass[`+c.opts+`]{`+c.class+`}\begin{document}\typeout{[BS\the\baselineskip]}\end{document}`)
+			if !strings.Contains(out, c.want) {
+				t.Errorf("%s [%s]: %q, want %s", c.class, c.opts, out, c.want)
+			}
 		}
-	}
-	for name := range lastSizeWinsClasses {
-		if !want[name] {
-			t.Errorf("%s is in lastSizeWinsClasses but TeX Live does not measure it last-size-wins", name)
+	})
+}
+
+// An unmeasured class that loads a star class through \LoadClass keeps the last size too; a
+// parent that is plain does not make the child a star class.
+func TestUnmeasuredClassFollowsLoadClass(t *testing.T) {
+	sizes := `\DeclareOption{10pt}{}\DeclareOption{11pt}{}\DeclareOption{12pt}{}`
+	withTempDir(t, map[string]string{
+		"myparent.cls":   sizes + `\ProcessOptions*\relax`,
+		"mychild.cls":    `\LoadClassWithOptions{myparent}`,
+		"myplain.cls":    sizes + `\ProcessOptions\relax`,
+		"myplainkid.cls": `\LoadClass{myplain}`,
+	}, func() {
+		for _, c := range []struct{ class, want string }{
+			{"mychild", "[BS12.0pt]"},
+			{"myplainkid", "[BS14.5pt]"},
+		} {
+			out, _ := runLaTeX(t, `\documentclass[12pt,10pt]{`+c.class+`}\begin{document}\typeout{[BS\the\baselineskip]}\end{document}`)
+			if !strings.Contains(out, c.want) {
+				t.Errorf("%s: %q, want %s", c.class, out, c.want)
+			}
+		}
+	})
+}
+
+func TestLoadedClasses(t *testing.T) {
+	for _, c := range []struct {
+		src  string
+		want string
+	}{
+		{`\LoadClass{memoir}`, "memoir"},
+		{"\\LoadClass[11pt, a4paper]\n {memoir}", "memoir"},
+		{`\LoadClassWithOptions{article}`, "article"},
+		{`\LoadClass{a}\LoadClass{b}`, "a b"},
+		{`\LoadClass[oops`, ""},
+		{``, ""},
+	} {
+		if got := strings.Join(loadedClasses(c.src), " "); got != c.want {
+			t.Errorf("%q: %q, want %q", c.src, got, c.want)
 		}
 	}
 }
