@@ -91,6 +91,7 @@ func (e *Engine) carryCrossRefs(prev *Engine) {
 	e.refNames = prev.refNames
 	e.labelPages = prev.labelPages
 	e.bibAuthor = prev.bibAuthor // \citet author labels, gathered by the aux \bibliography
+	e.carryCites(prev)
 	e.tocSource = prev.tocEntries
 	e.indexSource = prev.indexEntries
 	e.carryAuxFile(prev)
