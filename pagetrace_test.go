@@ -4,6 +4,7 @@
 package engine
 
 import (
+	"os"
 	"strings"
 	"testing"
 )
@@ -62,5 +63,60 @@ func TestPageTraceGoalOncePerCommittedBreak(t *testing.T) {
 	}
 	if n := strings.Count(got, "%% goal"); n != 1 {
 		t.Errorf("%d goal lines for one page, want 1:\n%s", n, got)
+	}
+}
+
+// A slice holding only glue and penalties never starts a page (tex.web §1001),
+// so it shows nothing even when tracing is on.
+func TestPageTraceSkipsUnshippableSlice(t *testing.T) {
+	t.Setenv("GOTEX_TRACEPAGES", "1")
+	e := New()
+	e.setNamedSkip("topskip", glueSpec{})
+	e.vsize = ptToSP(100)
+	e.findPageBreakT([]node{glueNode{}, penaltyNode{}}, 0, true)
+	if e.pageTraceBuf != nil {
+		t.Fatalf("an unshippable slice printed: %q", e.pageTraceBuf.String())
+	}
+}
+
+// printTotals prints stretch and shrink only when nonzero (tex.web §985).
+func TestPrintTotalsOmitsZeroComponents(t *testing.T) {
+	p := pageSoFar{total: 10 * unity}
+	if got, want := p.printTotals(), "10.0"; got != want {
+		t.Errorf("printTotals = %q, want %q", got, want)
+	}
+	p.stretch[0] = unity
+	if got, want := p.printTotals(), "10.0 plus 1.0"; got != want {
+		t.Errorf("printTotals = %q, want %q", got, want)
+	}
+}
+
+// flushPageTrace writes the buffer to stderr once, then clears it; a nil engine
+// or an empty buffer writes nothing.
+func TestFlushPageTrace(t *testing.T) {
+	flushPageTrace(nil)
+	e := New()
+	flushPageTrace(e)
+	if e.pageTraceBuf != nil {
+		t.Fatal("flush created a buffer")
+	}
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := os.Stderr
+	os.Stderr = w
+	e.pageTraceBuf = &strings.Builder{}
+	e.pageTraceBuf.WriteString("hello\n")
+	flushPageTrace(e)
+	os.Stderr = old
+	w.Close()
+	buf := make([]byte, 64)
+	n, _ := r.Read(buf)
+	if string(buf[:n]) != "hello\n" {
+		t.Errorf("stderr got %q", buf[:n])
+	}
+	if e.pageTraceBuf != nil {
+		t.Error("flush left the buffer set")
 	}
 }
