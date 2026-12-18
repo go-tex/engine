@@ -46,7 +46,7 @@ func TestAnnotatePDFReadable(t *testing.T) {
 	}
 	pl := pdfLayout{pages: []pageDim{{w: 200, h: 100}}}
 	annotatePDF(&pl, path)
-	want := graphic{page: 0, x0: 10, x1: 60, y0: 50, y1: 80}
+	want := graphic{page: 0, x0: 10, x1: 60, y0: 50, y1: 80, id: "image:1x1"}
 	if len(pl.graphics) != 1 || pl.graphics[0] != want {
 		t.Errorf("graphics = %+v, want [%+v]", pl.graphics, want)
 	}

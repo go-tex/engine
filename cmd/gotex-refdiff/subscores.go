@@ -77,6 +77,9 @@ const (
 type graphic struct {
 	page           int
 	x0, y0, x1, y1 float64
+	// id is the graphic's content identity (see pdfruns.Graphic.ID); empty is
+	// unknown and compatible with any id.
+	id string
 }
 
 // subScores is the per-category verdict for one paper.
@@ -170,7 +173,7 @@ func annotate(pl *pdfLayout, runs [][]pdfruns.Run, gfx [][]pdfruns.Graphic) {
 		}
 		h := pl.pages[pg].h
 		for _, g := range gs {
-			pl.graphics = append(pl.graphics, graphic{page: pg, x0: g.X0, x1: g.X1, y0: h - g.Y1, y1: h - g.Y0})
+			pl.graphics = append(pl.graphics, graphic{page: pg, x0: g.X0, x1: g.X1, y0: h - g.Y1, y1: h - g.Y0, id: g.ID})
 		}
 	}
 	for i := range pl.words {
@@ -269,9 +272,9 @@ func fontAt(runs []pdfruns.Run, h float64, w wordBox) (string, float64) {
 // scoreSubs computes the five subscores from the matched pairs. A subscore with
 // no evidence behind it is NaN ("not measured", see measured): no body pair for
 // geometry, nothing placed for placement, no pair with a font on both sides for
-// style, no graphic on either side (or gfxUnread, a side's graphics could not be
-// read) for graphics. It is never a 0 or a 1.
-func scoreSubs(pairs []alignPair, ref, got []normWord, refPages, gotPages int, refG, gotG []graphic, gfxUnread bool) subScores {
+// style (or un.fonts, a side's fonts could not be read), no graphic on either
+// side (or un.gfx, a side's graphics could not be read) for graphics. It is never a 0 or a 1.
+func scoreSubs(pairs []alignPair, ref, got []normWord, refPages, gotPages int, refG, gotG []graphic, un unread) subScores {
 	s := subScores{first: map[string]string{}}
 	mark := func(cat, label string) {
 		if _, ok := s.first[cat]; !ok {
@@ -331,7 +334,7 @@ func scoreSubs(pairs []alignPair, ref, got []normWord, refPages, gotPages int, r
 		}
 		if r.font != "" && g.font != "" {
 			s.stylePairs++
-			if fontKey(r.font) == fontKey(g.font) && math.Abs(r.size-g.size) <= styleSizeTol*math.Max(r.size, g.size) {
+			if fontsAgree(r.font, g.font) && math.Abs(r.size-g.size) <= styleSizeTol*math.Max(r.size, g.size) {
 				styleAgree++
 			} else {
 				mark("style", label)
@@ -378,11 +381,11 @@ func scoreSubs(pairs []alignPair, ref, got []normWord, refPages, gotPages int, r
 		mark("placement", "caption count")
 	}
 	s.style = math.NaN()
-	if s.stylePairs > 0 {
+	if s.stylePairs > 0 && !un.fonts {
 		s.style = float64(styleAgree) / float64(s.stylePairs)
 	}
 	s.graphics = math.NaN()
-	if !gfxUnread {
+	if !un.gfx {
 		s.graphics = scoreGraphics(refG, gotG, &s, mark)
 	} else {
 		s.refGfx, s.gotGfx = len(refG), len(gotG)
@@ -417,6 +420,9 @@ func scoreGraphics(refG, gotG []graphic, s *subScores, mark func(cat, label stri
 	s.refGfx, s.gotGfx = len(refG), len(gotG)
 	near := func(a, b float64) bool { return math.Abs(a-b) <= gfxSizeTol*math.Max(a, b) }
 	same := func(x, y graphic) bool {
+		if x.id != "" && y.id != "" && x.id != y.id {
+			return false // different image or form: the same size is a coincidence
+		}
 		return near(x.x1-x.x0, y.x1-y.x0) && near(x.y1-x.y0, y.y1-y.y0)
 	}
 	// Two passes: a graphic first pairs with one of the same size on its own page,

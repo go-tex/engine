@@ -79,20 +79,68 @@ func TestGeometryNotMeasuredWithoutBodyPairs(t *testing.T) {
 // which included "both PDFs failed to open").
 func TestGraphicsNotMeasuredWhenUnread(t *testing.T) {
 	a := graphic{page: 0, x0: 100, y0: 100, x1: 300, y1: 250}
-	s := scoreLayoutRead(subDoc(), subDoc(), 1, 1, []graphic{a}, nil, true).sub
+	s := scoreLayoutRead(subDoc(), subDoc(), 1, 1, []graphic{a}, nil, unread{gfx: true}).sub
 	if s.measured("graphics") {
 		t.Fatalf("graphics = %v with an unread side, want n/a", s.graphics)
 	}
 	if s.refGfx != 1 || s.gotGfx != 0 {
 		t.Errorf("graphic counts = %d/%d, want 1/0 reported even when unread", s.refGfx, s.gotGfx)
 	}
-	s = scoreLayoutRead(subDoc(), subDoc(), 1, 1, nil, nil, false).sub
+	s = scoreLayoutRead(subDoc(), subDoc(), 1, 1, nil, nil, unread{}).sub
 	if s.measured("graphics") {
 		t.Fatalf("graphics = %v with no graphic on either side, want n/a", s.graphics)
 	}
 	// Read, with graphics on both sides: measured.
-	if s := scoreLayoutRead(subDoc(), subDoc(), 1, 1, []graphic{a}, []graphic{a}, false).sub; !near(s.graphics, 1) {
+	if s := scoreLayoutRead(subDoc(), subDoc(), 1, 1, []graphic{a}, []graphic{a}, unread{}).sub; !near(s.graphics, 1) {
 		t.Fatalf("graphics = %v, want 1", s.graphics)
+	}
+}
+
+// TestStyleNotMeasuredWhenFontsUnread: fonts that could not be read on a page of
+// either side make style n/a even though other pages' pairs carry fonts; graphics
+// stays measured, the two flags being independent.
+func TestStyleNotMeasuredWhenFontsUnread(t *testing.T) {
+	a := graphic{page: 0, x0: 100, y0: 100, x1: 300, y1: 250}
+	s := scoreLayoutRead(subDoc(), subDoc(), 1, 1, []graphic{a}, []graphic{a}, unread{fonts: true}).sub
+	if s.measured("style") {
+		t.Fatalf("style = %v with unread fonts, want n/a", s.style)
+	}
+	if s.stylePairs != 100 {
+		t.Errorf("style pairs = %d, want the 100 readable ones still reported", s.stylePairs)
+	}
+	if !s.measured("graphics") {
+		t.Errorf("graphics n/a because fonts were unread")
+	}
+	if s := scoreLayoutRead(subDoc(), subDoc(), 1, 1, nil, nil, unread{}).sub; !s.measured("style") {
+		t.Errorf("style n/a with every font read")
+	}
+}
+
+// TestGraphicsContentIdentity: two graphics of the same size are the same figure
+// only when their content ids do not contradict each other. With one of two
+// same-size figures missing in gotex, the surviving one must pair with its own
+// twin, and the other reference figure is a loss; an unknown id stays compatible.
+func TestGraphicsContentIdentity(t *testing.T) {
+	mk := func(page int, id string) graphic {
+		return graphic{page: page, x0: 100, y0: 100, x1: 300, y1: 250, id: id}
+	}
+	ref := []graphic{mk(0, "image:10x10"), mk(1, "image:20x20")}
+	// gotex lost the first figure and kept the second, one page earlier.
+	got := []graphic{mk(0, "image:20x20")}
+	s := subsOf(subDoc(), ref, got)
+	if s.gfxMoved != 1 {
+		t.Errorf("moved = %d, want 1 (the surviving figure pairs with its own twin)", s.gfxMoved)
+	}
+	if want := 2.0 * 1 / 3; !near(s.graphics, want) {
+		t.Errorf("graphics = %v, want %v (one of two figures lost)", s.graphics, want)
+	}
+	// Different content at the same size on the same page is not a match.
+	if s := subsOf(subDoc(), []graphic{mk(0, "image:10x10")}, []graphic{mk(0, "image:20x20")}); s.graphics != 0 {
+		t.Errorf("graphics = %v for two different images of one size, want 0", s.graphics)
+	}
+	// An id unknown on one side is compatible.
+	if s := subsOf(subDoc(), []graphic{mk(0, "form:ab")}, []graphic{mk(0, "")}); !near(s.graphics, 1) {
+		t.Errorf("graphics = %v with an unknown id, want 1", s.graphics)
 	}
 }
 
