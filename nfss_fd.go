@@ -347,6 +347,11 @@ func (f nfssFont) AtPt() float64 { return float64(f.AtSp) / 65536 }
 // ok is false when the shape is declared nowhere, where LaTeX would fall back to
 // its default font with a warning.
 func nfssSelect(enc nfssEncoding, family, series, shape string, pt float64) (nfssFont, bool) {
+	// NaN and Inf convert to int64 differently on arm64 and amd64, so they are
+	// refused here, with every size TeX cannot hold (0 < size < maxdimen).
+	if math.IsNaN(pt) || math.IsInf(pt, 0) || pt <= 0 || pt >= float64(nfssMaxDim)/65536 {
+		return nfssFont{}, false
+	}
 	return nfssSelectDepth(enc, family+"/"+series+"/"+shape, nfssSp(pt), 0)
 }
 

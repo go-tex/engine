@@ -41,7 +41,15 @@ func tfmPath(name string) string {
 // loadTFM returns the parsed TFM called name (no extension, e.g. "ec-lmr10" or
 // "cmr10"), parsing it once per process. A name with no embedded file returns an
 // error and never a substitute: the engine does not guess metrics.
+//
+// The cache is bounded by construction: a name enters it only after its
+// embedded file was read, so it holds at most one entry per embedded TFM
+// (a fixed set), whatever a document asks for.
 func loadTFM(name string) (*tfm.Font, error) {
+	data, err := tfmFS.ReadFile(tfmPath(name))
+	if err != nil {
+		return nil, fmt.Errorf("engine: no embedded TFM %q", name)
+	}
 	tfmCacheMu.Lock()
 	e, ok := tfmCache[name]
 	if !ok {
@@ -49,14 +57,7 @@ func loadTFM(name string) (*tfm.Font, error) {
 		tfmCache[name] = e
 	}
 	tfmCacheMu.Unlock()
-	e.once.Do(func() {
-		data, err := tfmFS.ReadFile(tfmPath(name))
-		if err != nil {
-			e.err = fmt.Errorf("engine: no embedded TFM %q", name)
-			return
-		}
-		e.font, e.err = parseTFM(name, data)
-	})
+	e.once.Do(func() { e.font, e.err = parseTFM(name, data) })
 	return e.font, e.err
 }
 

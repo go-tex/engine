@@ -5,8 +5,11 @@ package engine
 
 import (
 	"fmt"
+	"math"
 	"os"
 	"os/exec"
+	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"testing"
@@ -105,36 +108,57 @@ func TestTFMGolden(t *testing.T) {
 	}
 }
 
-// TestNFSSAgainstPdflatex asks pdflatex which TFM each selection loads and
-// compares. It needs a TeX Live: set NFSS_PDFLATEX to the pdflatex binary.
-func TestNFSSAgainstPdflatex(t *testing.T) {
-	bin := os.Getenv("NFSS_PDFLATEX")
-	if bin == "" {
-		t.Skip("NFSS_PDFLATEX not set")
-	}
-	type row struct {
-		enc           nfssEncoding
-		fam, ser, shp string
-		pt            string
-	}
-	var rows []row
-	var doc strings.Builder
-	doc.WriteString("\\documentclass{article}\\begin{document}\n\\makeatletter\\scrollmode\n")
+type nfssRow struct {
+	enc           nfssEncoding
+	fam, ser, shp string
+	pt            string
+}
+
+// nfssRows lists every declared selection at the sizes under test, in a fixed
+// order (the golden file and the pdflatex document follow it).
+func nfssRows() []nfssRow {
+	var rows []nfssRow
 	sizes := []string{"5", "5.5", "6", "6.5", "7", "7.5", "8", "8.5", "9", "9.5", "10", "10.5", "10.95", "11", "12", "14.4", "15", "17.28", "20.74", "24.88"}
 	for _, enc := range []nfssEncoding{nfssOT1, nfssT1} {
+		var keys []string
 		for _, tbl := range []map[string]string{nfssLMShapes, nfssCMShapes} {
 			for fss := range tbl {
-				if _, _, ok := nfssLookup(enc, fss); !ok {
-					continue
-				}
-				p := strings.Split(fss, "/")
-				for _, pt := range sizes {
-					rows = append(rows, row{enc, p[0], p[1], p[2], pt})
-					fmt.Fprintf(&doc, "\\normalfont\\fontencoding{%s}\\fontfamily{%s}\\fontseries{%s}\\fontshape{%s}\\fontsize{%s}{12}\\selectfont\\typeout{ROW:\\fontname\\font}\n",
-						enc, p[0], p[1], p[2], pt)
+				if _, _, ok := nfssLookup(enc, fss); ok {
+					keys = append(keys, fss)
 				}
 			}
 		}
+		sort.Strings(keys)
+		for _, fss := range keys {
+			p := strings.Split(fss, "/")
+			for _, pt := range sizes {
+				rows = append(rows, nfssRow{enc, p[0], p[1], p[2], pt})
+			}
+		}
+	}
+	return rows
+}
+
+const nfssGoldenPath = "testdata/nfss_pdflatex.golden"
+
+// nfssGoldenFile is the golden file; NFSS_GOLDEN_OUT moves it, so a run on
+// another host regenerates it where the caller can fetch it.
+func nfssGoldenFile() string {
+	if p := os.Getenv("NFSS_GOLDEN_OUT"); p != "" {
+		return p
+	}
+	return nfssGoldenPath
+}
+
+// regenNFSSGolden asks pdflatex which TFM each row loads and writes the
+// golden file: one line per row, "enc fam ser shp pt<TAB>\fontname".
+func regenNFSSGolden(t *testing.T, bin string, rows []nfssRow) {
+	t.Helper()
+	var doc strings.Builder
+	doc.WriteString("\\documentclass{article}\\begin{document}\n\\makeatletter\\scrollmode\n")
+	for _, r := range rows {
+		fmt.Fprintf(&doc, "\\normalfont\\fontencoding{%s}\\fontfamily{%s}\\fontseries{%s}\\fontshape{%s}\\fontsize{%s}{12}\\selectfont\\typeout{ROW:\\fontname\\font}\n",
+			r.enc, r.fam, r.ser, r.shp, r.pt)
 	}
 	doc.WriteString("\\end{document}\n")
 	dir := t.TempDir()
@@ -157,30 +181,169 @@ func TestNFSSAgainstPdflatex(t *testing.T) {
 	if len(got) != len(rows) {
 		t.Fatalf("pdflatex printed %d rows, want %d", len(got), len(rows))
 	}
-	bad := 0
-	seen := map[string]bool{}
+	var out strings.Builder
 	for i, r := range rows {
+		fmt.Fprintf(&out, "%s %s %s %s %s\t%s\n", r.enc, r.fam, r.ser, r.shp, r.pt, got[i])
+	}
+	dest := nfssGoldenFile()
+	if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(dest, []byte(out.String()), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// pdflatexFont reads "\fontname": "name" at the design size, "name at Xpt"
+// otherwise. at is in sp, or -1 for the design size.
+func pdflatexFont(s string) (name string, at int64, err error) {
+	name, rest, cut := strings.Cut(s, " at ")
+	if !cut {
+		return name, -1, nil
+	}
+	v, err := strconv.ParseFloat(strings.TrimSuffix(rest, "pt"), 64)
+	if err != nil {
+		return "", 0, err
+	}
+	return name, nfssSp(v), nil
+}
+
+// TestNFSSAgainstPdflatex compares every selection with what pdflatex loaded,
+// recorded in testdata/nfss_pdflatex.golden, so CI runs it without a TeX Live.
+// NFSS_PDFLATEX=<pdflatex binary> regenerates the file first. A selection the
+// engine cannot resolve, or one at another size, is a failure.
+func TestNFSSAgainstPdflatex(t *testing.T) {
+	rows := nfssRows()
+	if bin := os.Getenv("NFSS_PDFLATEX"); bin != "" {
+		regenNFSSGolden(t, bin, rows)
+	}
+	data, err := os.ReadFile(nfssGoldenFile())
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Split(strings.TrimSuffix(string(data), "\n"), "\n")
+	if len(lines) != len(rows) {
+		t.Fatalf("golden has %d rows, the tables give %d", len(lines), len(rows))
+	}
+	problems, err := nfssGoldenProblems(rows, lines, nfssSelect)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range problems {
+		t.Error(p)
+	}
+	t.Logf("%d selections compared, %d differ", len(rows), len(problems))
+}
+
+// nfssGoldenProblems compares sel with the golden lines, one message per
+// differing row. Split out so a test can hand it a selector that must fail.
+func nfssGoldenProblems(rows []nfssRow, lines []string, sel func(nfssEncoding, string, string, string, float64) (nfssFont, bool)) ([]string, error) {
+	var out []string
+	for i, r := range rows {
+		key, want, _ := strings.Cut(lines[i], "\t")
+		if key != fmt.Sprintf("%s %s %s %s %s", r.enc, r.fam, r.ser, r.shp, r.pt) {
+			return nil, fmt.Errorf("golden row %d is %q, not %v", i, key, r)
+		}
+		wantName, wantAt, err := pdflatexFont(want)
+		if err != nil {
+			return nil, fmt.Errorf("golden row %d: %v", i, err)
+		}
 		pt, _ := strconv.ParseFloat(r.pt, 64)
-		f, ok := nfssSelect(r.enc, r.fam, r.ser, r.shp, pt)
-		want := got[i]
-		have := ""
-		if ok {
-			have = f.File
+		f, ok := sel(r.enc, r.fam, r.ser, r.shp, pt)
+		problem := ""
+		switch {
+		case !ok:
+			problem = "engine did not resolve it"
+		case f.File != wantName:
+			problem = fmt.Sprintf("engine loads %s", f.File)
+		default:
+			if wantAt < 0 {
+				tf, err := loadTFM(f.File)
+				if err != nil {
+					return nil, err
+				}
+				wantAt = int64(tf.DesignSize)
+			}
+			if f.AtSp != wantAt {
+				problem = fmt.Sprintf("engine loads %s at %d sp, pdflatex at %d sp", f.File, f.AtSp, wantAt)
+			}
 		}
-		// pdflatex prints "name at Xpt" only when the size differs from the design size.
-		if name, _, _ := strings.Cut(want, " at "); ok && name == have {
-			continue
-		}
-		if !ok {
-			continue // declared nowhere here; pdflatex falls back to its default font
-		}
-		bad++
-		if k := r.enc.key(r.fam, r.ser, r.shp); !seen[k] {
-			seen[k] = true
-			t.Errorf("%s %s/%s/%s %s: pdflatex %q, engine %q", r.enc, r.fam, r.ser, r.shp, r.pt, want, have)
+		if problem != "" {
+			out = append(out, fmt.Sprintf("%s %s/%s/%s %s: pdflatex %q: %s", r.enc, r.fam, r.ser, r.shp, r.pt, want, problem))
 		}
 	}
-	t.Logf("%d selections compared, %d differ", len(rows), bad)
+	return out, nil
+}
+
+// The oracle must be able to fail: a selector that finds nothing, one that
+// ignores the size, and one that picks another file each produce problems.
+func TestNFSSOracleCanFail(t *testing.T) {
+	rows := nfssRows()
+	data, err := os.ReadFile(nfssGoldenPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Split(strings.TrimSuffix(string(data), "\n"), "\n")
+	notFound := func(nfssEncoding, string, string, string, float64) (nfssFont, bool) { return nfssFont{}, false }
+	wrongSize := func(e nfssEncoding, f, s, h string, pt float64) (nfssFont, bool) {
+		r, ok := nfssSelect(e, f, s, h, pt)
+		r.AtSp += 65536
+		return r, ok
+	}
+	wrongFile := func(e nfssEncoding, f, s, h string, pt float64) (nfssFont, bool) {
+		r, ok := nfssSelect(e, f, s, h, pt)
+		r.File += "x"
+		return r, ok
+	}
+	for name, sel := range map[string]func(nfssEncoding, string, string, string, float64) (nfssFont, bool){"not found": notFound, "wrong size": wrongSize, "wrong file": wrongFile} {
+		p, err := nfssGoldenProblems(rows, lines, sel)
+		if err != nil || len(p) != len(rows) {
+			t.Errorf("%s: %d problems for %d rows, err %v", name, len(p), len(rows), err)
+		}
+	}
+	if p, err := nfssGoldenProblems(rows, lines, nfssSelect); err != nil || len(p) != 0 {
+		t.Errorf("the real selector: %d problems, %v", len(p), err)
+	}
+	for _, s := range []string{"ec-lmr10", "cmr10 at 10.95pt", "cmr12 at 5.5pt"} {
+		if n, _, err := pdflatexFont(s); err != nil || n == "" {
+			t.Errorf("pdflatexFont(%q) = %q, %v", s, n, err)
+		}
+	}
+	if _, _, err := pdflatexFont("cmr10 at xpt"); err == nil {
+		t.Error("a malformed size parsed")
+	}
+	if _, at, _ := pdflatexFont("cmr10 at 10.95pt"); at != 717619 {
+		t.Errorf("10.95pt = %d sp, want 717619", at)
+	}
+}
+
+func TestNFSSRefusesUnrepresentableSizes(t *testing.T) {
+	for _, pt := range []float64{math.NaN(), math.Inf(1), math.Inf(-1), 0, -10, 1e9} {
+		if f, ok := nfssSelect(nfssT1, "lmr", "m", "n", pt); ok {
+			t.Errorf("size %v selected %v", pt, f)
+		}
+	}
+	if _, ok := nfssSelect(nfssT1, "lmr", "m", "n", 10); !ok {
+		t.Error("10pt refused")
+	}
+}
+
+// The TFM cache holds embedded fonts only: names with no file never enter it.
+func TestLoadTFMCacheIsBounded(t *testing.T) {
+	tfmCacheMu.Lock()
+	before := len(tfmCache)
+	tfmCacheMu.Unlock()
+	for i := 0; i < 100; i++ {
+		if _, err := loadTFM(fmt.Sprintf("nonesuch%d", i)); err == nil {
+			t.Fatal("a missing TFM loaded")
+		}
+	}
+	tfmCacheMu.Lock()
+	after := len(tfmCache)
+	tfmCacheMu.Unlock()
+	if after != before {
+		t.Errorf("cache grew from %d to %d on missing names", before, after)
+	}
 }
 
 // BenchmarkNFSSSelectAndScale is the cost of resolving a font the way a
