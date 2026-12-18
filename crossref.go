@@ -4,6 +4,7 @@
 package engine
 
 import (
+	"fmt"
 	"strconv"
 	"strings"
 )
@@ -213,6 +214,52 @@ func (e *Engine) refText(key string) string {
 	return "??"
 }
 
+// citeText is what \cite prints for one key: its number, or — for a key no \bibitem
+// defined — what latex.ltx's \@citex prints (16136-16139):
+//
+//	\@ifundefined{b@\@citeb}{\hbox{\reset@font\bfseries ?}%
+//	  \G@refundefinedtrue
+//	  \@latex@warning{Citation `\@citeb' on page \thepage \space undefined}}
+//
+// that is ONE bold "?" (not the "??" of \ref) and a LaTeX Warning in the log, which
+// carries " on input line N." from GenericWarning. The warning is a \message, so it
+// reaches Diagnostics.Messages once, from the pass that renders.
+func (e *Engine) citeText(key string) string {
+	if v, ok := e.labels[key]; ok && v != "" {
+		return v
+	}
+	// The list is a plain string; the undefined key rides in it between two private
+	// sentinels and citeListToks turns it into the control sequences above.
+	return fmt.Sprintf("%c%d|%s%c", citeUndefOpen, e.curSrcLine, key, citeUndefClose)
+}
+
+const (
+	citeUndefOpen  = '\uE000'
+	citeUndefClose = '\uE001'
+)
+
+// citeListToks tokenises a \cite key list: plain text as characters, and each
+// sentinel-wrapped undefined key as \@citex's hbox and warning.
+func (e *Engine) citeListToks(s string) []tok {
+	parts := strings.Split(s, string(citeUndefOpen))
+	out := stringToToks(parts[0])
+	for _, p := range parts[1:] {
+		inner, rest, _ := strings.Cut(p, string(citeUndefClose))
+		line, key, _ := strings.Cut(inner, "|")
+		out = append(out, csTok("hbox"), chTok('{', catBegin), csTok("reset@font"),
+			csTok("bfseries"), chTok('?', catOther), chTok('}', catEnd),
+			csTok("@latex@warning"), chTok('{', catBegin))
+		// \thepage is a primitive that a \message cannot expand, so the number is
+		// read here, as the page being assembled when \cite is met.
+		page := formatPageNumber(e.pageOrdinal(), e.pageNumStyle)
+		out = append(out, stringToToks("Citation `"+key+"' on page "+page+
+			" undefined on input line "+line+".")...)
+		out = append(out, chTok('}', catEnd))
+		out = append(out, stringToToks(rest)...)
+	}
+	return out
+}
+
 // doCite implements \cite{k1,k2,…}: the bracketed, comma-joined reference numbers
 // of one or more \bibitem entries, e.g. "[1, 3]". Each \bibitem stores its number
 // in the label table (via \label), so a \cite before the bibliography resolves on
@@ -238,7 +285,7 @@ func (e *Engine) doCite() {
 	keys := splitComma(e.readBraceName())
 	e.recordCites(keys) // remember the keys so an auto \bibliography emits them
 	for i, k := range keys {
-		keys[i] = e.refText(k)
+		keys[i] = e.citeText(k)
 	}
 	list := joinComma(keys)
 	if pre != "" {
@@ -254,7 +301,7 @@ func (e *Engine) doCite() {
 		b.WriteString(", " + post)
 	}
 	b.WriteString("]")
-	e.pushString(b.String())
+	e.push(e.citeListToks(b.String()))
 }
 
 // citeThroughMacro hands the finished key list to \@cite when the format or the class
@@ -285,7 +332,7 @@ func (e *Engine) citeThroughMacro(list, post string) bool {
 		toks[0] = csTok("@tempswatrue")
 	}
 	toks = append(toks, csTok("@cite"), chTok('{', catBegin))
-	toks = append(toks, stringToToks(list)...)
+	toks = append(toks, e.citeListToks(list)...)
 	toks = append(toks, chTok('}', catEnd), chTok('{', catBegin))
 	toks = append(toks, stringToToks(post)...)
 	toks = append(toks, chTok('}', catEnd))
