@@ -215,3 +215,82 @@ func BenchmarkTFMColdParse(b *testing.B) {
 		}
 	}
 }
+
+func TestNFSSParseRefusals(t *testing.T) {
+	for _, body := range []string{
+		`<5 foo`,      // unterminated <
+		`<x> foo`,     // single size that is no number
+		`<x-> foo`,    // lower bound that is no number
+		`<-y> foo`,    // upper bound that is no number
+		`foo`,         // a name with no size in front of it
+		`<5> foo <6>`, // sizes with no name after them
+		`<5><6>`,      // the same, with nothing before
+	} {
+		if _, err := parseNFSSShape(body); err == nil {
+			t.Errorf("parseNFSSShape(%q) = nil error", body)
+		}
+	}
+	sh, err := parseNFSSShape(`<-5.5> a <5.5-> b <7>c`)
+	if err != nil || len(sh.groups) != 3 || len(sh.singles) != 1 {
+		t.Errorf("good body: %+v, %v", sh, err)
+	}
+}
+
+func TestNFSSSelectRefusals(t *testing.T) {
+	// A shape that substitutes itself must stop at the depth cap.
+	nfssLMShapes["lmloop/m/n"] = `<->sub*lmloop/m/n`
+	// A range-only shape with no exact size has nothing to substitute to.
+	nfssLMShapes["lmrange/m/n"] = `<5-6> @lmr5`
+	t.Cleanup(func() {
+		delete(nfssLMShapes, "lmloop/m/n")
+		delete(nfssLMShapes, "lmrange/m/n")
+	})
+	if _, ok := nfssSelect(nfssT1, "lmloop", "m", "n", 10); ok {
+		t.Error("self-referencing sub* was resolved")
+	}
+	if _, ok := nfssSelect(nfssT1, "lmrange", "m", "n", 10); ok {
+		t.Error("a size outside every range with no exact size was resolved")
+	}
+	if _, ok := nfssSelect(nfssT1, "lmr", "zz", "n", 10); ok {
+		t.Error("undeclared series was resolved")
+	}
+	if _, ok := nfssSelect("U", "lmr", "m", "n", 10); ok {
+		t.Error("unknown encoding was resolved")
+	}
+	if _, ok := nfssSelect(nfssT1, "lmss", "m", "it", 10); !ok {
+		t.Error("ssub* to an existing shape failed")
+	}
+	// A sub* to a missing shape fails as a whole.
+	nfssLMShapes["lmbad/m/n"] = `<->sub*lmnone/m/n`
+	t.Cleanup(func() { delete(nfssLMShapes, "lmbad/m/n") })
+	if _, ok := nfssSelect(nfssT1, "lmbad", "m", "n", 10); ok {
+		t.Error("sub* to a missing shape was resolved")
+	}
+}
+
+func TestNFSSParsedShapeIsCached(t *testing.T) {
+	if _, _, ok := nfssLookup(nfssT1, "lmr/m/n"); !ok {
+		t.Fatal("lookup")
+	}
+	a := testing.AllocsPerRun(50, func() { nfssLookup(nfssT1, "lmr/m/n") })
+	if a > 1 {
+		t.Errorf("a cached lookup allocates %v times; the body was parsed again", a)
+	}
+}
+
+func TestLoadTFMRefusals(t *testing.T) {
+	if _, err := loadTFM("no-such-font"); err == nil {
+		t.Error("a missing TFM loaded")
+	}
+	a, err := loadTFM("ec-lmr10")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := loadTFM("ec-lmr10")
+	if a != b {
+		t.Error("the TFM was parsed twice")
+	}
+	if tfmPath("ec-lmr10") != "fonts/tfm/lm/ec-lmr10.tfm" || tfmPath("rm-lmr10") != "fonts/tfm/lm/rm-lmr10.tfm" || tfmPath("cmr10") != "fonts/tfm/cm/cmr10.tfm" {
+		t.Error("tfmPath")
+	}
+}
