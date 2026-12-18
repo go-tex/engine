@@ -104,11 +104,13 @@ func (e *Engine) emitStructure(ev StructureEvent) {
 }
 
 // flushStructure hands the buffered events of this engine — the one compile
-// returns — to its sink, once. With a nil sink the buffer is always empty:
-// emitStructure refuses first.
+// returns — to its sink, once. It never calls through a nil sink, whatever the
+// buffer holds; that the buffer stays empty without one is emitStructure's job.
 func (e *Engine) flushStructure() {
-	for _, ev := range e.structureEvents {
-		e.structure.Structure(ev)
+	if s := e.structure; s != nil {
+		for _, ev := range e.structureEvents {
+			s.Structure(ev)
+		}
 	}
 	e.structureEvents = nil
 }
