@@ -2056,9 +2056,9 @@ func (e *Engine) loadMore() {
 	e.prim("fancyfoot", func(e *Engine) { e.doFancyPos(fldFL) })
 	e.prim("fancyhf", func(e *Engine) { e.doFancyhf() })
 	// setspace line spacing (see setspace.go).
-	e.prim("singlespacing", func(e *Engine) { e.setLineStretch(1) })
-	e.prim("onehalfspacing", func(e *Engine) { e.setLineStretch(onehalfStretch(e.ptsizeCode())) })
-	e.prim("doublespacing", func(e *Engine) { e.setLineStretch(doubleStretch(e.ptsizeCode())) })
+	e.prim("singlespacing", func(e *Engine) { e.setLocalLineStretch(1) })
+	e.prim("onehalfspacing", func(e *Engine) { e.setLocalLineStretch(onehalfStretch(e.ptsizeCode())) })
+	e.prim("doublespacing", func(e *Engine) { e.setLocalLineStretch(doubleStretch(e.ptsizeCode())) })
 	e.prim("gotex@singlespace", func(e *Engine) { e.singleSpaceUnderSetspace() })
 	e.prim("setstretch", func(e *Engine) { e.doSetstretch() })
 	e.prim("linespread", func(e *Engine) { e.doSetstretch() })

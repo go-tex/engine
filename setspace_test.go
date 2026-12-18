@@ -252,11 +252,11 @@ func TestSetstretchIsRestoredWithItsGroup(t *testing.T) {
 	}
 }
 
-// The named commands and the spacing environment are deliberately NOT made
-// group-local: they space stretches of a document, and restoring them with the
-// enclosing group regressed the corpus by 16 pages with one paper losing content
-// (issue #247). \end{spacing} restores its own, through spacingSaved.
-func TestNamedSpacingCommandsAreNotGroupLocal(t *testing.T) {
+// The named commands are \renewcommand{\baselinestretch}{...} in setspace.sty, so
+// they end with their group like \setstretch does (the spacing environment
+// restores its own, through spacingSaved). See setspacegroup_test.go for the
+// pdfTeX witness.
+func TestNamedSpacingCommandsAreGroupLocal(t *testing.T) {
 	e := New()
 	e.LoadLaTeX()
 	e.SetFont(spMock{})
@@ -264,8 +264,8 @@ func TestNamedSpacingCommandsAreNotGroupLocal(t *testing.T) {
 	if _, err := e.Run(`\begingroup\doublespacing\endgroup`); err != nil {
 		t.Fatal(err)
 	}
-	if e.baselineskip == before {
-		t.Errorf("baselineskip came back to %d: \\doublespacing must outlive its group", before)
+	if e.baselineskip != before {
+		t.Errorf("baselineskip = %d after the group, want %d: \\doublespacing must end with its group", e.baselineskip, before)
 	}
 }
 

@@ -128,11 +128,19 @@ func (e *Engine) doSetstretch() {
 		// \setstretch / \linespread are the two setspace commands a document uses
 		// INSIDE a group to space one piece of the page — a title block, a quotation
 		// — and real LaTeX restores \baselinestretch at the closing brace. Record the
-		// old skip so the group does too. The named commands and the spacing
-		// environment are left alone: they are used for stretches of the document,
-		// and making them group-local as well regressed the corpus (issue #247).
+		// old skip so the group does too. The named commands are group-local too
+		// (setLocalLineStretch); the spacing environment restores its own.
 		e.markBaselineskipGroupLocal()
 	}
+}
+
+// setLocalLineStretch is setLineStretch for the named setspace commands.
+// setspace.sty defines \singlespacing, \onehalfspacing and \doublespacing as
+// \renewcommand{\baselinestretch}{...}, a group-local redefinition, so a use
+// inside a group (a titlepage environment, \begingroup) ends with the group.
+func (e *Engine) setLocalLineStretch(f float64) {
+	e.setLineStretch(f)
+	e.markBaselineskipGroupLocal()
 }
 
 // markBaselineskipGroupLocal records the value \baselineskip had before the
