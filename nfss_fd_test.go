@@ -239,9 +239,16 @@ func TestNFSSParseRefusals(t *testing.T) {
 			}
 		}()
 	}
-	if _, err := parseNFSSShape(`<5 foo`); err == nil || !strings.Contains(err.Error(), "unterminated") {
-		t.Errorf("unterminated < reported as %v", err)
-	}
+	func() {
+		defer func() {
+			if r := recover(); r != nil {
+				t.Errorf("unterminated < panicked: %v", r)
+			}
+		}()
+		if _, err := parseNFSSShape(`<5 foo`); err == nil || !strings.Contains(err.Error(), "unterminated") {
+			t.Errorf("unterminated < reported as %v", err)
+		}
+	}()
 	sh, err := parseNFSSShape(`<-5.5> a <5.5-> b <7>c`)
 	if err != nil || len(sh.groups) != 3 || len(sh.singles) != 1 {
 		t.Errorf("good body: %+v, %v", sh, err)
