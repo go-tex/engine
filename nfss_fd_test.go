@@ -1,0 +1,217 @@
+// Copyright (c) the go-tex/engine authors.
+// SPDX-License-Identifier: BSD-3-Clause
+
+package engine
+
+import (
+	"fmt"
+	"os"
+	"os/exec"
+	"strconv"
+	"strings"
+	"testing"
+
+	"github.com/go-tex/tfm"
+)
+
+func (e nfssEncoding) key(fam, ser, shp string) string {
+	return string(e) + "/" + fam + "/" + ser + "/" + shp
+}
+
+// TestNFSSTablesParse parses every transcribed shape body and checks that every
+// file name they can produce exists in the embedded TFM tree.
+func TestNFSSTablesParse(t *testing.T) {
+	for _, enc := range []nfssEncoding{nfssOT1, nfssT1} {
+		for _, tbl := range []map[string]string{nfssLMShapes, nfssCMShapes} {
+			for fss := range tbl {
+				if _, _, ok := nfssLookup(enc, fss); !ok {
+					continue // CM has no T1 declaration
+				}
+				for _, pt := range []float64{5, 6, 7, 8, 9, 10, 10.95, 11, 12, 14.4, 17.28, 20.74, 24.88} {
+					p := strings.Split(fss, "/")
+					f, ok := nfssSelect(enc, p[0], p[1], p[2], pt)
+					if !ok {
+						t.Errorf("%s %s at %gpt: no selection", enc, fss, pt)
+						continue
+					}
+					if _, err := loadTFM(f.File); err != nil {
+						t.Errorf("%s %s at %gpt: %v", enc, fss, pt, err)
+					}
+				}
+			}
+		}
+	}
+}
+
+func TestNFSSSelectKnown(t *testing.T) {
+	cases := []struct {
+		enc           nfssEncoding
+		fam, ser, shp string
+		pt            float64
+		file          string
+		at            float64
+		substituted   bool
+	}{
+		{nfssT1, "lmr", "m", "n", 10, "ec-lmr10", 10, false},
+		{nfssT1, "lmr", "m", "n", 11, "ec-lmr12", 11, false}, // <9.5-11> is half-open
+		{nfssT1, "lmr", "m", "n", 10.95, "ec-lmr10", 10.95, false},
+		{nfssT1, "lmr", "m", "n", 5.5, "ec-lmr6", 5.5, false},
+		{nfssOT1, "lmr", "m", "n", 9, "rm-lmr9", 9, false},
+		{nfssOT1, "cmr", "m", "n", 10, "cmr10", 10, false},
+		{nfssOT1, "cmr", "m", "n", 9, "cmr9", 9, false}, // gen*cmr
+		{nfssOT1, "cmr", "m", "n", 11, "cmr10", 10.95, true},
+		{nfssOT1, "cmr", "m", "n", 11.5, "cmr12", 12, true}, // 12 is nearer than 10.95
+		{nfssOT1, "cmr", "m", "sl", 9, "cmsl9", 9, false},
+		{nfssOT1, "cmr", "bx", "n", 7, "cmbx7", 7, false},
+		{nfssOT1, "cmr", "m", "it", 6, "cmti7", 6, false},
+		{nfssT1, "lmss", "m", "it", 10, "ec-lmsso10", 10, false}, // ssub*
+		{nfssT1, "lmr", "b", "it", 12, "ec-lmbo10", 12, false},   // sub*
+		{nfssT1, "lmtt", "m", "n", 12, "ec-lmtt12", 12, false},
+	}
+	for _, c := range cases {
+		f, ok := nfssSelect(c.enc, c.fam, c.ser, c.shp, c.pt)
+		if !ok {
+			t.Errorf("%v: not selected", c)
+			continue
+		}
+		if f.File != c.file || f.AtSp != nfssSp(c.at) || f.Substituted != c.substituted {
+			t.Errorf("%s %s/%s/%s %gpt = %s at %g (subst %v); want %s at %g (subst %v)",
+				c.enc, c.fam, c.ser, c.shp, c.pt, f.File, f.AtPt(), f.Substituted, c.file, c.at, c.substituted)
+		}
+	}
+	if _, ok := nfssSelect(nfssT1, "cmr", "m", "n", 10); ok {
+		t.Error("CM has no T1 declaration")
+	}
+}
+
+// TestTFMGolden pins values read with tftopl from TeX Live's own files.
+func TestTFMGolden(t *testing.T) {
+	f, err := loadTFM("cmr10")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := f.ScaleDesign()
+	if err != nil {
+		t.Fatal(err)
+	}
+	// tftopl cmr10: SLANT 0, SPACE 0.333334, STRETCH 0.166667, SHRINK 0.111112,
+	// XHEIGHT 0.430555, QUAD 0.777779, at 10pt (design size 10).
+	if got := int(s.Param(2)); got != 218453 {
+		t.Errorf("cmr10 \\fontdimen2 = %d sp, want 218453 (3.33333pt)", got)
+	}
+	// QUAD R 1.000003 (not the 10pt the engine used as the em): 10.00003pt.
+	if got := int(s.Param(6)); got != 655361 {
+		t.Errorf("cmr10 quad = %d sp, want 655361 (10.00003pt)", got)
+	}
+}
+
+// TestNFSSAgainstPdflatex asks pdflatex which TFM each selection loads and
+// compares. It needs a TeX Live: set NFSS_PDFLATEX to the pdflatex binary.
+func TestNFSSAgainstPdflatex(t *testing.T) {
+	bin := os.Getenv("NFSS_PDFLATEX")
+	if bin == "" {
+		t.Skip("NFSS_PDFLATEX not set")
+	}
+	type row struct {
+		enc           nfssEncoding
+		fam, ser, shp string
+		pt            string
+	}
+	var rows []row
+	var doc strings.Builder
+	doc.WriteString("\\documentclass{article}\\begin{document}\n\\makeatletter\\scrollmode\n")
+	sizes := []string{"5", "5.5", "6", "6.5", "7", "7.5", "8", "8.5", "9", "9.5", "10", "10.5", "10.95", "11", "12", "14.4", "15", "17.28", "20.74", "24.88"}
+	for _, enc := range []nfssEncoding{nfssOT1, nfssT1} {
+		for _, tbl := range []map[string]string{nfssLMShapes, nfssCMShapes} {
+			for fss := range tbl {
+				if _, _, ok := nfssLookup(enc, fss); !ok {
+					continue
+				}
+				p := strings.Split(fss, "/")
+				for _, pt := range sizes {
+					rows = append(rows, row{enc, p[0], p[1], p[2], pt})
+					fmt.Fprintf(&doc, "\\normalfont\\fontencoding{%s}\\fontfamily{%s}\\fontseries{%s}\\fontshape{%s}\\fontsize{%s}{12}\\selectfont\\typeout{ROW:\\fontname\\font}\n",
+						enc, p[0], p[1], p[2], pt)
+				}
+			}
+		}
+	}
+	doc.WriteString("\\end{document}\n")
+	dir := t.TempDir()
+	if err := os.WriteFile(dir+"/n.tex", []byte(doc.String()), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(bin, "-interaction=nonstopmode", "-halt-on-error=0", "n.tex")
+	cmd.Dir = dir
+	_ = cmd.Run() // warnings are not failures; the log is read below
+	logb, err := os.ReadFile(dir + "/n.log")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, ln := range strings.Split(string(logb), "\n") {
+		if strings.HasPrefix(ln, "ROW:") {
+			got = append(got, strings.TrimSpace(ln[4:]))
+		}
+	}
+	if len(got) != len(rows) {
+		t.Fatalf("pdflatex printed %d rows, want %d", len(got), len(rows))
+	}
+	bad := 0
+	seen := map[string]bool{}
+	for i, r := range rows {
+		pt, _ := strconv.ParseFloat(r.pt, 64)
+		f, ok := nfssSelect(r.enc, r.fam, r.ser, r.shp, pt)
+		want := got[i]
+		have := ""
+		if ok {
+			have = f.File
+		}
+		// pdflatex prints "name at Xpt" only when the size differs from the design size.
+		if name, _, _ := strings.Cut(want, " at "); ok && name == have {
+			continue
+		}
+		if !ok {
+			continue // declared nowhere here; pdflatex falls back to its default font
+		}
+		bad++
+		if k := r.enc.key(r.fam, r.ser, r.shp); !seen[k] {
+			seen[k] = true
+			t.Errorf("%s %s/%s/%s %s: pdflatex %q, engine %q", r.enc, r.fam, r.ser, r.shp, r.pt, want, have)
+		}
+	}
+	t.Logf("%d selections compared, %d differ", len(rows), bad)
+}
+
+// BenchmarkNFSSSelectAndScale is the cost of resolving a font the way a
+// \selectfont does: select the file, take the parsed TFM from the cache, scale.
+func BenchmarkNFSSSelectAndScale(b *testing.B) {
+	b.ReportAllocs()
+	for i := 0; i < b.N; i++ {
+		f, ok := nfssSelect(nfssT1, "lmr", "m", "n", 10.95)
+		if !ok {
+			b.Fatal("not selected")
+		}
+		t, err := loadTFM(f.File)
+		if err != nil {
+			b.Fatal(err)
+		}
+		if _, err := t.Scale(tfm.Sp(f.AtSp)); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
+// BenchmarkTFMColdParse is the one-time cost of the first load of a file.
+func BenchmarkTFMColdParse(b *testing.B) {
+	b.ReportAllocs()
+	data, err := tfmFS.ReadFile("fonts/tfm/lm/ec-lmr10.tfm")
+	if err != nil {
+		b.Fatal(err)
+	}
+	for i := 0; i < b.N; i++ {
+		if _, err := tfm.Parse(data); err != nil {
+			b.Fatal(err)
+		}
+	}
+}

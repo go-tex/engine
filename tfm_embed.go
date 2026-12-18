@@ -1,0 +1,64 @@
+// Copyright (c) the go-tex/engine authors.
+// SPDX-License-Identifier: BSD-3-Clause
+
+package engine
+
+import (
+	"embed"
+	"fmt"
+	"sync"
+
+	"github.com/go-tex/tfm"
+)
+
+// The TFM files pdfTeX reads for Latin Modern and Computer Modern text fonts,
+// copied byte for byte from TeX Live (fonts/tfm/public/lm and .../cm).
+// Licences: fonts/tfm/LICENSE.md.
+//
+//go:embed fonts/tfm/lm/*.tfm fonts/tfm/cm/*.tfm
+var tfmFS embed.FS
+
+type tfmEntry struct {
+	once sync.Once
+	font *tfm.Font
+	err  error
+}
+
+var (
+	tfmCacheMu sync.Mutex
+	tfmCache   = map[string]*tfmEntry{}
+)
+
+// tfmPath is where the embedded copy of a TFM lives: Latin Modern files carry
+// the encoding prefix (ec-, rm-), Computer Modern ones do not.
+func tfmPath(name string) string {
+	if len(name) > 3 && (name[:3] == "ec-" || name[:3] == "rm-") {
+		return "fonts/tfm/lm/" + name + ".tfm"
+	}
+	return "fonts/tfm/cm/" + name + ".tfm"
+}
+
+// loadTFM returns the parsed TFM called name (no extension, e.g. "ec-lmr10" or
+// "cmr10"), parsing it once per process. A name with no embedded file returns an
+// error and never a substitute: the engine does not guess metrics.
+func loadTFM(name string) (*tfm.Font, error) {
+	tfmCacheMu.Lock()
+	e, ok := tfmCache[name]
+	if !ok {
+		e = &tfmEntry{}
+		tfmCache[name] = e
+	}
+	tfmCacheMu.Unlock()
+	e.once.Do(func() {
+		data, err := tfmFS.ReadFile(tfmPath(name))
+		if err != nil {
+			e.err = fmt.Errorf("engine: no embedded TFM %q", name)
+			return
+		}
+		e.font, e.err = tfm.Parse(data)
+		if e.err != nil {
+			e.err = fmt.Errorf("engine: TFM %q: %w", name, e.err)
+		}
+	})
+	return e.font, e.err
+}
