@@ -24,3 +24,24 @@ func TestNamedSetspaceCommandEndsWithItsGroup(t *testing.T) {
 		}
 	}
 }
+
+// A named command inside the spacing environment: the environment is a group and
+// the command is group-local, so both restores replay LIFO and the skip after
+// \end{spacing} is the one before \begin{spacing}. pdfTeX (TeX Live 2025), 12pt
+// report, \the\baselineskip / \the\normalbaselineskip after the environment:
+// p09 14.5pt / 14.5pt, p22 23.99748pt / 23.99748pt; after a group holding
+// \doublespacing, \normalbaselineskip is back too (p11 17.99446pt).
+func TestSpacingEnvironmentWithNamedCommandInside(t *testing.T) {
+	pre := `\documentclass[12pt]{report}\usepackage{setspace}`
+	mk := `\typeout{[M\the\baselineskip/\the\normalbaselineskip]}`
+	for name, c := range map[string]struct{ src, want string }{
+		"p09": {pre + `\begin{document}\begin{spacing}{2}\onehalfspacing x\end{spacing}` + mk + `\end{document}`, "[M14.5pt/14.5pt]"},
+		"p22": {pre + `\doublespacing\begin{document}\begin{spacing}{1}\singlespacing x\end{spacing}` + mk + `\end{document}`, "[M23.9975pt/23.9975pt]"},
+		"p11": {pre + `\onehalfspacing\begin{document}{\doublespacing x\par}` + mk + `\end{document}`, "[M17.9945pt/17.9945pt]"},
+	} {
+		out, _ := runLaTeX(t, c.src)
+		if !strings.Contains(out, c.want) {
+			t.Errorf("%s: %q, want %s", name, out, c.want)
+		}
+	}
+}

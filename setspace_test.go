@@ -254,7 +254,7 @@ func TestSetstretchIsRestoredWithItsGroup(t *testing.T) {
 
 // The named commands are \renewcommand{\baselinestretch}{...} in setspace.sty, so
 // they end with their group like \setstretch does (the spacing environment
-// restores its own, through spacingSaved). See setspacegroup_test.go for the
+// is a group, so its end restores the skip). See setspacegroup_test.go for the
 // pdfTeX witness.
 func TestNamedSpacingCommandsAreGroupLocal(t *testing.T) {
 	e := New()

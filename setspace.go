@@ -50,7 +50,12 @@ func (e *Engine) refreshStrutBox() {
 // \@arrayparboxrestore sets \baselineskip FROM it inside every array cell and
 // parbox, and classes measure struts with it.
 func (e *Engine) syncNormalBaselineskip() {
-	e.setNamedSkip("normalbaselineskip", glueSpec{width: e.baselineskip})
+	// Local, like \baselineskip beside it: set@fontsize assigns it inside the
+	// \selectfont that a group's size or spacing change runs, so it comes back at
+	// the closing brace with the skip it was copied from.
+	if m := e.eq["normalbaselineskip"]; m != nil && m.kind == mSkipRef && m.code >= 0 && m.code < registerPoolSize {
+		e.setSkip(m.code, glueSpec{width: e.baselineskip}, false)
+	}
 }
 
 // applyBaselineStretch honors LaTeX's NATIVE line-spacing mechanism at
@@ -155,22 +160,19 @@ func (e *Engine) markBaselineskipGroupLocal() {
 	e.save = append(e.save, saveItem{kind: saveBaselineskip, oldd: e.prevBaselineskip})
 }
 
-// doSpacing implements \begin{spacing}{f}: save the current \baselineskip so
-// \end{spacing} can restore it, then apply the factor.
+// doSpacing implements \begin{spacing}{f}. The environment is a group and the
+// factor is applied group-locally, exactly like \setstretch, so \end{spacing} is
+// just the group end: one restore mechanism, which a named command used inside the
+// environment (itself group-local) composes with, LIFO, as setspace.sty does.
 func (e *Engine) doSpacing() {
-	e.spacingSaved = append(e.spacingSaved, e.baselineskip)
 	if f, ok := parseFloatArg(e.readBraceName()); ok {
 		e.setLineStretch(f)
+		e.markBaselineskipGroupLocal()
 	}
 }
 
-// endSpacing restores the \baselineskip saved by the matching \begin{spacing}.
-func (e *Engine) endSpacing() {
-	if n := len(e.spacingSaved); n > 0 {
-		e.baselineskip = e.spacingSaved[n-1]
-		e.spacingSaved = e.spacingSaved[:n-1]
-	}
-}
+// endSpacing is \end{spacing}: nothing to do, the group end restores the skip.
+func (e *Engine) endSpacing() {}
 
 // singleSpaceUnderSetspace gives a float or a footnote the single spacing setspace.sty
 // gives it, and only when the document loaded setspace. setspace.sty:425-430 wraps
