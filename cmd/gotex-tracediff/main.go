@@ -35,7 +35,7 @@ import (
 
 var osExit = os.Exit
 
-func main() { osExit(run(os.Args[1:], os.Stdout, os.Stderr)) }
+func main() { osExit(execute(os.Args[1:], os.Stdout, os.Stderr)) }
 
 // exitError carries the process status out of RunE.
 type exitError struct{ code int }
@@ -44,9 +44,9 @@ func (e exitError) Error() string { return fmt.Sprintf("exit status %d", e.code)
 
 const usageLine = "usage: gotex-tracediff [--pages|--paragraphs] [--all] <ref.log> <ours.log>"
 
-// run drives RootCmd and returns the exit status: 0 identical, 1 a divergence,
+// execute drives RootCmd and returns the exit status: 0 identical, 1 a divergence,
 // 2 a usage or read error.
-func run(args []string, stdout, stderr io.Writer) int {
+func execute(args []string, stdout, stderr io.Writer) int {
 	cmd := RootCmd()
 	cmd.SetArgs(args)
 	cmd.SetOut(stdout)
@@ -79,7 +79,7 @@ func RootCmd() *cobra.Command {
 			return nil
 		},
 		RunE: func(cmd *cobra.Command, args []string) error {
-			if c := diffLogs(cmd.OutOrStdout(), cmd.ErrOrStderr(), args, pagesOnly, parasOnly, all); c != 0 {
+			if c := run(cmd.OutOrStdout(), cmd.ErrOrStderr(), args, pagesOnly, parasOnly, all); c != 0 {
 				return exitError{c}
 			}
 			return nil
@@ -92,7 +92,9 @@ func RootCmd() *cobra.Command {
 	return cmd
 }
 
-func diffLogs(stdout, stderr io.Writer, files []string, pagesOnly, parasOnly, all bool) int {
+// run reads the two logs and prints the divergences: the body the old flag
+// version had, with its read-error and no-divergence refusals.
+func run(stdout, stderr io.Writer, files []string, pagesOnly, parasOnly, all bool) int {
 	var tr [2]*Trace
 	for i := 0; i < 2; i++ {
 		f, err := os.Open(files[i])

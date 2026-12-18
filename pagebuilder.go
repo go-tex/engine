@@ -358,35 +358,39 @@ func pageIsUnshippable(page []node) bool {
 	return true
 }
 
-// findPageBreak returns the exclusive end index of the page beginning at start.
-func (e *Engine) findPageBreak(list []node, start int) int {
-	return e.findPageBreakT(list, start, true)
-}
-
 // findPageBreakT is findPageBreak with \tracingpages output switchable. The float
 // placer calls it many times per page as trials and retries; only the break it
 // finally commits to may be printed, as in tex.web where build_page prints
 // once per breakpoint it really examines (§1005) and the goal once per page (§987).
 func (e *Engine) findPageBreakT(list []node, start int, trace bool) int {
-	if !trace || !pageTracing() {
-		return e.findPageBreakCore(list, start, nil)
+	if !trace {
+		e.pageTraceOff = true
+		defer func() { e.pageTraceOff = false }()
 	}
-	var tb strings.Builder
-	end := e.findPageBreakCore(list, start, &tb)
-	// A page that holds no box never started: tex.web §1001 sets page_contents on
-	// the first box, rule or insertion only, and §987 prints the goal there. Such a
-	// slice (whatsits alone) shows nothing in the reference.
-	if !pageIsUnshippable(trimPageEnd(list[start:end])) {
-		if e.pageTraceBuf == nil {
-			e.pageTraceBuf = &strings.Builder{}
-		}
-		e.pageTraceBuf.WriteString(tb.String())
-	}
-	return end
+	return e.findPageBreak(list, start)
 }
 
-// findPageBreakCore is the break search; w, when not nil, receives the trace.
-func (e *Engine) findPageBreakCore(list []node, start int, w io.Writer) int {
+// findPageBreak returns the exclusive end index of the page beginning at start.
+// With GOTEX_TRACEPAGES=1 (and pageTraceOff clear) it also buffers TeX's
+// \tracingpages lines for this page on the engine.
+func (e *Engine) findPageBreak(list []node, start int) (end int) {
+	var w io.Writer
+	if pageTracing() && !e.pageTraceOff {
+		var tb strings.Builder
+		w = &tb
+		defer func() {
+			// A page that holds no box never started: tex.web §1001 sets page_contents
+			// on the first box, rule or insertion only, and §987 prints the goal there.
+			// Such a slice (whatsits alone) shows nothing in the reference.
+			if pageIsUnshippable(trimPageEnd(list[start:end])) {
+				return
+			}
+			if e.pageTraceBuf == nil {
+				e.pageTraceBuf = &strings.Builder{}
+			}
+			e.pageTraceBuf.WriteString(tb.String())
+		}()
+	}
 	vsize := e.effectiveVsize()
 	// ⛔ The page starts with its \topskip glue, so its height is charged BEFORE
 	// anything else. Left out, the break is chosen for a page that is then handed
