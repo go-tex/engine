@@ -226,9 +226,18 @@ func TestNFSSParseRefusals(t *testing.T) {
 		`<5> foo <6>`, // sizes with no name after them
 		`<5><6>`,      // the same, with nothing before
 	} {
-		if _, err := parseNFSSShape(body); err == nil {
-			t.Errorf("parseNFSSShape(%q) = nil error", body)
-		}
+		func() {
+			// A refusal that went missing must read as a failed assertion, not
+			// as a crash further down the parser.
+			defer func() {
+				if r := recover(); r != nil {
+					t.Errorf("parseNFSSShape(%q) panicked: %v", body, r)
+				}
+			}()
+			if _, err := parseNFSSShape(body); err == nil {
+				t.Errorf("parseNFSSShape(%q) = nil error", body)
+			}
+		}()
 	}
 	if _, err := parseNFSSShape(`<5 foo`); err == nil || !strings.Contains(err.Error(), "unterminated") {
 		t.Errorf("unterminated < reported as %v", err)
@@ -285,8 +294,8 @@ func TestLoadTFMRefusals(t *testing.T) {
 	if f, err := parseTFM("junk", []byte("not a tfm")); err == nil || f != nil || !strings.Contains(err.Error(), `"junk"`) {
 		t.Errorf("parseTFM of junk = %v, %v", f, err)
 	}
-	if _, err := loadTFM("no-such-font"); err == nil {
-		t.Error("a missing TFM loaded")
+	if _, err := loadTFM("no-such-font"); err == nil || !strings.Contains(err.Error(), "no embedded TFM") {
+		t.Errorf("a missing TFM reported as %v", err)
 	}
 	a, err := loadTFM("ec-lmr10")
 	if err != nil {
