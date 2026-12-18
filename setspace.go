@@ -17,11 +17,27 @@ import "strconv"
 // records that an explicit spacing command has run, so applyBaselineStretch does not
 // re-apply the \baselinestretch macro over a setspace-chosen (size-adjusted) skip.
 func (e *Engine) setLineStretch(f float64) {
-	if f <= 0 {
-		f = 1
+	e.setLineStretchDec(strconv.FormatFloat(f, 'f', -1, 64))
+}
+
+// setLineStretchDec is setLineStretch for a factor written as the document wrote
+// it. The product is TeX's: the decimal becomes a scaled point fraction first
+// (texMulDecimal), so 14.5pt x 1.241 is 17.99446pt as in pdfTeX, not the 17.9945pt
+// a float multiplication rounds to.
+func (e *Engine) setLineStretchDec(s string) {
+	s = trimSpaces(s)
+	if _, ok := texMulDecimal(65536, s); !ok {
+		f, err := strconv.ParseFloat(s, 64)
+		if err != nil {
+			f = 1
+		}
+		s = strconv.FormatFloat(f, 'f', -1, 64)
+	}
+	if v, _ := texMulDecimal(65536, s); v <= 0 {
+		s = "1"
 	}
 	e.prevBaselineskip = e.baselineskip
-	e.baselineskip = int(float64(e.baseBaselineskip)*f + 0.5)
+	e.baselineskip, _ = texMulDecimal(e.baseBaselineskip, s)
 	e.explicitStretch = true
 	e.syncNormalBaselineskip()
 	e.refreshStrutBox()
@@ -128,8 +144,8 @@ func doubleStretch(ptsize int) float64 {
 // doSetstretch implements \setstretch{f} and \linespread{f}: read the factor and
 // apply it. A malformed factor leaves the spacing unchanged.
 func (e *Engine) doSetstretch() {
-	if f, ok := parseFloatArg(e.readBraceName()); ok {
-		e.setLineStretch(f)
+	if arg := e.readBraceName(); parseOK(arg) {
+		e.setLineStretchDec(arg)
 		// \setstretch / \linespread are the two setspace commands a document uses
 		// INSIDE a group to space one piece of the page — a title block, a quotation
 		// — and real LaTeX restores \baselinestretch at the closing brace. Record the
@@ -160,19 +176,30 @@ func (e *Engine) markBaselineskipGroupLocal() {
 	e.save = append(e.save, saveItem{kind: saveBaselineskip, oldd: e.prevBaselineskip})
 }
 
-// doSpacing implements \begin{spacing}{f}. The environment is a group and the
-// factor is applied group-locally, exactly like \setstretch, so \end{spacing} is
-// just the group end: one restore mechanism, which a named command used inside the
-// environment (itself group-local) composes with, LIFO, as setspace.sty does.
+// parseOK reports whether s is a decimal factor parseFloatArg accepts.
+func parseOK(s string) bool {
+	_, ok := parseFloatArg(s)
+	return ok
+}
+
+// doSpacing implements \spacing{f}, the begin code of the spacing environment.
+// setspace.sty:525-531 puts the group inside the environment's own code —
+// \par\begingroup\setstretch{#1} — and \restore@spacing (516-523) closes it with
+// \endgroup, so the restore does not depend on the \begin that called it: a bare
+// \spacing{2}...\endspacing, as a class or a \let alias writes it, restores too.
+// The factor is applied group-locally, exactly like \setstretch, so one mechanism
+// restores it and a named command used inside composes with it, LIFO, as the
+// package does.
 func (e *Engine) doSpacing() {
-	if f, ok := parseFloatArg(e.readBraceName()); ok {
-		e.setLineStretch(f)
+	e.beginGroupKind(semiSimpleGroup)
+	if arg := e.readBraceName(); parseOK(arg) {
+		e.setLineStretchDec(arg)
 		e.markBaselineskipGroupLocal()
 	}
 }
 
-// endSpacing is \end{spacing}: nothing to do, the group end restores the skip.
-func (e *Engine) endSpacing() {}
+// endSpacing is \endspacing: the \endgroup of \restore@spacing.
+func (e *Engine) endSpacing() { e.closeSemiSimple() }
 
 // singleSpaceUnderSetspace gives a float or a footnote the single spacing setspace.sty
 // gives it, and only when the document loaded setspace. setspace.sty:425-430 wraps
@@ -265,4 +292,43 @@ func (e *Engine) baselineStretchFactor() float64 {
 		return 1
 	}
 	return f
+}
+
+// texMulDecimal multiplies the scaled value v by the decimal s the way TeX
+// multiplies a dimension by a decimal factor (\baselineskip=1.241\baselineskip):
+// the fraction is first rounded to a 16.16 fixed-point number by tex.web's
+// round_decimals (§102), then v*int + xn_over_d(v, frac, 65536) (§453). ok is false
+// when s is not a plain non-negative decimal.
+func texMulDecimal(v int, s string) (int, bool) {
+	var ip int64
+	var dig []int64
+	i, sawDigit, sawDot := 0, false, false
+	for ; i < len(s); i++ {
+		c := s[i]
+		switch {
+		case c >= '0' && c <= '9':
+			sawDigit = true
+			switch {
+			case !sawDot:
+				if ip = ip*10 + int64(c-'0'); ip > 16383 {
+					return 0, false
+				}
+			case len(dig) < 17: // TeX keeps at most 17 fraction digits
+				dig = append(dig, int64(c-'0'))
+			}
+		case c == '.' && !sawDot:
+			sawDot = true
+		default:
+			return 0, false
+		}
+	}
+	if !sawDigit {
+		return 0, false
+	}
+	var a int64
+	for k := len(dig); k > 0; k-- {
+		a = (a + dig[k-1]*131072) / 10
+	}
+	frac := (a + 1) / 2
+	return int(int64(v)*ip + int64(v)*frac/65536), true
 }

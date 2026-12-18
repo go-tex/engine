@@ -19,8 +19,8 @@ func TestNamedSetspaceCommandEndsWithItsGroup(t *testing.T) {
 		"braces":     `{\singlespacing x}`,
 	} {
 		out, _ := runLaTeX(t, pre+`\begin{document}`+body+`\typeout{[BS\the\baselineskip]}\end{document}`)
-		if !strings.Contains(out, "[BS17.9945pt]") {
-			t.Errorf("%s: %q, want [BS17.9945pt] (pdfTeX 17.99446pt)", name, out)
+		if !strings.Contains(out, "[BS17.99446pt]") {
+			t.Errorf("%s: %q, want [BS17.99446pt]", name, out)
 		}
 	}
 }
@@ -36,12 +36,58 @@ func TestSpacingEnvironmentWithNamedCommandInside(t *testing.T) {
 	mk := `\typeout{[M\the\baselineskip/\the\normalbaselineskip]}`
 	for name, c := range map[string]struct{ src, want string }{
 		"p09": {pre + `\begin{document}\begin{spacing}{2}\onehalfspacing x\end{spacing}` + mk + `\end{document}`, "[M14.5pt/14.5pt]"},
-		"p22": {pre + `\doublespacing\begin{document}\begin{spacing}{1}\singlespacing x\end{spacing}` + mk + `\end{document}`, "[M23.9975pt/23.9975pt]"},
-		"p11": {pre + `\onehalfspacing\begin{document}{\doublespacing x\par}` + mk + `\end{document}`, "[M17.9945pt/17.9945pt]"},
+		"p22": {pre + `\doublespacing\begin{document}\begin{spacing}{1}\singlespacing x\end{spacing}` + mk + `\end{document}`, "[M23.99748pt/23.99748pt]"},
+		"p11": {pre + `\onehalfspacing\begin{document}{\doublespacing x\par}` + mk + `\end{document}`, "[M17.99446pt/17.99446pt]"},
 	} {
 		out, _ := runLaTeX(t, c.src)
 		if !strings.Contains(out, c.want) {
 			t.Errorf("%s: %q, want %s", name, out, c.want)
+		}
+	}
+}
+
+// setspace.sty:525-531 puts the group inside the environment's own code, \spacing
+// being \par\begingroup\setstretch{#1} and \endspacing closing it through
+// \restore@spacing, so the bare commands restore without a \begin around them.
+// pdfTeX (TeX Live 2025), 12pt report: \the\baselineskip after
+// \spacing{2}x\par\endspacing is 14.5pt, and inside it 29.0pt.
+func TestBareSpacingCommandsRestore(t *testing.T) {
+	pre := `\documentclass[12pt]{report}\usepackage{setspace}\begin{document}`
+	out, _ := runLaTeX(t, pre+`\spacing{2}\typeout{[IN\the\baselineskip]}x\par\endspacing\typeout{[OUT\the\baselineskip]}\end{document}`)
+	for _, want := range []string{"[IN29.0pt]", "[OUT14.5pt]"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("%q, want %s", out, want)
+		}
+	}
+}
+
+// The factor is multiplied the way TeX does it: the decimal is rounded to a 16.16
+// number first (tex.web round_decimals), so 14.5pt x 1.241 is 1179285sp and
+// x 1.655 is 1572699sp — pdfTeX's 17.99446pt and 23.99748pt, not what a float gives.
+func TestStretchUsesTeXDecimalArithmetic(t *testing.T) {
+	for _, c := range []struct {
+		v    int
+		s    string
+		want int
+	}{
+		{950272, "1.241", 1179285},
+		{950272, "1.655", 1572699},
+		{950272, "1", 950272},
+		{950272, "2", 1900544},
+		{950272, ".5", 475136},
+		{950272, "1.5", 1425408},
+	} {
+		if got, ok := texMulDecimal(c.v, c.s); !ok || got != c.want {
+			t.Errorf("texMulDecimal(%d, %q) = %d, %v; want %d", c.v, c.s, got, ok, c.want)
+		}
+	}
+	// "16383" is the largest integer part TeX accepts; the rest are not decimals.
+	if got, ok := texMulDecimal(1, "16383"); !ok || got != 16383 {
+		t.Errorf("texMulDecimal(1, 16383) = %d, %v", got, ok)
+	}
+	for _, s := range []string{"1e3", "", ".", "16384", "99999999999999999999", "1.2.3", "-1", "a"} {
+		if _, ok := texMulDecimal(1, s); ok {
+			t.Errorf("texMulDecimal accepted %q", s)
 		}
 	}
 }

@@ -6,15 +6,15 @@ import "testing"
 // single-spaced reference.
 func TestSetspaceCommands(t *testing.T) {
 	base := 12 * unity
-	stretch := func(f float64) int { return int(float64(base)*f + 0.5) }
 	cases := []struct {
 		src  string
 		want int
 	}{
 		// \onehalfspacing / \doublespacing use setspace's own size-dependent factors
 		// (1.25 / 1.667 at the 10pt default \@ptsize), not a flat 1.5 / 2.0.
-		{`\doublespacing`, stretch(1.667)},
-		{`\onehalfspacing`, stretch(1.25)},
+		// TeX products (round_decimals, then xn_over_d), in scaled points.
+		{`\doublespacing`, 1310988},
+		{`\onehalfspacing`, 983040},
 		{`\singlespacing`, base},
 		{`\setstretch{1.25}`, base * 5 / 4},
 		{`\linespread{3}`, 3 * base},
@@ -39,12 +39,12 @@ func TestSetspaceSizeDependent(t *testing.T) {
 	cases := []struct {
 		opt     string
 		ptsize  int
-		oneHalf float64
-		double  float64
+		oneHalf int // TeX-exact products of the 10pt reference (scaled points)
+		double  int
 	}{
-		{"10pt", 0, 1.25, 1.667},
-		{"11pt", 1, 1.213, 1.618},
-		{"12pt", 2, 1.241, 1.655},
+		{"10pt", 0, 983040, 1310988},
+		{"11pt", 1, 1081132, 1442103},
+		{"12pt", 2, 1179285, 1572699},
 	}
 	for _, c := range cases {
 		e := New()
@@ -54,18 +54,17 @@ func TestSetspaceSizeDependent(t *testing.T) {
 		if got := e.ptsizeCode(); got != c.ptsize {
 			t.Errorf("%s: ptsizeCode = %d, want %d", c.opt, got, c.ptsize)
 		}
-		base := e.baseBaselineskip
 		if _, err := e.Run(`\onehalfspacing`); err != nil {
 			t.Fatalf("%s onehalf: %v", c.opt, err)
 		}
-		if want := int(float64(base)*c.oneHalf + 0.5); e.baselineskip != want {
-			t.Errorf("%s \\onehalfspacing → %d, want %d", c.opt, e.baselineskip, want)
+		if e.baselineskip != c.oneHalf {
+			t.Errorf("%s \\onehalfspacing → %d, want %d", c.opt, e.baselineskip, c.oneHalf)
 		}
 		if _, err := e.Run(`\doublespacing`); err != nil {
 			t.Fatalf("%s double: %v", c.opt, err)
 		}
-		if want := int(float64(base)*c.double + 0.5); e.baselineskip != want {
-			t.Errorf("%s \\doublespacing → %d, want %d", c.opt, e.baselineskip, want)
+		if e.baselineskip != c.double {
+			t.Errorf("%s \\doublespacing → %d, want %d", c.opt, e.baselineskip, c.double)
 		}
 	}
 }
