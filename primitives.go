@@ -2957,6 +2957,14 @@ func (e *Engine) loadStomach() {
 	// page placement. It is registered unconditionally but reached only when the substrate
 	// (loaded only under the flag) redefines \@float to call it.
 	e.prim("gotex@floatbegin", func(e *Engine) { e.doFloatBegin() })
+	// \gotex@floatbarriernode is what placeins' \FloatBarrier becomes once the package is
+	// loaded (packages.go): it marks the barrier in the main vertical list for
+	// pagesWithFloats, and only there (never inside a \vbox or minipage).
+	e.prim("gotex@floatbarriernode", func(e *Engine) {
+		if floatsEnabled() && e.internalVertical == 0 {
+			e.contribute(floatBarrierNode{})
+		}
+	})
 	e.loadBoxCmds()
 }
 

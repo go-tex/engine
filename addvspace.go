@@ -96,6 +96,11 @@ func (e *Engine) lastGlueIndex() int {
 			n--
 			continue
 		}
+		// \FloatBarrier leaves nothing on the list in LaTeX when it has nothing to flush.
+		if _, ok := e.mvl[n-1].(floatBarrierNode); ok {
+			n--
+			continue
+		}
 		break
 	}
 	if n > 0 {
