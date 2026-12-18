@@ -422,6 +422,23 @@ const maxReruns = 2
 // that is free: the rendered pass can be asked where its own markers fell and
 // the answer compared with what it was handed.
 func compile(src []byte, opt Options) (*Engine, error) {
+	e, err := compileRun(src, opt)
+	if err == nil {
+		// Only the pass that is rendered speaks: the auxiliary pass and the reruns
+		// lay out another document (a table of contents still empty), and printing
+		// them all gave the reference's 63 goal lines against 2194 here.
+		// The pages are broken on demand, many times over; one pagination of the
+		// returned engine, on an empty buffer, is the trace.
+		if pageTracing() {
+			e.pageTraceBuf = nil
+			e.Pages()
+			flushPageTrace(e)
+		}
+	}
+	return e, err
+}
+
+func compileRun(src []byte, opt Options) (*Engine, error) {
 	src = []byte(normalizeEOL(string(src))) // tolerate a CRLF document (e.g. from Windows)
 	latex := isLaTeX(src)
 	if latex && needsTwoPass(src) {

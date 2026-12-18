@@ -5,6 +5,7 @@ package engine
 
 import (
 	"fmt"
+	"io"
 	"os"
 	"strings"
 )
@@ -65,12 +66,21 @@ func (p *pageSoFar) printTotals() string {
 	return s
 }
 
-func tracePageGoal(goal, maxDepth int) {
-	fmt.Fprintf(os.Stderr, "%%%% goal height=%s, max depth=%s\n", printScaled(goal), printScaled(maxDepth))
+// flushPageTrace writes the engine's buffered trace to stderr, once.
+func flushPageTrace(e *Engine) {
+	if e == nil || e.pageTraceBuf == nil {
+		return
+	}
+	fmt.Fprint(os.Stderr, e.pageTraceBuf.String())
+	e.pageTraceBuf = nil
+}
+
+func tracePageGoal(w io.Writer, goal, maxDepth int) {
+	fmt.Fprintf(w, "%%%% goal height=%s, max depth=%s\n", printScaled(goal), printScaled(maxDepth))
 }
 
 // tracePageBreak prints tex.web §1005's line. cost is c; best says c<=least_page_cost.
-func tracePageBreak(p pageSoFar, goal int, b float64, pen int, c float64, best bool) {
+func tracePageBreak(w io.Writer, p pageSoFar, goal int, b float64, pen int, c float64, best bool) {
 	bs, cs := "*", "*"
 	if b < awfulBad {
 		bs = fmt.Sprintf("%d", int(b))
@@ -82,5 +92,5 @@ func tracePageBreak(p pageSoFar, goal int, b float64, pen int, c float64, best b
 	if best {
 		mark = "#"
 	}
-	fmt.Fprintf(os.Stderr, "%% t=%s g=%s b=%s p=%d c=%s%s\n", p.printTotals(), printScaled(goal), bs, pen, cs, mark)
+	fmt.Fprintf(w, "%% t=%s g=%s b=%s p=%d c=%s%s\n", p.printTotals(), printScaled(goal), bs, pen, cs, mark)
 }
