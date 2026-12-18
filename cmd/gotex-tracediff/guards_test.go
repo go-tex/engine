@@ -137,19 +137,19 @@ func TestParseRefusesAnOverlongLine(t *testing.T) {
 
 func TestRunReportsErrors(t *testing.T) {
 	var out, errb bytes.Buffer
-	if c := run([]string{"--bogus"}, &out, &errb); c != 2 || strings.Contains(errb.String(), "usage: gotex-tracediff") ||
+	if c := execute([]string{"--bogus"}, &out, &errb); c != 2 || strings.Contains(errb.String(), "usage: gotex-tracediff") ||
 		!strings.Contains(errb.String(), "bogus") {
 		t.Errorf("bad flag: exit %d, stderr %q", c, errb.String())
 	}
 	for _, args := range [][]string{nil, {"a", "b", "c"}} {
 		errb.Reset()
-		if c := run(args, &out, &errb); c != 2 || !strings.Contains(errb.String(), "usage:") {
+		if c := execute(args, &out, &errb); c != 2 || !strings.Contains(errb.String(), "usage:") {
 			t.Errorf("args %v: exit %d, stderr %q", args, c, errb.String())
 		}
 	}
 
 	errb.Reset()
-	if c := run([]string{"testdata/missing.log", "testdata/ref.log"}, &out, &errb); c != 2 || !strings.Contains(errb.String(), "open testdata/missing.log") {
+	if c := execute([]string{"testdata/missing.log", "testdata/ref.log"}, &out, &errb); c != 2 || !strings.Contains(errb.String(), "open testdata/missing.log") {
 		t.Errorf("missing: exit %d, stderr %q", c, errb.String())
 	}
 
@@ -158,7 +158,7 @@ func TestRunReportsErrors(t *testing.T) {
 		t.Fatal(err)
 	}
 	errb.Reset()
-	if c := run([]string{"testdata/ref.log", big}, &out, &errb); c != 2 || !strings.Contains(errb.String(), big+":") {
+	if c := execute([]string{"testdata/ref.log", big}, &out, &errb); c != 2 || !strings.Contains(errb.String(), big+":") {
 		t.Errorf("overlong: exit %d, stderr %q", c, errb.String())
 	}
 }

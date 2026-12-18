@@ -111,20 +111,20 @@ func TestDiffParagraphs(t *testing.T) {
 
 func TestRunExitCodes(t *testing.T) {
 	var out, errb bytes.Buffer
-	if c := run([]string{"testdata/ref.log", "testdata/ours.log"}, &out, &errb); c != 1 {
+	if c := execute([]string{"testdata/ref.log", "testdata/ours.log"}, &out, &errb); c != 1 {
 		t.Fatalf("exit = %d, want 1\n%s%s", c, out.String(), errb.String())
 	}
 	if !strings.Contains(out.String(), "page 1: first divergence at breakpoint 2 (t)") {
 		t.Errorf("output:\n%s", out.String())
 	}
 	out.Reset()
-	if c := run([]string{"testdata/ref.log", "testdata/ref.log"}, &out, &errb); c != 0 || !strings.Contains(out.String(), "no divergence") {
+	if c := execute([]string{"testdata/ref.log", "testdata/ref.log"}, &out, &errb); c != 0 || !strings.Contains(out.String(), "no divergence") {
 		t.Fatalf("exit = %d\n%s", c, out.String())
 	}
-	if c := run([]string{"testdata/missing.log", "testdata/ref.log"}, &out, &errb); c != 2 {
+	if c := execute([]string{"testdata/missing.log", "testdata/ref.log"}, &out, &errb); c != 2 {
 		t.Fatalf("missing file: exit = %d, want 2", c)
 	}
-	if c := run([]string{"one"}, &out, &errb); c != 2 {
+	if c := execute([]string{"one"}, &out, &errb); c != 2 {
 		t.Fatalf("usage: exit = %d, want 2", c)
 	}
 }
