@@ -104,11 +104,9 @@ func (e *Engine) emitStructure(ev StructureEvent) {
 }
 
 // flushStructure hands the buffered events of this engine — the one compile
-// returns — to its sink, once.
+// returns — to its sink, once. With a nil sink the buffer is always empty:
+// emitStructure refuses first.
 func (e *Engine) flushStructure() {
-	if e.structure == nil {
-		return
-	}
 	for _, ev := range e.structureEvents {
 		e.structure.Structure(ev)
 	}
@@ -117,11 +115,9 @@ func (e *Engine) flushStructure() {
 
 // emitTOCStructure raises the event for a contents-list entry just recorded by
 // \@tocentry or \addcontentsline: a heading for the "toc" list, a caption for
-// the figure and table lists.
+// the figure and table lists. It builds the event without allocating, so the
+// nil-sink refusal is emitStructure's alone.
 func (e *Engine) emitTOCStructure(en tocEntry) {
-	if e.structure == nil {
-		return
-	}
 	if en.kind == "toc" {
 		e.emitStructure(StructureEvent{Kind: StructHeading, Level: en.level, Number: en.number, Text: en.plainTitle})
 		return

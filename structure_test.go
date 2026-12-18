@@ -88,6 +88,7 @@ func TestStructureNilSinkAllocatesNothing(t *testing.T) {
 	if n := testing.AllocsPerRun(1000, func() {
 		e.emitCiteStructure(keys)
 		e.emitTOCStructure(en)
+		e.emitStructure(StructureEvent{Kind: StructHeading, Text: "direct"})
 	}); n != 0 {
 		t.Errorf("nil sink: %v allocations per run, want 0", n)
 	}
