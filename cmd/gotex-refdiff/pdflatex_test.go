@@ -2,8 +2,10 @@ package main
 
 import (
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -50,12 +52,19 @@ func TestRunPdflatex(t *testing.T) {
 	}
 
 	t.Setenv("REFDIFF_FAKE_PDFLATEX", "fail")
-	if err := runPdflatex(os.Args[0], time.Minute, tex, filepath.Join(t.TempDir(), "x.pdf")); err == nil {
-		t.Fatal("no PDF produced must be an error")
+	err := runPdflatex(os.Args[0], time.Minute, tex, filepath.Join(t.TempDir(), "x.pdf"))
+	if err == nil || !strings.Contains(err.Error(), "produced no PDF") {
+		t.Fatalf("no PDF produced must be reported as such, got %v", err)
+	}
+
+	// The job directory is made beside the output: none there, no job.
+	err = runPdflatex(os.Args[0], time.Minute, tex, filepath.Join(t.TempDir(), "absent", "z.pdf"))
+	if !errors.Is(err, fs.ErrNotExist) || strings.Contains(err.Error(), "produced no PDF") {
+		t.Fatalf("an output directory that cannot hold a job dir must fail before pdflatex runs, got %v", err)
 	}
 
 	t.Setenv("REFDIFF_FAKE_PDFLATEX", "sleep")
-	err := runPdflatex(os.Args[0], 200*time.Millisecond, tex, filepath.Join(t.TempDir(), "y.pdf"))
+	err = runPdflatex(os.Args[0], 200*time.Millisecond, tex, filepath.Join(t.TempDir(), "y.pdf"))
 	if !errors.Is(err, errTimedOut) {
 		t.Fatalf("a run past its budget must be errTimedOut, got %v", err)
 	}
@@ -70,6 +79,26 @@ func TestSaveRef(t *testing.T) {
 	}
 	if b, err := os.ReadFile(filepath.Join(dir, "p1.pdf")); err != nil || string(b) != "PDF" {
 		t.Fatalf("reference not kept: %q, %v", b, err)
+	}
+	// The store directory cannot be made (its parent is a file).
+	blocker := filepath.Join(t.TempDir(), "file")
+	if err := os.WriteFile(blocker, []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var pe *fs.PathError
+	err := saveRef(inner, filepath.Join(blocker, "refs"), "p3")("t.tex", out)
+	if !errors.As(err, &pe) || pe.Op != "mkdir" {
+		t.Fatalf("an unmakeable store directory must fail at mkdir, got %v", err)
+	}
+	// The compile claims success but left no file to keep.
+	absent := filepath.Join(t.TempDir(), "never.pdf")
+	noop := func(_, _ string) error { return nil }
+	err = saveRef(noop, dir, "p4")("t.tex", absent)
+	if !errors.As(err, &pe) || pe.Op != "open" {
+		t.Fatalf("a missing reference must fail at open, got %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "p4.pdf")); err == nil {
+		t.Fatal("a missing reference must not leave an empty stored file")
 	}
 	boom := errors.New("boom")
 	failing := func(_, _ string) error { return boom }

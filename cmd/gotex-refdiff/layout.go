@@ -619,9 +619,7 @@ func (p layoutPipeline) precomputed(id string) string {
 		return ""
 	}
 	f := p.refFor(id)
-	if f == "" {
-		return ""
-	}
+	// An empty name fails the Stat below, so it needs no guard of its own.
 	if fi, err := os.Stat(f); err != nil || fi.IsDir() {
 		return ""
 	}

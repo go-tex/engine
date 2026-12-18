@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 )
 
@@ -17,6 +18,52 @@ func TestRefLookup(t *testing.T) {
 	}
 	if got := refLookup("", "/d")("p"); got != filepath.Join("/d", "p.pdf") {
 		t.Fatalf("-ref-dir lookup = %q", got)
+	}
+}
+
+// TestPrecomputedGuards asserts each answer of precomputed, and that an unset
+// lookup is answered without being called.
+func TestPrecomputedGuards(t *testing.T) {
+	func() {
+		defer func() {
+			if r := recover(); r != nil {
+				t.Fatalf("a nil lookup must answer \"\", it panicked: %v", r)
+			}
+		}()
+		if got := (layoutPipeline{}).precomputed("p"); got != "" {
+			t.Fatalf("nil lookup = %q, want \"\"", got)
+		}
+	}()
+	dir := t.TempDir()
+	file := filepath.Join(dir, "a.pdf")
+	if err := os.WriteFile(file, []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for name, tc := range map[string]struct{ ret, want string }{
+		"empty name":  {"", ""},
+		"missing":     {filepath.Join(dir, "none.pdf"), ""},
+		"directory":   {dir, ""},
+		"regular pdf": {file, file},
+	} {
+		p := layoutPipeline{refFor: func(string) string { return tc.ret }}
+		if got := p.precomputed("p"); got != tc.want {
+			t.Errorf("%s: precomputed = %q, want %q", name, got, tc.want)
+		}
+	}
+}
+
+// TestAnnotateUnreadablePDF: a PDF that cannot be opened leaves the layout as it
+// was, and must not crash.
+func TestAnnotateUnreadablePDF(t *testing.T) {
+	defer func() {
+		if r := recover(); r != nil {
+			t.Fatalf("an unreadable PDF must be skipped, annotatePDF panicked: %v", r)
+		}
+	}()
+	var pl pdfLayout
+	annotatePDF(&pl, filepath.Join(t.TempDir(), "absent.pdf"))
+	if !reflect.DeepEqual(pl, pdfLayout{}) {
+		t.Fatalf("an unreadable PDF must leave the layout un-annotated, got %+v", pl)
 	}
 }
 
