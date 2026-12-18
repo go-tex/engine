@@ -19,38 +19,83 @@
 // gotex emits the page trace (GOTEX_TRACEPAGES=1, in TeX's own format). It does
 // not yet emit the paragraph trace, because the line breaker is the external
 // go-typeset/linebreak module; paragraphs are compared whenever both logs hold
-// them, and reported as "ours has none" otherwise (use -pages to silence it).
+// them, and reported as "ours has none" otherwise (use --pages to silence it).
 //
 // Exit status: 0 no divergence, 1 a divergence, 2 a log could not be read.
 package main
 
 import (
-	"flag"
+	"errors"
 	"fmt"
 	"io"
 	"os"
+
+	"github.com/spf13/cobra"
 )
 
 var osExit = os.Exit
 
 func main() { osExit(run(os.Args[1:], os.Stdout, os.Stderr)) }
 
+// exitError carries the process status out of RunE.
+type exitError struct{ code int }
+
+func (e exitError) Error() string { return fmt.Sprintf("exit status %d", e.code) }
+
+const usageLine = "usage: gotex-tracediff [--pages|--paragraphs] [--all] <ref.log> <ours.log>"
+
+// run drives RootCmd and returns the exit status: 0 identical, 1 a divergence,
+// 2 a usage or read error.
 func run(args []string, stdout, stderr io.Writer) int {
-	fs := flag.NewFlagSet("gotex-tracediff", flag.ContinueOnError)
-	fs.SetOutput(stderr)
-	pagesOnly := fs.Bool("pages", false, "compare the \\tracingpages decisions only")
-	parasOnly := fs.Bool("paragraphs", false, "compare the \\tracingparagraphs decisions only")
-	all := fs.Bool("all", false, "report every divergence, not only the first")
-	if err := fs.Parse(args); err != nil {
+	cmd := RootCmd()
+	cmd.SetArgs(args)
+	cmd.SetOut(stdout)
+	cmd.SetErr(stderr)
+	err := cmd.Execute()
+	var ee exitError
+	switch {
+	case err == nil:
+		return 0
+	case errors.As(err, &ee):
+		return ee.code
+	default:
+		fmt.Fprintf(stderr, "gotex-tracediff: %v\n", err)
 		return 2
 	}
-	if fs.NArg() != 2 {
-		fmt.Fprintln(stderr, "usage: gotex-tracediff [-pages|-paragraphs] [-all] <ref.log> <ours.log>")
-		return 2
+}
+
+// RootCmd builds the command; tests drive it with SetArgs/SetOut/SetErr.
+func RootCmd() *cobra.Command {
+	var pagesOnly, parasOnly, all bool
+	cmd := &cobra.Command{
+		Use:           "gotex-tracediff [flags] <ref.log> <ours.log>",
+		Short:         "name the page or paragraph decision where gotex and pdflatex part company",
+		SilenceUsage:  true,
+		SilenceErrors: true,
+		Args: func(_ *cobra.Command, args []string) error {
+			if len(args) != 2 {
+				return errors.New(usageLine)
+			}
+			return nil
+		},
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if c := diffLogs(cmd.OutOrStdout(), cmd.ErrOrStderr(), args, pagesOnly, parasOnly, all); c != 0 {
+				return exitError{c}
+			}
+			return nil
+		},
 	}
+	f := cmd.Flags()
+	f.BoolVar(&pagesOnly, "pages", false, "compare the \\tracingpages decisions only")
+	f.BoolVar(&parasOnly, "paragraphs", false, "compare the \\tracingparagraphs decisions only")
+	f.BoolVar(&all, "all", false, "report every divergence, not only the first")
+	return cmd
+}
+
+func diffLogs(stdout, stderr io.Writer, files []string, pagesOnly, parasOnly, all bool) int {
 	var tr [2]*Trace
 	for i := 0; i < 2; i++ {
-		f, err := os.Open(fs.Arg(i))
+		f, err := os.Open(files[i])
 		if err != nil {
 			fmt.Fprintln(stderr, err)
 			return 2
@@ -58,15 +103,15 @@ func run(args []string, stdout, stderr io.Writer) int {
 		tr[i], err = Parse(f)
 		f.Close()
 		if err != nil {
-			fmt.Fprintf(stderr, "%s: %v\n", fs.Arg(i), err)
+			fmt.Fprintf(stderr, "%s: %v\n", files[i], err)
 			return 2
 		}
 	}
 	var divs []Divergence
-	if !*parasOnly {
+	if !parasOnly {
 		divs = append(divs, DiffPages(tr[0].Pages, tr[1].Pages)...)
 	}
-	if !*pagesOnly {
+	if !pagesOnly {
 		divs = append(divs, DiffParagraphs(tr[0].Paragraphs, tr[1].Paragraphs)...)
 	}
 	fmt.Fprintf(stdout, "ref: %d page(s), %d paragraph(s); ours: %d page(s), %d paragraph(s)\n",
@@ -76,7 +121,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 0
 	}
 	shown := divs
-	if !*all {
+	if !all {
 		// the first of each kind: the earliest page and the earliest paragraph
 		shown = nil
 		seen := map[string]bool{}

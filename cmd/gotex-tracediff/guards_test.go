@@ -137,7 +137,7 @@ func TestParseRefusesAnOverlongLine(t *testing.T) {
 
 func TestRunReportsErrors(t *testing.T) {
 	var out, errb bytes.Buffer
-	if c := run([]string{"-bogus"}, &out, &errb); c != 2 || strings.Contains(errb.String(), "usage: gotex-tracediff") ||
+	if c := run([]string{"--bogus"}, &out, &errb); c != 2 || strings.Contains(errb.String(), "usage: gotex-tracediff") ||
 		!strings.Contains(errb.String(), "bogus") {
 		t.Errorf("bad flag: exit %d, stderr %q", c, errb.String())
 	}
