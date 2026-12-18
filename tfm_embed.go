@@ -6,6 +6,7 @@ package engine
 import (
 	"embed"
 	"fmt"
+	"io/fs"
 	"sync"
 
 	"github.com/go-tex/tfm"
@@ -46,18 +47,30 @@ func tfmPath(name string) string {
 // embedded file was read, so it holds at most one entry per embedded TFM
 // (a fixed set), whatever a document asks for.
 func loadTFM(name string) (*tfm.Font, error) {
-	data, err := tfmFS.ReadFile(tfmPath(name))
-	if err != nil {
-		return nil, fmt.Errorf("engine: no embedded TFM %q", name)
-	}
 	tfmCacheMu.Lock()
 	e, ok := tfmCache[name]
-	if !ok {
-		e = &tfmEntry{}
-		tfmCache[name] = e
-	}
 	tfmCacheMu.Unlock()
-	e.once.Do(func() { e.font, e.err = parseTFM(name, data) })
+	if !ok {
+		// A miss: Stat (no copy of the file) decides whether the name is
+		// embedded before it may enter the cache.
+		if _, err := fs.Stat(tfmFS, tfmPath(name)); err != nil {
+			return nil, fmt.Errorf("engine: no embedded TFM %q", name)
+		}
+		tfmCacheMu.Lock()
+		if e, ok = tfmCache[name]; !ok {
+			e = &tfmEntry{}
+			tfmCache[name] = e
+		}
+		tfmCacheMu.Unlock()
+	}
+	e.once.Do(func() {
+		data, err := tfmFS.ReadFile(tfmPath(name))
+		if err != nil {
+			e.err = fmt.Errorf("engine: no embedded TFM %q", name)
+			return
+		}
+		e.font, e.err = parseTFM(name, data)
+	})
 	return e.font, e.err
 }
 

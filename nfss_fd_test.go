@@ -150,14 +150,17 @@ func nfssGoldenFile() string {
 	return nfssGoldenPath
 }
 
-// regenNFSSGolden asks pdflatex which TFM each row loads and writes the
-// golden file: one line per row, "enc fam ser shp pt<TAB>\fontname".
+// regenNFSSGolden asks pdflatex which TFM each row loads and at what size, and
+// writes the golden file: one line per row, "enc fam ser shp pt<TAB>\fontname
+// <TAB>sp". sp is the size of the loaded font as pdfTeX holds it
+// (\pdffontsize, scanned back by TeX with \number\dimexpr, tex.web §448
+// scan_dimen). The engine's rounding is never used to build the oracle.
 func regenNFSSGolden(t *testing.T, bin string, rows []nfssRow) {
 	t.Helper()
 	var doc strings.Builder
 	doc.WriteString("\\documentclass{article}\\begin{document}\n\\makeatletter\\scrollmode\n")
 	for _, r := range rows {
-		fmt.Fprintf(&doc, "\\normalfont\\fontencoding{%s}\\fontfamily{%s}\\fontseries{%s}\\fontshape{%s}\\fontsize{%s}{12}\\selectfont\\typeout{ROW:\\fontname\\font}\n",
+		fmt.Fprintf(&doc, "\\normalfont\\fontencoding{%s}\\fontfamily{%s}\\fontseries{%s}\\fontshape{%s}\\fontsize{%s}{12}\\selectfont\\typeout{ROW:\\fontname\\font|\\number\\dimexpr\\pdffontsize\\font\\relax}\n",
 			r.enc, r.fam, r.ser, r.shp, r.pt)
 	}
 	doc.WriteString("\\end{document}\n")
@@ -183,7 +186,11 @@ func regenNFSSGolden(t *testing.T, bin string, rows []nfssRow) {
 	}
 	var out strings.Builder
 	for i, r := range rows {
-		fmt.Fprintf(&out, "%s %s %s %s %s\t%s\n", r.enc, r.fam, r.ser, r.shp, r.pt, got[i])
+		name, sp, ok := strings.Cut(got[i], "|")
+		if !ok {
+			t.Fatalf("row %d: no size in %q", i, got[i])
+		}
+		fmt.Fprintf(&out, "%s %s %s %s %s\t%s\t%s\n", r.enc, r.fam, r.ser, r.shp, r.pt, name, sp)
 	}
 	dest := nfssGoldenFile()
 	if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
@@ -194,18 +201,19 @@ func regenNFSSGolden(t *testing.T, bin string, rows []nfssRow) {
 	}
 }
 
-// pdflatexFont reads "\fontname": "name" at the design size, "name at Xpt"
-// otherwise. at is in sp, or -1 for the design size.
-func pdflatexFont(s string) (name string, at int64, err error) {
-	name, rest, cut := strings.Cut(s, " at ")
-	if !cut {
-		return name, -1, nil
+// pdflatexFont reads a golden answer: the \fontname ("name", or "name at Xpt")
+// and TeX's own sp for the at size, 0 for the design size. It returns the file
+// name and the size in sp, or -1 for the design size.
+func pdflatexFont(fontname, sp string) (name string, at int64, err error) {
+	name, _, _ = strings.Cut(fontname, " at ")
+	at, err = strconv.ParseInt(sp, 10, 64)
+	if err != nil || at < 0 {
+		return "", 0, fmt.Errorf("bad sp %q", sp)
 	}
-	v, err := strconv.ParseFloat(strings.TrimSuffix(rest, "pt"), 64)
-	if err != nil {
-		return "", 0, err
+	if at == 0 {
+		at = -1
 	}
-	return name, nfssSp(v), nil
+	return name, at, nil
 }
 
 // TestNFSSAgainstPdflatex compares every selection with what pdflatex loaded,
@@ -240,11 +248,12 @@ func TestNFSSAgainstPdflatex(t *testing.T) {
 func nfssGoldenProblems(rows []nfssRow, lines []string, sel func(nfssEncoding, string, string, string, float64) (nfssFont, bool)) ([]string, error) {
 	var out []string
 	for i, r := range rows {
-		key, want, _ := strings.Cut(lines[i], "\t")
-		if key != fmt.Sprintf("%s %s %s %s %s", r.enc, r.fam, r.ser, r.shp, r.pt) {
-			return nil, fmt.Errorf("golden row %d is %q, not %v", i, key, r)
+		cols := strings.Split(lines[i], "\t")
+		if len(cols) != 3 || cols[0] != fmt.Sprintf("%s %s %s %s %s", r.enc, r.fam, r.ser, r.shp, r.pt) {
+			return nil, fmt.Errorf("golden row %d is %q, not %v", i, lines[i], r)
 		}
-		wantName, wantAt, err := pdflatexFont(want)
+		want := cols[1] + " [" + cols[2] + " sp]"
+		wantName, wantAt, err := pdflatexFont(cols[1], cols[2])
 		if err != nil {
 			return nil, fmt.Errorf("golden row %d: %v", i, err)
 		}
@@ -279,7 +288,7 @@ func nfssGoldenProblems(rows []nfssRow, lines []string, sel func(nfssEncoding, s
 // ignores the size, and one that picks another file each produce problems.
 func TestNFSSOracleCanFail(t *testing.T) {
 	rows := nfssRows()
-	data, err := os.ReadFile(nfssGoldenPath)
+	data, err := os.ReadFile(nfssGoldenFile())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -304,16 +313,60 @@ func TestNFSSOracleCanFail(t *testing.T) {
 	if p, err := nfssGoldenProblems(rows, lines, nfssSelect); err != nil || len(p) != 0 {
 		t.Errorf("the real selector: %d problems, %v", len(p), err)
 	}
-	for _, s := range []string{"ec-lmr10", "cmr10 at 10.95pt", "cmr12 at 5.5pt"} {
-		if n, _, err := pdflatexFont(s); err != nil || n == "" {
-			t.Errorf("pdflatexFont(%q) = %q, %v", s, n, err)
+	if n, at, err := pdflatexFont("cmr12 at 5.5pt", "360448"); err != nil || n != "cmr12" || at != 360448 {
+		t.Errorf("pdflatexFont at: %q %d %v", n, at, err)
+	}
+	if n, at, err := pdflatexFont("ec-lmr10", "0"); err != nil || n != "ec-lmr10" || at != -1 {
+		t.Errorf("pdflatexFont design size: %q %d %v", n, at, err)
+	}
+	for _, sp := range []string{"x", "-5", ""} {
+		if _, _, err := pdflatexFont("cmr10", sp); err == nil {
+			t.Errorf("sp %q parsed", sp)
 		}
 	}
-	if _, _, err := pdflatexFont("cmr10 at xpt"); err == nil {
-		t.Error("a malformed size parsed")
+}
+
+// The golden holds TeX's own sp, so a wrong conversion in the engine shows:
+// these sizes have a fraction above one half of an sp, where floor and round
+// differ (20.74pt = 1359216.64 sp).
+func TestNFSSGoldenHoldsTeXsp(t *testing.T) {
+	data, err := os.ReadFile(nfssGoldenFile())
+	if err != nil {
+		t.Fatal(err)
 	}
-	if _, at, _ := pdflatexFont("cmr10 at 10.95pt"); at != 717619 {
-		t.Errorf("10.95pt = %d sp, want 717619", at)
+	found := 0
+	for _, ln := range strings.Split(string(data), "\n") {
+		if strings.HasPrefix(ln, "OT1 cmr m n 20.74\t") {
+			found++
+			if !strings.HasSuffix(ln, "\t1359217") {
+				t.Errorf("golden %q: TeX rounds 20.74pt to 1359217 sp", ln)
+			}
+		}
+	}
+	if found != 1 {
+		t.Errorf("found %d golden rows for OT1 cmr m n 20.74", found)
+	}
+}
+
+// tex.web §1259: an at size of 2048pt or more, or one that rounds to 0 sp, is
+// "Improper `at' size". The bounds are exact in sp.
+func TestNFSSRefusesImproperAtSizes(t *testing.T) {
+	for _, c := range []struct {
+		pt float64
+		ok bool
+	}{
+		{2048, false},
+		{2047.99999, true}, // 134217727.35 sp rounds to 2^27-1
+		{(1<<27 - 0.5) / 65536, false},
+		{(1<<27 - 0.6) / 65536, true},
+		{0.5 / 65536, true}, // rounds to 1 sp
+		{0.4 / 65536, false},
+		{0, false},
+		{-1, false},
+	} {
+		if _, ok := nfssSelect(nfssT1, "lmr", "m", "n", c.pt); ok != c.ok {
+			t.Errorf("size %v: selected %v, want %v", c.pt, ok, c.ok)
+		}
 	}
 }
 
@@ -343,6 +396,17 @@ func TestLoadTFMCacheIsBounded(t *testing.T) {
 	tfmCacheMu.Unlock()
 	if after != before {
 		t.Errorf("cache grew from %d to %d on missing names", before, after)
+	}
+}
+
+// A cached loadTFM copies nothing: embed.FS.ReadFile allocates the whole file
+// on every call (13 KB, 3 allocs), which the cache lookup must come before.
+func TestLoadTFMCachedHitAllocatesNothing(t *testing.T) {
+	if _, err := loadTFM("cmr10"); err != nil {
+		t.Fatal(err)
+	}
+	if n := testing.AllocsPerRun(100, func() { _, _ = loadTFM("cmr10") }); n != 0 {
+		t.Errorf("a cached loadTFM allocates %v times, want 0", n)
 	}
 }
 

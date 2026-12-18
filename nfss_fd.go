@@ -347,9 +347,12 @@ func (f nfssFont) AtPt() float64 { return float64(f.AtSp) / 65536 }
 // ok is false when the shape is declared nowhere, where LaTeX would fall back to
 // its default font with a warning.
 func nfssSelect(enc nfssEncoding, family, series, shape string, pt float64) (nfssFont, bool) {
-	// NaN and Inf convert to int64 differently on arm64 and amd64, so they are
-	// refused here, with every size TeX cannot hold (0 < size < maxdimen).
-	if math.IsNaN(pt) || math.IsInf(pt, 0) || pt <= 0 || pt >= float64(nfssMaxDim)/65536 {
+	// tex.web §1259 refuses an at size s with s <= 0 or s >= 2^27 sp (2048pt)
+	// ("Improper `at' size"), s being the size rounded to sp. That is, on the
+	// unrounded v = pt*65536 (Round is half away from zero): v < 0.5 or
+	// v >= 2^27-0.5. Written as one negated test, NaN and Inf fail it too; they
+	// convert to int64 differently on arm64 and amd64, so they never get there.
+	if v := pt * 65536; !(v >= 0.5 && v < float64(1<<27)-0.5) {
 		return nfssFont{}, false
 	}
 	return nfssSelectDepth(enc, family+"/"+series+"/"+shape, nfssSp(pt), 0)
