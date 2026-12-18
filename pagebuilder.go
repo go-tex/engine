@@ -234,6 +234,7 @@ func (e *Engine) pagesPlain() []*boxNode {
 // paginateSingleList splits one vertical list into single-column pages using the
 // cost-based breaker, numbering them from pageOffset+1.
 func (e *Engine) paginateSingleList(list []node, pageOffset int) []*boxNode {
+	neutraliseBarriers(list)
 	var pages []*boxNode
 	// Whatsits from slices that held no box. TeX keeps them on the contribution
 	// list rather than shipping a page for them; see pageIsUnshippable.

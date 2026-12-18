@@ -547,6 +547,7 @@ func (e *Engine) startOneColumn() {
 // its own column mode and concatenates the pages (continuous numbering). Regions are
 // page-aligned because both commands \clearpage.
 func (e *Engine) pagesByRegion() []*boxNode {
+	neutraliseBarriers(e.mvl)
 	regs := e.colRegions
 	if regs[0].at > 0 { // material before the first switch is one-column
 		regs = append([]colRegion{{at: 0, cols: 1, colW: e.fullWidth()}}, regs...)
