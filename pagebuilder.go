@@ -369,6 +369,9 @@ func (e *Engine) findPageBreak(list []node, start int) int {
 	sawFootnote := false
 	best := -1
 	least := math.Inf(1)
+	if pageTracing() {
+		tracePageGoal(vsize, maxDepth)
+	}
 	for i := start; i < len(list); i++ {
 		if ok, pen := legalPageBreak(list, i, start); ok {
 			// ⛔⛔ THE BADNESS IS COMPUTED FIRST, EVEN FOR A FORCED BREAK, because
@@ -394,6 +397,20 @@ func (e *Engine) findPageBreak(list []node, start int) int {
 			// (go-tex/engine#695)
 			b := page.badnessOf(vsize)
 			forced := pen <= -10000
+			if pageTracing() {
+				tc := float64(awfulBad) // §1005: c is awful_bad when b is
+				if b < awfulBad {
+					switch {
+					case forced:
+						tc = float64(pen)
+					case b < infBad:
+						tc = b + float64(pen)
+					default:
+						tc = deplorable
+					}
+				}
+				tracePageBreak(page, vsize, b, pen, tc, tc < awfulBad && tc <= least)
+			}
 			// ⛔ awful_bad, not +Inf: tex.web:19556-19560 compares b against
 			// awful_bad as a NUMBER, and :19572 fires the page when the cost reaches
 			// it. A page whose excess exceeds its own shrink is beyond saving; one
@@ -500,6 +517,14 @@ func (e *Engine) findPageBreak(list []node, start int) int {
 	final := page
 	final.total += final.depth
 	final.depth = 0
+	if pageTracing() {
+		fb := final.badnessOf(vsize)
+		fc := float64(awfulBad)
+		if fb < awfulBad {
+			fc = -10000
+		}
+		tracePageBreak(final, vsize, fb, -10000, fc, fc < awfulBad && fc <= least)
+	}
 	if best >= 0 && final.badnessOf(vsize) >= 0x3FFFFFFF {
 		return best
 	}

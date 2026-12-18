@@ -1,0 +1,2 @@
+go test fuzz v1
+string("@firstpass\n@ via @@0 b=* p=0 d=*\n@@1: line 1.2- t=1 -> @@0\n%% goal height=1.0, max depth=2.0\n% t=1 g=1 b=0 p=0 c=0#\n")
