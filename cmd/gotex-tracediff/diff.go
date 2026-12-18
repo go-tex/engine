@@ -170,11 +170,6 @@ func diffParagraph(idx int, a, b Paragraph) (Divergence, bool) {
 				return d, true
 			}
 		}
-		if cx, cy := chosen(pa), chosen(pb); cx != cy {
-			d.Where = "@" + pa.Name + ", chosen path"
-			d.Ref, d.Ours = cx, cy
-			return d, true
-		}
 	}
 	return Divergence{}, false
 }
@@ -207,50 +202,4 @@ func breakStr(b Break) string {
 		parts = append(parts, n.String())
 	}
 	return strings.Join(parts, "\n         ")
-}
-
-// chosen follows -> links back from the cheapest node created at the pass's
-// last break, and renders the line breaks as `line.fit/t` triples.
-func chosen(p Pass) string {
-	if len(p.Breaks) == 0 {
-		return ""
-	}
-	last := p.Breaks[len(p.Breaks)-1]
-	if len(last.Nodes) == 0 {
-		return "(no feasible final break)"
-	}
-	best := last.Nodes[0]
-	for _, n := range last.Nodes[1:] {
-		if n.T < best.T {
-			best = n
-		}
-	}
-	bySerial := map[int]Node{}
-	for _, b := range p.Breaks {
-		for _, n := range b.Nodes {
-			bySerial[n.Serial] = n
-		}
-	}
-	var path []string
-	n, seen := best, map[int]bool{}
-	for {
-		h := ""
-		if n.Hyphen {
-			h = "-"
-		}
-		path = append(path, fmt.Sprintf("%d.%d%s/t=%d", n.Line, n.Fit, h, n.T))
-		if n.Prev == 0 || seen[n.Serial] {
-			break
-		}
-		seen[n.Serial] = true
-		m, ok := bySerial[n.Prev]
-		if !ok {
-			break
-		}
-		n = m
-	}
-	for i, j := 0, len(path)-1; i < j; i, j = i+1, j-1 {
-		path[i], path[j] = path[j], path[i]
-	}
-	return strings.Join(path, " ")
 }
