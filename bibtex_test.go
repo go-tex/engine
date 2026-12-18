@@ -582,6 +582,33 @@ Text citing \cite{lamport} and \cite{knuth}.
 	}
 }
 
+// BibTeX selects its entries from the \citation lines of the whole document, so a
+// \cite made AFTER \bibliography (here in an appendix) still lists its entry, and
+// numbers it. pdflatex+bibtex on this document prints [1] Knuth and [2] Lamport.
+// Selecting from the cites seen so far printed Knuth only and left Lamport "[?]".
+func TestBibliographyListsCitesMadeAfterIt(t *testing.T) {
+	base := writeBib(t)
+	src := []byte(`\documentclass{article}
+\begin{document}
+Text citing \cite{knuth}.
+\bibliographystyle{plain}
+\bibliography{` + base + `}
+\appendix
+Late \cite{lamport}.
+\end{document}`)
+	e, err := compile(src, Options{})
+	if err != nil {
+		t.Fatalf("compile: %v", err)
+	}
+	if e.labels["knuth"] != "1" || e.labels["lamport"] != "2" {
+		t.Fatalf("numbers = %q/%q, want 1/2", e.labels["knuth"], e.labels["lamport"])
+	}
+	text := mvlText(e.mvl)
+	if !strings.Contains(text, "LeslieLamport") {
+		t.Errorf("the entry cited after \\bibliography is missing: %q", text)
+	}
+}
+
 // natbib's .bbl boilerplate probes for the url package with
 // "\ifx\csname urlstyle\endcsname\relax" and, when it finds \urlstyle, defines
 // \doi as "doi: \begingroup \urlstyle{rm}\Url" — one \begingroup per \doi that
