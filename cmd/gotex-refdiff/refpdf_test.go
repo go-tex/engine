@@ -3,7 +3,6 @@ package main
 import (
 	"os"
 	"path/filepath"
-	"reflect"
 	"testing"
 )
 
@@ -62,8 +61,12 @@ func TestAnnotateUnreadablePDF(t *testing.T) {
 	}()
 	var pl pdfLayout
 	annotatePDF(&pl, filepath.Join(t.TempDir(), "absent.pdf"))
-	if !reflect.DeepEqual(pl, pdfLayout{}) {
+	if len(pl.pages) != 0 || len(pl.words) != 0 || len(pl.graphics) != 0 {
 		t.Fatalf("an unreadable PDF must leave the layout un-annotated, got %+v", pl)
+	}
+	// ...but the failure is recorded, not swallowed: graphics and fonts are unread.
+	if len(pl.readErrs) != 1 || !pl.gfxUnread || !pl.fontsUnread {
+		t.Fatalf("the open error must be surfaced and mark fonts and graphics unread, got %+v", pl)
 	}
 }
 

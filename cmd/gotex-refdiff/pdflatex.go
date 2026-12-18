@@ -45,6 +45,17 @@ func runPdflatex(bin string, timeout time.Duration, texPath, outPDF string) erro
 	return os.Rename(produced, outPDF)
 }
 
+// keepRef is the compileRef for a paper of a run that keeps its references in
+// dir: pdflatex's output is saved there, but any other engine's (the tectonic
+// fallback) is not, so the directory never holds a PDF that a later run would
+// read back as a pdflatex reference.
+func keepRef(pipe layoutPipeline, dir, id string) func(texPath, outPDF string) error {
+	if pipe.refName != "pdflatex" {
+		return pipe.compileRef
+	}
+	return saveRef(pipe.compileRef, dir, id)
+}
+
 // saveRef returns a compileRef that runs inner and then stores the produced
 // reference as <dir>/<id>.pdf, so the next run (and every later A/B pair) reads
 // the same pdflatex reference instead of recompiling it.

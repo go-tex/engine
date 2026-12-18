@@ -146,6 +146,13 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	sample := samplePapers(papers, *n, *seed)
+	// One PDF is the reference for EVERY paper of the run, so it only makes sense
+	// for a single paper: with several, all but one would be scored against the
+	// wrong document.
+	if *refPDFFlag != "" && len(sample) != 1 {
+		fmt.Fprintf(stderr, "gotex-refdiff: -ref-pdf needs exactly one paper (-n 1 or a one-line -list); %d were sampled\n", len(sample))
+		return 2
+	}
 	fmt.Fprintf(stderr, "gotex-refdiff: sampling %d of %d papers (seed %d)…\n", len(sample), len(papers), *seed)
 
 	work, err := os.MkdirTemp("", "gotex-refdiff-")
@@ -187,7 +194,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 			p := pipe
 			if *refDir != "" && *refPDFFlag == "" {
 				// A reference compiled now is kept in -ref-dir for the next run.
-				p.compileRef = saveRef(pipe.compileRef, *refDir, id)
+				p.compileRef = keepRef(pipe, *refDir, id)
 			}
 			results = append(results, analyzeLayout(dir, id, filepath.Join(work, id), p))
 		}

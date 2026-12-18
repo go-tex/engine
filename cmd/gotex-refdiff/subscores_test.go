@@ -44,9 +44,16 @@ func near(a, b float64) bool { return math.Abs(a-b) < 1e-9 }
 
 func TestSubscoresIdentical(t *testing.T) {
 	s := subsOf(subDoc(), nil, nil)
-	for _, c := range categories {
+	// subDoc has no caption, no float and no graphic: placement and graphics have
+	// nothing to measure and are n/a, not a perfect 1.
+	for _, c := range []string{"content", "geometry", "style"} {
 		if !near(s.value(c), 1) {
 			t.Errorf("%s = %v, want 1 for identical documents", c, s.value(c))
+		}
+	}
+	for _, c := range []string{"placement", "graphics"} {
+		if s.measured(c) {
+			t.Errorf("%s = %v, want n/a (no evidence)", c, s.value(c))
 		}
 	}
 	if len(s.first) != 0 {
@@ -54,10 +61,17 @@ func TestSubscoresIdentical(t *testing.T) {
 	}
 }
 
-// onlyMoved asserts that exactly the named category dropped below 1.
+// onlyMoved asserts that exactly the named category dropped below 1 (a category
+// that was not measured did not move either).
 func onlyMoved(t *testing.T, s subScores, cat string) {
 	t.Helper()
+	if !s.measured(cat) {
+		t.Errorf("%s was not measured, want a value below 1", cat)
+	}
 	for _, c := range categories {
+		if !s.measured(c) {
+			continue
+		}
 		v := s.value(c)
 		if c == cat && v >= 1-1e-9 {
 			t.Errorf("%s = %v, want < 1", c, v)
@@ -139,7 +153,7 @@ func TestSubscoreGraphicsOnly(t *testing.T) {
 func TestSubscoreStyleOnly(t *testing.T) {
 	got := cloneDoc(subDoc())
 	for i := 30; i < 40; i++ {
-		got[i].font = "LMRoman10"
+		got[i].font = "LMMono10-Regular" // a different family, not just another name
 	}
 	s := subsOf(got, nil, nil)
 	onlyMoved(t, s, "style")

@@ -46,15 +46,17 @@ func TestPageGraphicsBoxes(t *testing.T) {
 		t.Fatal(err)
 	}
 	gs, err := PageGraphics(doc, 1)
-	if err != nil {
-		t.Fatal(err)
+	// /Zz is not among the page's resources: the graphics found are returned, with
+	// an error that says the list is partial (it used to be skipped uncounted).
+	if err == nil || !strings.Contains(err.Error(), "could not be resolved") {
+		t.Fatalf("an unresolved XObject must be reported, got err = %v", err)
 	}
 	want := []Graphic{
 		{X0: 10, Y0: 20, X1: 60, Y1: 50, Kind: "image"},
 		{X0: 100, Y0: 40, X1: 120, Y1: 80, Kind: "form"},
 	}
 	if len(gs) != len(want) {
-		t.Fatalf("got %d graphics %+v, want %d (an unknown XObject name must be skipped)", len(gs), gs, len(want))
+		t.Fatalf("got %d graphics %+v, want %d (the resolved ones come back with the error)", len(gs), gs, len(want))
 	}
 	for i := range want {
 		if gs[i] != want[i] {

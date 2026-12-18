@@ -85,7 +85,9 @@ type subScores struct {
 
 	bodyPairs, floatPairs, stylePairs int
 	refGfx, gotGfx                    int
-	refCaps, gotCaps                  int
+	// gfxMoved counts graphics matched on a different page than the reference's.
+	gfxMoved         int
+	refCaps, gotCaps int
 	// first maps a category name to the anchor at which it first became non-zero
 	// ("" when it never did).
 	first map[string]string
@@ -109,13 +111,25 @@ func (s subScores) value(cat string) float64 {
 	return s.style
 }
 
-// dominant is the category with the lowest fidelity (the biggest loss).
+// measured reports whether a category has evidence behind it. A category that
+// was not measured is NaN and takes part in neither the dominant pick nor any
+// corpus mean.
+func (s subScores) measured(cat string) bool { return !math.IsNaN(s.value(cat)) }
+
+// dominant is the measured category with the lowest fidelity (the biggest loss).
+// Not-measured categories never win; with none measured it is "n/a".
 func (s subScores) dominant() string {
-	best := categories[0]
-	for _, c := range categories[1:] {
-		if s.value(c) < s.value(best) {
+	best := ""
+	for _, c := range categories {
+		if !s.measured(c) {
+			continue
+		}
+		if best == "" || s.value(c) < s.value(best) {
 			best = c
 		}
+	}
+	if best == "" {
+		return "n/a"
 	}
 	return best
 }
@@ -252,8 +266,12 @@ func fontAt(runs []pdfruns.Run, h float64, w wordBox) (string, float64) {
 	return best.Font, best.Size
 }
 
-// scoreSubs computes the five subscores from the matched pairs.
-func scoreSubs(pairs []alignPair, ref, got []normWord, refPages, gotPages int, refG, gotG []graphic) subScores {
+// scoreSubs computes the five subscores from the matched pairs. A subscore with
+// no evidence behind it is NaN ("not measured", see measured): no body pair for
+// geometry, nothing placed for placement, no pair with a font on both sides for
+// style, no graphic on either side (or gfxUnread, a side's graphics could not be
+// read) for graphics. It is never a 0 or a 1.
+func scoreSubs(pairs []alignPair, ref, got []normWord, refPages, gotPages int, refG, gotG []graphic, gfxUnread bool) subScores {
 	s := subScores{first: map[string]string{}}
 	mark := func(cat, label string) {
 		if _, ok := s.first[cat]; !ok {
@@ -313,7 +331,7 @@ func scoreSubs(pairs []alignPair, ref, got []normWord, refPages, gotPages int, r
 		}
 		if r.font != "" && g.font != "" {
 			s.stylePairs++
-			if r.font == g.font && math.Abs(r.size-g.size) <= styleSizeTol*math.Max(r.size, g.size) {
+			if fontKey(r.font) == fontKey(g.font) && math.Abs(r.size-g.size) <= styleSizeTol*math.Max(r.size, g.size) {
 				styleAgree++
 			} else {
 				mark("style", label)
@@ -322,6 +340,7 @@ func scoreSubs(pairs []alignPair, ref, got []normWord, refPages, gotPages int, r
 	}
 	s.bodyPairs, s.floatPairs = len(bodyRes), len(floatRes)
 
+	s.geometry = math.NaN() // no body pair: not measured
 	if len(bodyRes) > 0 {
 		_, p95 := medianP95(bodyRes)
 		pageTerm := 1.0
@@ -345,6 +364,9 @@ func scoreSubs(pairs []alignPair, ref, got []normWord, refPages, gotPages int, r
 		capAgree = math.Min(float64(s.refCaps), float64(s.gotCaps)) / mx
 	}
 	s.placement = capAgree
+	if s.refCaps+s.gotCaps == 0 && len(floatRes) == 0 {
+		s.placement = math.NaN() // no caption, no float word: nothing was placed
+	}
 	if len(floatRes) > 0 {
 		var sum float64
 		for _, r := range floatRes {
@@ -355,10 +377,16 @@ func scoreSubs(pairs []alignPair, ref, got []normWord, refPages, gotPages int, r
 	if s.refCaps != s.gotCaps {
 		mark("placement", "caption count")
 	}
+	s.style = math.NaN()
 	if s.stylePairs > 0 {
 		s.style = float64(styleAgree) / float64(s.stylePairs)
 	}
-	s.graphics = scoreGraphics(refG, gotG, &s, mark)
+	s.graphics = math.NaN()
+	if !gfxUnread {
+		s.graphics = scoreGraphics(refG, gotG, &s, mark)
+	} else {
+		s.refGfx, s.gotGfx = len(refG), len(gotG)
+	}
 	return s
 }
 
@@ -388,43 +416,45 @@ func scoreGraphics(refG, gotG []graphic, s *subScores, mark func(cat, label stri
 	refG, gotG = keep(refG), keep(gotG)
 	s.refGfx, s.gotGfx = len(refG), len(gotG)
 	if len(refG)+len(gotG) == 0 {
-		return 1
-	}
-	maxPage := 0
-	for _, g := range refG {
-		maxPage = max(maxPage, g.page)
-	}
-	for _, g := range gotG {
-		maxPage = max(maxPage, g.page)
+		return math.NaN() // nothing to compare: not measured, not agreement
 	}
 	near := func(a, b float64) bool { return math.Abs(a-b) <= gfxSizeTol*math.Max(a, b) }
+	same := func(x, y graphic) bool {
+		return near(x.x1-x.x0, y.x1-y.x0) && near(x.y1-x.y0, y.y1-y.y0)
+	}
+	// Two passes: a graphic first pairs with one of the same size on its own page,
+	// then the leftovers pair across pages. A figure that floated to the next page
+	// in one engine is therefore still the same figure (the Dice score is not zeroed
+	// for every later page by a one-page shift); the shift is reported as moved.
+	usedR, usedG := make([]bool, len(refG)), make([]bool, len(gotG))
 	matched := 0
-	for pg := 0; pg <= maxPage; pg++ {
-		var a, b []graphic
-		for _, g := range refG {
-			if g.page == pg {
-				a = append(a, g)
+	for pass := 0; pass < 2; pass++ {
+		for i, x := range refG {
+			if usedR[i] {
+				continue
 			}
-		}
-		for _, g := range gotG {
-			if g.page == pg {
-				b = append(b, g)
-			}
-		}
-		used := make([]bool, len(b))
-		m := 0
-		for _, x := range a {
-			for j, y := range b {
-				if !used[j] && near(x.x1-x.x0, y.x1-y.x0) && near(x.y1-x.y0, y.y1-y.y0) {
-					used[j] = true
-					m++
-					break
+			for j, y := range gotG {
+				if usedG[j] || !same(x, y) || (pass == 0 && x.page != y.page) {
+					continue
 				}
+				usedR[i], usedG[j] = true, true
+				matched++
+				if pass == 1 {
+					s.gfxMoved++
+					mark("graphics", fmt.Sprintf("page %d (moved to page %d)", x.page+1, y.page+1))
+				}
+				break
 			}
 		}
-		matched += m
-		if m != len(a) || m != len(b) {
-			mark("graphics", fmt.Sprintf("page %d", pg+1))
+	}
+	for i, x := range refG {
+		if !usedR[i] {
+			mark("graphics", fmt.Sprintf("page %d", x.page+1))
+		}
+	}
+	for j, y := range gotG {
+		if !usedG[j] {
+			mark("graphics", fmt.Sprintf("page %d", y.page+1))
 		}
 	}
 	return 2 * float64(matched) / float64(len(refG)+len(gotG))

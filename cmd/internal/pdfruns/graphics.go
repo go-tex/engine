@@ -45,6 +45,7 @@ func PageGraphics(doc *reader.Document, page int) ([]Graphic, error) {
 	ctm := identity
 	var stack []matrix
 	var out []Graphic
+	unresolved := 0
 	for _, op := range ops {
 		switch op.Operator {
 		case "q":
@@ -62,10 +63,12 @@ func PageGraphics(doc *reader.Document, page int) ([]Graphic, error) {
 		case "Do":
 			n, ok := reader.ToName(firstOperand(op.Operands))
 			if !ok || xobjs == nil {
+				unresolved++
 				continue
 			}
 			s, ok := reader.ToStream(resolve(doc, xobjs[n]))
 			if !ok {
+				unresolved++
 				continue
 			}
 			sub, _ := reader.ToName(resolve(doc, s.Dict["Subtype"]))
@@ -76,6 +79,11 @@ func PageGraphics(doc *reader.Document, page int) ([]Graphic, error) {
 				out = append(out, formBox(doc, s, ctm))
 			}
 		}
+	}
+	if unresolved > 0 {
+		// The graphics found are returned with the error: they are real, but the
+		// page paints XObjects that could not be read, so the list is partial.
+		return out, fmt.Errorf("page %d: %d XObject(s) painted by Do could not be resolved", page, unresolved)
 	}
 	return out, nil
 }

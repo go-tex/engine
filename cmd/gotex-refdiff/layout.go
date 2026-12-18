@@ -89,6 +89,14 @@ type pdfLayout struct {
 	words []wordBox
 	// graphics are the page's image/form XObjects, set by annotate.
 	graphics []graphic
+	// readErrs lists what annotatePDF could not read: the PDF itself, a page's
+	// fonts, or a page's graphics (including an XObject that could not be
+	// resolved). Style and graphics are "not measured" (n/a) when the side that
+	// carries them was not fully read, never agreement and never loss.
+	readErrs []string
+	// fontsUnread and gfxUnread are set when the font runs, respectively the
+	// graphics, of at least one page could not be read.
+	fontsUnread, gfxUnread bool
 }
 
 // normWord is a masked, content-normalised word reduced to the two page-relative
@@ -360,9 +368,15 @@ func scoreLayout(ref, got []normWord, refPages, gotPages int) layoutScore {
 // scoreLayoutFull is scoreLayout plus the per-category subscores, aligning the
 // two streams once. The combined score is bit-for-bit scoreLayout's.
 func scoreLayoutFull(ref, got []normWord, refPages, gotPages int, refG, gotG []graphic) layoutScore {
+	return scoreLayoutRead(ref, got, refPages, gotPages, refG, gotG, false)
+}
+
+// scoreLayoutRead is scoreLayoutFull for sides whose graphics may not have been
+// read in full (gfxUnread): graphics is then not measured.
+func scoreLayoutRead(ref, got []normWord, refPages, gotPages int, refG, gotG []graphic, gfxUnread bool) layoutScore {
 	pairs := plausiblePairs(alignWords(ref, got), ref, got)
 	s := scoreFromPairs(pairs, ref, got, refPages, gotPages)
-	s.sub = scoreSubs(pairs, ref, got, refPages, gotPages, refG, gotG)
+	s.sub = scoreSubs(pairs, ref, got, refPages, gotPages, refG, gotG, gfxUnread)
 	return s
 }
 
@@ -469,6 +483,10 @@ type layoutResult struct {
 	status string
 	score  layoutScore
 	diag   string
+	// refEngine names the reference the paper was scored against.
+	refEngine string
+	// readErrs lists what could not be read from either PDF (see pdfLayout).
+	readErrs []string
 }
 
 // analyzeLayout runs the full per-paper layout pipeline: resolve the top-level
@@ -532,8 +550,15 @@ func analyzeLayout(dir, id, workDir string, pipe layoutPipeline) layoutResult {
 		res.score.refPages = len(refX.layout.pages)
 		return res
 	}
-	res.score = scoreLayoutFull(refWords, gotWords, len(refX.layout.pages), len(gotX.layout.pages),
-		refX.layout.graphics, gotX.layout.graphics)
+	res.score = scoreLayoutRead(refWords, gotWords, len(refX.layout.pages), len(gotX.layout.pages),
+		refX.layout.graphics, gotX.layout.graphics, refX.layout.gfxUnread || gotX.layout.gfxUnread)
+	for _, e := range refX.layout.readErrs {
+		res.readErrs = append(res.readErrs, "reference: "+e)
+	}
+	for _, e := range gotX.layout.readErrs {
+		res.readErrs = append(res.readErrs, "gotex: "+e)
+	}
+	res.refEngine = pipe.refEngineFor(id)
 	res.status = statusOK
 	return res
 }
@@ -611,6 +636,21 @@ type layoutPipeline struct {
 	// refFor, when set, names a precomputed reference PDF for a paper id ("" =
 	// none). Set from -ref-pdf / -ref-dir.
 	refFor func(id string) string
+	// refName names the engine compileRef runs ("pdflatex" or "tectonic"), so a
+	// report says what its numbers are against.
+	refName string
+}
+
+// refEngineFor names the reference behind a paper's numbers: a precomputed PDF
+// (supplied by the operator, pdflatex by contract) or the compiling engine.
+func (p layoutPipeline) refEngineFor(id string) string {
+	if p.precomputed(id) != "" {
+		return "precomputed PDF"
+	}
+	if p.refName == "" {
+		return "unspecified"
+	}
+	return p.refName
 }
 
 // precomputed returns the existing precomputed reference PDF for id, or "".
@@ -657,14 +697,17 @@ func realLayoutPipeline(gotexBin string, timeout time.Duration) layoutPipeline {
 	compileRef := func(texPath, outPDF string) error {
 		return runTectonic(tectonic, timeout, texPath, outPDF)
 	}
+	refName := "tectonic"
 	// pdflatex (TeX Live) is the reference engine; tectonic stays the fallback
 	// for a machine that has none.
 	if bin, err := exec.LookPath("pdflatex"); err == nil {
+		refName = "pdflatex"
 		compileRef = func(texPath, outPDF string) error {
 			return runPdflatex(bin, timeout, texPath, outPDF)
 		}
 	}
 	return layoutPipeline{
+		refName:    refName,
 		compileRef: compileRef,
 		compileGot: func(texPath, outPDF string) error {
 			return runCmd(timeout, gotexBin, "-lenient", "-o", outPDF, texPath)
@@ -702,6 +745,8 @@ func extractLayout(run func(time.Duration, string) ([]byte, error), timeout time
 func annotatePDF(pl *pdfLayout, pdf string) {
 	doc, err := pdfruns.OpenFile(pdf)
 	if err != nil {
+		pl.readErrs = append(pl.readErrs, err.Error())
+		pl.fontsUnread, pl.gfxUnread = true, true
 		return
 	}
 	n := doc.PageCount()
@@ -710,10 +755,16 @@ func annotatePDF(pl *pdfLayout, pdf string) {
 	for p := 1; p <= n; p++ {
 		if r, err := pdfruns.PageRuns(doc, p); err == nil {
 			runs[p-1] = r
+		} else {
+			pl.readErrs = append(pl.readErrs, err.Error())
+			pl.fontsUnread = true
 		}
-		if g, err := pdfruns.PageGraphics(doc, p); err == nil {
-			gfx[p-1] = g
+		g, err := pdfruns.PageGraphics(doc, p)
+		if err != nil {
+			pl.readErrs = append(pl.readErrs, err.Error())
+			pl.gfxUnread = true
 		}
+		gfx[p-1] = g // partial on an unresolved XObject, nil on a decode failure
 	}
 	annotate(pl, runs, gfx)
 }
