@@ -4,6 +4,8 @@
 package pdfruns
 
 import (
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"testing"
@@ -11,8 +13,9 @@ import (
 
 func TestOpenFile(t *testing.T) {
 	dir := t.TempDir()
-	if d, err := OpenFile(filepath.Join(dir, "missing.pdf")); err == nil {
-		t.Errorf("a missing file opened: %v", d)
+	// The read error itself comes back, not a parse error about empty input.
+	if d, err := OpenFile(filepath.Join(dir, "missing.pdf")); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("a missing file: err = %v (doc %v), want fs.ErrNotExist", err, d)
 	}
 	good := filepath.Join(dir, "good.pdf")
 	if err := os.WriteFile(good, xobjPDF(t, "q Q"), 0o644); err != nil {
