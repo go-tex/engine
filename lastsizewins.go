@@ -129,7 +129,7 @@ func stripClassComments(src string) string {
 		// A line holding only blanks is a \par, because every line starts in state N: so it
 		// still is one after a comment that ate the previous line end, and the two newlines a
 		// \par needs here must be written out (the comment's own newline is gone).
-		if afterCut &&strings.TrimSpace(line) == "" {
+		if afterCut && strings.TrimSpace(line) == "" {
 			b.WriteString("\n\n")
 			afterCut = false
 			continue
