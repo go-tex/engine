@@ -170,6 +170,17 @@ func TestStyleComputerModernEqualsLatinModern(t *testing.T) {
 			t.Errorf("fontKey(%s) == fontKey(%s) = %q, want different", p[0], p[1], fontKey(p[0]))
 		}
 	}
+	// Bold applies to a shape-carrying family (slant, caps) but a math face
+	// keeps its key: cmmib is math:italic.
+	if fontKey("CMBXSL10") != fontKey("LMRomanSlant10-Bold") {
+		t.Errorf("slanted bold: %q vs %q", fontKey("CMBXSL10"), fontKey("LMRomanSlant10-Bold"))
+	}
+	if fontKey("LMRomanSlant10-Bold") == fontKey("LMRomanSlant10-Regular") {
+		t.Errorf("a bold slanted face must differ from the regular one")
+	}
+	if fontKey("CMMIB10") != fontKey("LMMathItalic10-Bold") {
+		t.Errorf("bold math italic: %q vs %q", fontKey("CMMIB10"), fontKey("LMMathItalic10-Bold"))
+	}
 	if fontKey("ABCDEF+Times-Roman") != fontKey("Times-Roman") {
 		t.Errorf("a subset tag must not make a different face")
 	}

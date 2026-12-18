@@ -415,9 +415,6 @@ func scoreGraphics(refG, gotG []graphic, s *subScores, mark func(cat, label stri
 	}
 	refG, gotG = keep(refG), keep(gotG)
 	s.refGfx, s.gotGfx = len(refG), len(gotG)
-	if len(refG)+len(gotG) == 0 {
-		return math.NaN() // nothing to compare: not measured, not agreement
-	}
 	near := func(a, b float64) bool { return math.Abs(a-b) <= gfxSizeTol*math.Max(a, b) }
 	same := func(x, y graphic) bool {
 		return near(x.x1-x.x0, y.x1-y.x0) && near(x.y1-x.y0, y.y1-y.y0)
@@ -457,5 +454,6 @@ func scoreGraphics(refG, gotG []graphic, s *subScores, mark func(cat, label stri
 			mark("graphics", fmt.Sprintf("page %d", y.page+1))
 		}
 	}
+	// With no graphic on either side this is 0/0 = NaN: not measured, not agreement.
 	return 2 * float64(matched) / float64(len(refG)+len(gotG))
 }
