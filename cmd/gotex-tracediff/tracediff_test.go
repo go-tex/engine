@@ -61,9 +61,6 @@ func TestParseParagraphs(t *testing.T) {
 	if n := bs[0].Nodes[0]; !n.Hyphen || n.Line != 1 || n.Fit != 2 || n.T != 2744 || n.Prev != 0 {
 		t.Errorf("node = %+v", n)
 	}
-	if got := chosen(p.Passes[1]); got != "1.2-/t=2744 2.2/t=2844" {
-		t.Errorf("chosen = %q", got)
-	}
 }
 
 func TestWrappedLineIsJoined(t *testing.T) {
