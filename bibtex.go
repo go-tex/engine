@@ -489,6 +489,7 @@ func joinNonEmpty(sep string, pieces ...string) string {
 // recordCites marks keys as cited so \bibliography emits them. It is called by
 // \cite, \citep, \citet and \nocite.
 func (e *Engine) recordCites(keys []string) {
+	e.emitCiteStructure(keys) // structure.go
 	if e.citedKeys == nil {
 		e.citedKeys = map[string]bool{}
 	}

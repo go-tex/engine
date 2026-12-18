@@ -451,6 +451,37 @@ selection and at-size scaling, checked against 2220 `\pdffontsize` rows from
 real pdflatex (`testdata/nfss_pdflatex.golden`, compared in CI). Typesetting
 does not use them yet: this is stage 1 of 4, and stages 2-4 wire them in.
 
+## Reading a document's structure
+
+`Options.Structure` takes a `StructureSink`. It receives the document's
+structure **after macro expansion**, as the engine itself sees it: a `\mysec`
+defined as `\section` arrives as a heading, which no regex-level reader of the
+source can promise.
+
+```go
+type outline struct{ evs []engine.StructureEvent }
+
+func (o *outline) Structure(ev engine.StructureEvent) { o.evs = append(o.evs, ev) }
+
+var o outline
+_, err := engine.CompileToPDF(src, engine.Options{Structure: &o})
+```
+
+Three kinds of event arrive, in document order:
+
+- `StructHeading` — `\part` … `\subparagraph` that reach the table of contents
+  (numbered ones, and any `\addcontentsline{toc}`): `Level` (-1 part, 0 chapter,
+  1 section … 5 subparagraph), `Number`, `Text` (the title as plain text).
+- `StructCaption` — a `\caption`: `Float` (`figure`, `table`), `Number`, `Text`.
+- `StructCite` — `\cite` and its natbib/biblatex variants: `Keys`; `Nocite` is
+  set for `\nocite`.
+
+A document with cross-references is compiled in several passes; the events of
+the **final** pass only are delivered, once, after it succeeds. `NewDocument`
+(one pass) delivers them as they happen. A nil sink costs nothing: the hooks
+allocate 0 bytes (`BenchmarkStructureHooks/nil`). Not yet emitted: a starred
+`\section*` without `\addcontentsline`, paragraphs, lists, maths, labels.
+
 ## Compiling a document you did not write
 
 A `.tex` is a program and this package is its interpreter. Lenient mode is

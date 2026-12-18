@@ -94,6 +94,13 @@ type Options struct {
 	// is where LaTeX's own \bibliography looks first, and .aux/.toc/.nav are the
 	// same family. Empty keeps TeX's own default for a nameless job, "texput".
 	JobName string
+
+	// Structure receives the document's structural events — headings, captions,
+	// citations — as the engine ran them, after macro expansion (see
+	// structure.go). The Compile functions deliver the events of the final pass
+	// only, in document order, before they return; an engine built with
+	// NewDocument delivers each as it is raised. nil (the default) exports nothing.
+	Structure StructureSink
 }
 
 func (o Options) size() int {
@@ -115,7 +122,11 @@ func (o Options) margin() float64 {
 // programmatic use when callers want to Run source incrementally before
 // rendering.
 func NewDocument(opt Options) (*Engine, error) {
-	return buildEngine(opt, false)
+	e, err := buildEngine(opt, false)
+	if err == nil {
+		e.structureDirect = true // no passes: the caller drives Run
+	}
+	return e, err
 }
 
 // buildEngine builds an engine with macros and the font family. Fonts are bound
@@ -124,6 +135,7 @@ func buildEngine(opt Options, latex bool) (*Engine, error) {
 	e := New()
 	e.resolve = opt.Resolve
 	e.jobName = opt.JobName
+	e.structure = opt.Structure
 	if opt.NoProgressLimit > 0 {
 		e.tightLimit = opt.NoProgressLimit
 	}
@@ -422,6 +434,17 @@ const maxReruns = 2
 // that is free: the rendered pass can be asked where its own markers fell and
 // the answer compared with what it was handed.
 func compile(src []byte, opt Options) (*Engine, error) {
+	e, err := compilePasses(src, opt)
+	if err == nil {
+		// Every pass raised every structural event; only the returned engine's
+		// reach the sink (structure.go).
+		e.flushStructure()
+	}
+	return e, err
+}
+
+// compilePasses runs the passes compile describes and returns the final engine.
+func compilePasses(src []byte, opt Options) (*Engine, error) {
 	src = []byte(normalizeEOL(string(src))) // tolerate a CRLF document (e.g. from Windows)
 	latex := isLaTeX(src)
 	if latex && needsTwoPass(src) {
