@@ -739,7 +739,7 @@ func (e *Engine) engineDimenParam(t tok, global bool) (get func() int, set func(
 	case "parindent":
 		return func() int { return e.parindent }, func(v int) { e.setEngineDimen(saveParindent, &e.parindent, v, global) }, true
 	case "baselineskip":
-		return func() int { return e.baselineskip }, func(v int) { e.setEngineDimen(saveBaselineskip, &e.baselineskip, v, global) }, true
+		return func() int { return e.baselineskip }, func(v int) { e.setBaselineskipDirect(v, global) }, true
 	case "lineskip":
 		return func() int { return e.lineskip }, func(v int) {
 			e.setEngineDimen(saveLineskip, &e.lineskip, v, global)
@@ -2468,7 +2468,7 @@ func (e *Engine) loadMore() {
 	e.prim("vsize", func(e *Engine) { e.scanEquals(); e.setEngineDimen(saveVsize, &e.vsize, e.scanDimen(), false) })
 	e.prim("baselineskip", func(e *Engine) {
 		e.scanEquals()
-		e.setEngineDimen(saveBaselineskip, &e.baselineskip, e.scanGlue().width, false)
+		e.setBaselineskipDirect(e.scanGlue().width, false)
 	})
 	e.prim("leftskip", func(e *Engine) {
 		e.scanEquals()
