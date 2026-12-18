@@ -230,6 +230,9 @@ func TestNFSSParseRefusals(t *testing.T) {
 			t.Errorf("parseNFSSShape(%q) = nil error", body)
 		}
 	}
+	if _, err := parseNFSSShape(`<5 foo`); err == nil || !strings.Contains(err.Error(), "unterminated") {
+		t.Errorf("unterminated < reported as %v", err)
+	}
 	sh, err := parseNFSSShape(`<-5.5> a <5.5-> b <7>c`)
 	if err != nil || len(sh.groups) != 3 || len(sh.singles) != 1 {
 		t.Errorf("good body: %+v, %v", sh, err)
@@ -279,6 +282,9 @@ func TestNFSSParsedShapeIsCached(t *testing.T) {
 }
 
 func TestLoadTFMRefusals(t *testing.T) {
+	if f, err := parseTFM("junk", []byte("not a tfm")); err == nil || f != nil || !strings.Contains(err.Error(), `"junk"`) {
+		t.Errorf("parseTFM of junk = %v, %v", f, err)
+	}
 	if _, err := loadTFM("no-such-font"); err == nil {
 		t.Error("a missing TFM loaded")
 	}

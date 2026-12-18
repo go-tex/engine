@@ -55,10 +55,16 @@ func loadTFM(name string) (*tfm.Font, error) {
 			e.err = fmt.Errorf("engine: no embedded TFM %q", name)
 			return
 		}
-		e.font, e.err = tfm.Parse(data)
-		if e.err != nil {
-			e.err = fmt.Errorf("engine: TFM %q: %w", name, e.err)
-		}
+		e.font, e.err = parseTFM(name, data)
 	})
 	return e.font, e.err
+}
+
+// parseTFM parses one TFM and names it in the error.
+func parseTFM(name string, data []byte) (*tfm.Font, error) {
+	f, err := tfm.Parse(data)
+	if err != nil {
+		return nil, fmt.Errorf("engine: TFM %q: %w", name, err)
+	}
+	return f, nil
 }

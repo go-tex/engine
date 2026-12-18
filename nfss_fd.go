@@ -354,11 +354,9 @@ func nfssSelectDepth(enc nfssEncoding, fss string, size int64, depth int) (nfssF
 	if depth > 6 {
 		return nfssFont{}, false
 	}
-	sh, prefix, ok := nfssLookup(enc, fss)
-	if !ok {
-		return nfssFont{}, false
-	}
-	_ = prefix
+	// An undeclared shape comes back as the zero shape, which has no group and
+	// no exact size, so it falls out below as "not resolved".
+	sh, _, _ := nfssLookup(enc, fss)
 	if g, ok := sh.match(size); ok {
 		return nfssResolve(enc, g.name, size, false, depth)
 	}
@@ -373,9 +371,7 @@ func nfssSelectDepth(enc nfssEncoding, fss string, size int64, depth int) (nfssF
 			best, bestDist = s, d
 		}
 	}
-	if best < 0 {
-		return nfssFont{}, false
-	}
+	// best is -1 when the body lists no exact size, and no spec matches -1.
 	g, ok := sh.match(best)
 	if !ok {
 		return nfssFont{}, false
