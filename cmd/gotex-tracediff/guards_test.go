@@ -149,7 +149,7 @@ func TestRunReportsErrors(t *testing.T) {
 	}
 
 	errb.Reset()
-	if c := run([]string{"testdata/missing.log", "testdata/ref.log"}, &out, &errb); c != 2 || !strings.Contains(errb.String(), "no such file") {
+	if c := run([]string{"testdata/missing.log", "testdata/ref.log"}, &out, &errb); c != 2 || !strings.Contains(errb.String(), "open testdata/missing.log") {
 		t.Errorf("missing: exit %d, stderr %q", c, errb.String())
 	}
 
