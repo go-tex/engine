@@ -48,6 +48,18 @@ func TestNamedDimenAndGlueParams(t *testing.T) {
 	}
 }
 
+// The LaTeX kernel must leave \maxdepth at latex.ltx:541's 4pt: a \newdimen in the
+// substrate once re-declared it as a fresh 0pt register, and every amsart page
+// trace then printed "max depth=0.0".
+func TestLaTeXKernelKeepsMaxdepth(t *testing.T) {
+	e := New()
+	e.LoadLaTeX()
+	d, ok := e.namedDimen("maxdepth")
+	if !ok || d != ptToSP(4) {
+		t.Errorf("\\maxdepth after LoadLaTeX = %d (ok=%v), want %d (4pt)", d, ok, ptToSP(4))
+	}
+}
+
 // A parameter is scoped by grouping, so a package that sets one inside a group
 // does not leak it — the reason it sets it there.
 func TestNamedParamsAreScoped(t *testing.T) {
