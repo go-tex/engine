@@ -53,7 +53,7 @@ func TestPageGraphicsBoxes(t *testing.T) {
 	}
 	want := []Graphic{
 		{X0: 10, Y0: 20, X1: 60, Y1: 50, Kind: "image", ID: "image:1x1"},
-		// the form's stream is empty: its id is the hash of no bytes (SHA-256 prefix)
+		// a form has no content identity (see Graphic.ID)
 		{X0: 100, Y0: 40, X1: 120, Y1: 80, Kind: "form"},
 	}
 	if len(gs) != len(want) {
@@ -62,6 +62,33 @@ func TestPageGraphicsBoxes(t *testing.T) {
 	for i := range want {
 		if gs[i] != want[i] {
 			t.Errorf("graphic %d = %+v, want %+v", i, gs[i], want[i])
+		}
+	}
+}
+
+// An image whose /Width or /Height cannot be read has NO identity: "image:0x0"
+// would contradict every real image and break the pairing of a figure that is
+// there, where "" is "unknown" and compatible.
+func TestImageWithoutSizeHasNoID(t *testing.T) {
+	for _, tc := range []struct{ name, from, to string }{
+		{"no width", "/Width 1", "/Xidth 1"},
+		{"no height", "/Height 1", "/Xeight 1"},
+	} {
+		b := xobjPDF(t, "q 50 0 0 30 10 20 cm /Im1 Do Q")
+		s := strings.Replace(string(b), tc.from, tc.to, 1) // same length: the xref stays right
+		if s == string(b) {
+			t.Fatalf("%s: the test PDF has no %q", tc.name, tc.from)
+		}
+		doc, err := Open([]byte(s))
+		if err != nil {
+			t.Fatal(err)
+		}
+		gs, err := PageGraphics(doc, 1)
+		if err != nil || len(gs) != 1 {
+			t.Fatalf("%s: got %+v, %v, want one graphic", tc.name, gs, err)
+		}
+		if gs[0].ID != "" {
+			t.Errorf("%s: ID = %q, want empty", tc.name, gs[0].ID)
 		}
 	}
 }
