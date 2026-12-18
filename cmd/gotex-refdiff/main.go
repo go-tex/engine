@@ -34,7 +34,10 @@
 // streams by content, and ranks papers worst-first by a layout-divergence score
 // combining matched-word displacement, page-count agreement, and line-break
 // agreement. It masks the same three known differences, so the score reflects
-// REAL layout divergence. See layout.go. Example:
+// REAL layout divergence. See layout.go. Beside that unchanged combined score,
+// -layout prints five per-category subscores (content, geometry, placement,
+// graphics, style), the dominant category and the first divergence anchor of
+// each paper; see subscores.go. Example:
 //
 //	GOWORK=off go run ./cmd/gotex-refdiff -corpus /path/to/arxiv/work -n 40 -layout
 package main

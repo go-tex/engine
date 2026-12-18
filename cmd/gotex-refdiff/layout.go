@@ -38,6 +38,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/go-tex/engine/cmd/internal/pdfruns"
 )
 
 // footerBand is the fraction of a page's height, measured from the bottom, whose
@@ -67,6 +69,14 @@ type wordBox struct {
 	page                   int
 	xMin, yMin, xMax, yMax float64
 	lineStart              bool
+
+	// Set by annotate (subscores.go) from the PDF's content streams; zero when the
+	// PDF could not be read that far.
+	font     string  // BaseFont of the run that painted the word
+	size     float64 // effective font size of that run, in points
+	float    bool    // caption paragraph or inside a graphic's box
+	capStart bool    // first word of a caption ("Figure 3:")
+	heading  bool    // line start set much larger than the median size
 }
 
 // pageDim is one page's width and height in PDF points.
@@ -77,6 +87,8 @@ type pageDim struct{ w, h float64 }
 type pdfLayout struct {
 	pages []pageDim
 	words []wordBox
+	// graphics are the page's image/form XObjects, set by annotate.
+	graphics []graphic
 }
 
 // normWord is a masked, content-normalised word reduced to the two page-relative
@@ -90,6 +102,11 @@ type normWord struct {
 	hpos      float64
 	vpos      float64
 	lineStart bool
+
+	// Carried from wordBox for the subscores (subscores.go).
+	font                     string
+	size                     float64
+	float, capStart, heading bool
 }
 
 // bboxElemRe matches, in document order, either a <page> open tag (its
@@ -191,6 +208,11 @@ func normalize(pl pdfLayout) []normWord {
 			hpos:      cx / dim.w,
 			vpos:      float64(wb.page) + cy/dim.h,
 			lineStart: wb.lineStart,
+			font:      wb.font,
+			size:      wb.size,
+			float:     wb.float,
+			capStart:  wb.capStart,
+			heading:   wb.heading,
 		})
 	}
 	return out
@@ -311,8 +333,9 @@ type layoutScore struct {
 	p95Disp    float64 // 95th-percentile matched-word displacement (the tail)
 	refPages   int
 	gotPages   int
-	lineAgree  float64 // fraction of matched words that agree on line-start
-	divergence float64 // the single worst-first ranking score
+	lineAgree  float64   // fraction of matched words that agree on line-start
+	divergence float64   // the single worst-first ranking score
+	sub        subScores // per-category subscores, beside the combined score
 }
 
 // scoreLayout aligns the two normalised streams and reduces them to a
@@ -331,7 +354,19 @@ type layoutScore struct {
 // When alignment finds no common words at all the two documents share no
 // comparable layout, which is itself a gross divergence: a full unit is added.
 func scoreLayout(ref, got []normWord, refPages, gotPages int) layoutScore {
+	return scoreFromPairs(plausiblePairs(alignWords(ref, got), ref, got), ref, got, refPages, gotPages)
+}
+
+// scoreLayoutFull is scoreLayout plus the per-category subscores, aligning the
+// two streams once. The combined score is bit-for-bit scoreLayout's.
+func scoreLayoutFull(ref, got []normWord, refPages, gotPages int, refG, gotG []graphic) layoutScore {
 	pairs := plausiblePairs(alignWords(ref, got), ref, got)
+	s := scoreFromPairs(pairs, ref, got, refPages, gotPages)
+	s.sub = scoreSubs(pairs, ref, got, refPages, gotPages, refG, gotG)
+	return s
+}
+
+func scoreFromPairs(pairs []alignPair, ref, got []normWord, refPages, gotPages int) layoutScore {
 	disp := displacements(pairs, ref, got)
 	med, p95 := medianP95(disp)
 	agree := lineBreakAgreement(pairs, ref, got)
@@ -493,7 +528,8 @@ func analyzeLayout(dir, id, workDir string, pipe layoutPipeline) layoutResult {
 		res.score.refPages = len(refX.layout.pages)
 		return res
 	}
-	res.score = scoreLayout(refWords, gotWords, len(refX.layout.pages), len(gotX.layout.pages))
+	res.score = scoreLayoutFull(refWords, gotWords, len(refX.layout.pages), len(gotX.layout.pages),
+		refX.layout.graphics, gotX.layout.graphics)
 	res.status = statusOK
 	return res
 }
@@ -532,6 +568,7 @@ func reportLayout(results []layoutResult, w io.Writer) {
 	if len(scored) > 0 {
 		fmt.Fprintf(w, "\nmean divergence over scored papers: %.3f\n", sum/float64(len(scored)))
 	}
+	reportSubscores(scored, w)
 	if len(unscored) > 0 {
 		fmt.Fprintf(w, "\nnot scored (no ground truth, no top-level .tex, a failed extractor, or a compile that ran out of time):\n")
 		for _, r := range unscored {
@@ -613,7 +650,36 @@ func extractLayout(run func(time.Duration, string) ([]byte, error), timeout time
 	if err != nil {
 		return layoutExtraction{nonTrivial: nonTrivial, toolErr: true}
 	}
-	return layoutExtraction{layout: parseBBox(out), nonTrivial: nonTrivial}
+	pl := parseBBox(out)
+	annotatePDF(&pl, pdf)
+	return layoutExtraction{layout: pl, nonTrivial: nonTrivial}
+}
+
+// annotatePDF reads the PDF's content streams with go-pdfkit (via pdfruns: no
+// poppler, no new dependency) and annotates pl with fonts, sizes, floats and
+// graphics. A PDF that cannot be read that far leaves pl un-annotated, which the
+// subscores read as "no evidence", never as agreement.
+func annotatePDF(pl *pdfLayout, pdf string) {
+	b, err := os.ReadFile(pdf)
+	if err != nil {
+		return
+	}
+	doc, err := pdfruns.Open(b)
+	if err != nil {
+		return
+	}
+	n := doc.PageCount()
+	runs := make([][]pdfruns.Run, n)
+	gfx := make([][]pdfruns.Graphic, n)
+	for p := 1; p <= n; p++ {
+		if r, err := pdfruns.PageRuns(doc, p); err == nil {
+			runs[p-1] = r
+		}
+		if g, err := pdfruns.PageGraphics(doc, p); err == nil {
+			gfx[p-1] = g
+		}
+	}
+	annotate(pl, runs, gfx)
 }
 
 // foldToken normalises one extracted bbox word to its comparable content form,
