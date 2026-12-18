@@ -52,7 +52,8 @@ func TestPageGraphicsBoxes(t *testing.T) {
 		t.Fatalf("an unresolved XObject must be reported, got err = %v", err)
 	}
 	want := []Graphic{
-		{X0: 10, Y0: 20, X1: 60, Y1: 50, Kind: "image"},
+		{X0: 10, Y0: 20, X1: 60, Y1: 50, Kind: "image", ID: "image:1x1"},
+		// the form's stream is empty: its id is the hash of no bytes (SHA-256 prefix)
 		{X0: 100, Y0: 40, X1: 120, Y1: 80, Kind: "form"},
 	}
 	if len(gs) != len(want) {
@@ -77,8 +78,8 @@ func TestPageGraphicsMirroredAndRotated(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []Graphic{
-		{X0: 10, Y0: 20, X1: 60, Y1: 50, Kind: "image"},
-		{X0: 80, Y0: 10, X1: 100, Y1: 50, Kind: "image"},
+		{X0: 10, Y0: 20, X1: 60, Y1: 50, Kind: "image", ID: "image:1x1"},
+		{X0: 80, Y0: 10, X1: 100, Y1: 50, Kind: "image", ID: "image:1x1"},
 	}
 	if len(gs) != len(want) {
 		t.Fatalf("got %+v, want %+v", gs, want)
