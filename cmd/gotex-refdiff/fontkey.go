@@ -116,10 +116,7 @@ var lmSpecial = map[string]string{
 // "-Oblique", "-BoldItalic", "-BoldOblique" suffix gives the series and shape.
 func lmKey(rest string) (string, bool) {
 	stem, style, _ := strings.Cut(rest, "-")
-	stem = trimDigits(stem)
-	if stem == "" {
-		return "", false
-	}
+	stem = trimDigits(stem) // an empty stem is in no table below and falls out at the end
 	if strings.HasPrefix(stem, "math") {
 		switch stem {
 		case "mathitalic":
