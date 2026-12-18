@@ -162,6 +162,13 @@ func (e *Engine) loadTeXParams() {
 		// moves no box. It is set anyway because leaving it at 0 is a trap for whoever
 		// implements vpack's depth cap — the day that lands, a default of 0 would clamp
 		// every \vbox to depth zero and move the excess into its height, silently.
+		// \maxdepth starts at 4pt in LaTeX (latex.ltx:541, `\maxdepth=4pt`);
+		// size*.clo then overrides it with .5\topskip. A class the engine
+		// supplies itself (amsart) never runs a .clo, and read 0pt against the
+		// reference's 4.0pt in \tracingpages' goal line.
+		if name == "maxdepth" {
+			e.storeDimen(e.allocDim, ptToSP(4))
+		}
 		if name == "splitmaxdepth" || name == "boxmaxdepth" {
 			e.storeDimen(e.allocDim, maxDimenSP)
 		}

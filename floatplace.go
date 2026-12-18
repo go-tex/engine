@@ -697,7 +697,7 @@ func (e *Engine) pagesWithFloats() []*boxNode {
 			pageVsize = textMin
 		}
 		e.vsize = pageVsize
-		end := e.findPageBreak(text, start)
+		end := e.findPageBreakT(text, start, false)
 		e.vsize = savedVsize
 
 		// A float written INSIDE this page is a candidate for this page's own top.
@@ -797,7 +797,7 @@ func (e *Engine) pagesWithFloats() []*boxNode {
 					trial = append(trial, sep, af.f.box, sep)
 					trial = append(trial, text[at:]...)
 					e.vsize = pageVsize
-					trialEnd = e.findPageBreak(trial, start)
+					trialEnd = e.findPageBreakT(trial, start, false)
 					e.vsize = savedVsize
 				}
 				if roomOK && trialEnd > at+1 {
@@ -897,7 +897,7 @@ func (e *Engine) pagesWithFloats() []*boxNode {
 						pageVsize = textMin
 					}
 					e.vsize = pageVsize
-					end = e.findPageBreak(text, start) // less room now: the text stops earlier
+					end = e.findPageBreakT(text, start, false) // less room now: the text stops earlier
 					e.vsize = savedVsize
 					continue
 				}
@@ -945,13 +945,21 @@ func (e *Engine) pagesWithFloats() []*boxNode {
 							pageVsize = textMin
 						}
 						e.vsize = pageVsize
-						end = e.findPageBreak(text, start)
+						end = e.findPageBreakT(text, start, false)
 						e.vsize = savedVsize
 						continue
 					}
 				}
 			}
 			deferred = append(deferred, af)
+		}
+		// The break decided above is the COMMITTED one: print it once, with the room
+		// the page really has (tex.web §987 goal, §1005 per-breakpoint line). The
+		// trials and retries above searched with the trace off.
+		if pageTracing() {
+			e.vsize = pageVsize
+			e.findPageBreakT(text, start, true)
+			e.vsize = savedVsize
 		}
 		pageText := trimPageEnd(text[start:end])
 

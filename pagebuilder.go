@@ -3,7 +3,11 @@
 
 package engine
 
-import "math"
+import (
+	"io"
+	"math"
+	"strings"
+)
 
 // This file is the page builder: it splits the main vertical list into pages no
 // taller than \vsize using TeX's cost-based rule — at each legal breakpoint the
@@ -354,8 +358,39 @@ func pageIsUnshippable(page []node) bool {
 	return true
 }
 
+// findPageBreakT is findPageBreak with \tracingpages output switchable. The float
+// placer calls it many times per page as trials and retries; only the break it
+// finally commits to may be printed, as in tex.web where build_page prints
+// once per breakpoint it really examines (§1005) and the goal once per page (§987).
+func (e *Engine) findPageBreakT(list []node, start int, trace bool) int {
+	if !trace {
+		e.pageTraceOff = true
+		defer func() { e.pageTraceOff = false }()
+	}
+	return e.findPageBreak(list, start)
+}
+
 // findPageBreak returns the exclusive end index of the page beginning at start.
-func (e *Engine) findPageBreak(list []node, start int) int {
+// With GOTEX_TRACEPAGES=1 (and pageTraceOff clear) it also buffers TeX's
+// \tracingpages lines for this page on the engine.
+func (e *Engine) findPageBreak(list []node, start int) (end int) {
+	var w io.Writer
+	if pageTracing() && !e.pageTraceOff {
+		var tb strings.Builder
+		w = &tb
+		defer func() {
+			// A page that holds no box never started: tex.web §1001 sets page_contents
+			// on the first box, rule or insertion only, and §987 prints the goal there.
+			// Such a slice (whatsits alone) shows nothing in the reference.
+			if pageIsUnshippable(trimPageEnd(list[start:end])) {
+				return
+			}
+			if e.pageTraceBuf == nil {
+				e.pageTraceBuf = &strings.Builder{}
+			}
+			e.pageTraceBuf.WriteString(tb.String())
+		}()
+	}
 	vsize := e.effectiveVsize()
 	// ⛔ The page starts with its \topskip glue, so its height is charged BEFORE
 	// anything else. Left out, the break is chosen for a page that is then handed
@@ -369,6 +404,9 @@ func (e *Engine) findPageBreak(list []node, start int) int {
 	sawFootnote := false
 	best := -1
 	least := math.Inf(1)
+	if w != nil {
+		tracePageGoal(w, vsize, maxDepth)
+	}
 	for i := start; i < len(list); i++ {
 		if ok, pen := legalPageBreak(list, i, start); ok {
 			// ⛔⛔ THE BADNESS IS COMPUTED FIRST, EVEN FOR A FORCED BREAK, because
@@ -394,6 +432,20 @@ func (e *Engine) findPageBreak(list []node, start int) int {
 			// (go-tex/engine#695)
 			b := page.badnessOf(vsize)
 			forced := pen <= -10000
+			if w != nil {
+				tc := float64(awfulBad) // §1005: c is awful_bad when b is
+				if b < awfulBad {
+					switch {
+					case forced:
+						tc = float64(pen)
+					case b < infBad:
+						tc = b + float64(pen)
+					default:
+						tc = deplorable
+					}
+				}
+				tracePageBreak(w, page, vsize, b, pen, tc, tc < awfulBad && tc <= least)
+			}
 			// ⛔ awful_bad, not +Inf: tex.web:19556-19560 compares b against
 			// awful_bad as a NUMBER, and :19572 fires the page when the cost reaches
 			// it. A page whose excess exceeds its own shrink is beyond saving; one
@@ -500,6 +552,14 @@ func (e *Engine) findPageBreak(list []node, start int) int {
 	final := page
 	final.total += final.depth
 	final.depth = 0
+	if w != nil {
+		fb := final.badnessOf(vsize)
+		fc := float64(awfulBad)
+		if fb < awfulBad {
+			fc = -10000
+		}
+		tracePageBreak(w, final, vsize, fb, -10000, fc, fc < awfulBad && fc <= least)
+	}
 	if best >= 0 && final.badnessOf(vsize) >= 0x3FFFFFFF {
 		return best
 	}
