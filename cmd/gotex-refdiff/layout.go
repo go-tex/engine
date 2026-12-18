@@ -660,10 +660,8 @@ func extractLayout(run func(time.Duration, string) ([]byte, error), timeout time
 // graphics. A PDF that cannot be read that far leaves pl un-annotated, which the
 // subscores read as "no evidence", never as agreement.
 func annotatePDF(pl *pdfLayout, pdf string) {
-	b, err := os.ReadFile(pdf)
-	if err != nil {
-		return
-	}
+	// An unreadable file leaves b nil, which Open refuses: one check, not two.
+	b, _ := os.ReadFile(pdf)
 	doc, err := pdfruns.Open(b)
 	if err != nil {
 		return
