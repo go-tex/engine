@@ -501,7 +501,11 @@ func analyzeLayout(dir, id, workDir string, pipe layoutPipeline) layoutResult {
 	// only ran out of its budget leaves no PDF, exactly like one that gave up,
 	// and the paper leaves the measurement either way it happened. See
 	// [errTimedOut] and #751.
-	if err := pipe.compileRef(tex, refPDF); errors.Is(err, errTimedOut) {
+	// A precomputed reference (pdflatex, via -ref-pdf / -ref-dir) is the default
+	// path; tectonic is only the fallback when none exists for this paper.
+	if pre := pipe.precomputed(id); pre != "" {
+		refPDF = pre
+	} else if err := pipe.compileRef(tex, refPDF); errors.Is(err, errTimedOut) {
 		res.status = statusTimedOut
 		res.diag = "reference: " + err.Error()
 		return res
@@ -604,6 +608,36 @@ type layoutPipeline struct {
 	compileRef func(texPath, outPDF string) error
 	compileGot func(texPath, outPDF string) error
 	extract    func(pdf string) layoutExtraction
+	// refFor, when set, names a precomputed reference PDF for a paper id ("" =
+	// none). Set from -ref-pdf / -ref-dir.
+	refFor func(id string) string
+}
+
+// precomputed returns the existing precomputed reference PDF for id, or "".
+func (p layoutPipeline) precomputed(id string) string {
+	if p.refFor == nil {
+		return ""
+	}
+	f := p.refFor(id)
+	if f == "" {
+		return ""
+	}
+	if fi, err := os.Stat(f); err != nil || fi.IsDir() {
+		return ""
+	}
+	return f
+}
+
+// refLookup builds the refFor function: file (one PDF for every paper, meant
+// for a single-paper run) wins over dir (<dir>/<id>.pdf). Both empty gives nil.
+func refLookup(file, dir string) func(string) string {
+	switch {
+	case file != "":
+		return func(string) string { return file }
+	case dir != "":
+		return func(id string) string { return filepath.Join(dir, id+".pdf") }
+	}
+	return nil
 }
 
 // layoutExtraction is the layout-mode counterpart of extraction: the parsed bbox
@@ -622,10 +656,18 @@ type layoutExtraction struct {
 func realLayoutPipeline(gotexBin string, timeout time.Duration) layoutPipeline {
 	tectonic := toolRunner("tectonic")
 	bbox := bboxRunner("pdftotext")
+	compileRef := func(texPath, outPDF string) error {
+		return runTectonic(tectonic, timeout, texPath, outPDF)
+	}
+	// pdflatex (TeX Live) is the reference engine; tectonic stays the fallback
+	// for a machine that has none.
+	if bin, err := exec.LookPath("pdflatex"); err == nil {
+		compileRef = func(texPath, outPDF string) error {
+			return runPdflatex(bin, timeout, texPath, outPDF)
+		}
+	}
 	return layoutPipeline{
-		compileRef: func(texPath, outPDF string) error {
-			return runTectonic(tectonic, timeout, texPath, outPDF)
-		},
+		compileRef: compileRef,
 		compileGot: func(texPath, outPDF string) error {
 			return runCmd(timeout, gotexBin, "-lenient", "-o", outPDF, texPath)
 		},

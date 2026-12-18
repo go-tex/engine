@@ -118,6 +118,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 	layout := fs.Bool("layout", false, "geometric layout-diff mode: rank papers by how far matched words drift plus page-count and line-break divergence (needs pdftotext -bbox), instead of the default word-recall")
 	gotexPath := fs.String("gotex", "", "a gotex binary to measure instead of building this checkout's — run it twice, once per side of a change, with the same -seed and -n")
 	list := fs.String("list", "", "a file of paper paths, one per line, to sample from instead of walking -corpus (the same list gotex-abdiff takes)")
+	refPDFFlag := fs.String("ref-pdf", "", "-layout: a precomputed pdflatex PDF used as the reference (single-paper runs); tectonic is the fallback only")
+	refDir := fs.String("ref-dir", "", "-layout: a directory holding <paper>.pdf pdflatex references; a paper without one falls back to tectonic")
 	// Declared so -under-load is a known flag and shows in -h; main is what ACTS
 	// on it, before run is reached (see the note on main).
 	_ = fs.String("under-load", "", "measure even on a busy machine; the reason is STAMPED into the report")
@@ -177,11 +179,17 @@ func run(args []string, stdout, stderr io.Writer) int {
 
 	if *layout {
 		pipe := realLayoutPipeline(gotexBin, *timeout)
+		pipe.refFor = refLookup(*refPDFFlag, *refDir)
 		results := make([]layoutResult, 0, len(sample))
 		for i, dir := range sample {
 			id := filepath.Base(dir)
 			fmt.Fprintf(stderr, "  [%d/%d] %s\n", i+1, len(sample), id)
-			results = append(results, analyzeLayout(dir, id, filepath.Join(work, id), pipe))
+			p := pipe
+			if *refDir != "" && *refPDFFlag == "" {
+				// A reference compiled now is kept in -ref-dir for the next run.
+				p.compileRef = saveRef(pipe.compileRef, *refDir, id)
+			}
+			results = append(results, analyzeLayout(dir, id, filepath.Join(work, id), p))
 		}
 		warnExtractErrors(stderr, layoutDiagnostics(results))
 		warnTimedOut(stderr, layoutTimeoutDiagnostics(results))
