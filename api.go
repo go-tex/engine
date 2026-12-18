@@ -124,7 +124,10 @@ func (o Options) margin() float64 {
 func NewDocument(opt Options) (*Engine, error) {
 	e, err := buildEngine(opt, false)
 	if err == nil {
-		e.structureDirect = true // no passes: the caller drives Run
+		// No passes: the caller drives Run, so a sink is handed each event as
+		// it happens. Only a sink: direct delivery to a nil one would be a call
+		// through a nil interface.
+		e.structureDirect = opt.Structure != nil
 	}
 	return e, err
 }
