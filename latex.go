@@ -371,6 +371,24 @@ const MiniLaTeXKernel = `
 \def\@iteminterspace{\if@listfirst\@listfirstfalse\else
   \@tempskipa\itemsep\advance\@tempskipa\parsep
   \ifdim\@tempskipa>\z@\vskip\@tempskipa\fi\fi}
+% itemize and enumerate are \list{..}{..} in latex.ltx (\enumerate, \itemize after
+% l.14390), and \list (l.14223-14244) runs \@list<level> (latex.ltx's size10.clo:47-87, which sets
+% \topsep, \parsep and \itemsep for that depth) BEFORE \@trivlist, then sets
+% \parskip\parsep (l.14238). The depth is \@listdepth, shared by every kind of list:
+% an itemize inside an enumerate inside an itemize is level iii, not i.
+% \gotex@listlevel is the first half (the group the caller opened holds the
+% registers), \gotex@listend the \endlist decrement (l.14287-14289).
+\def\gotex@listlevel{\ifnum\@listdepth>5\relax\else\global\advance\@listdepth\@ne\fi
+  \ifcsname @list\romannumeral\the\@listdepth\endcsname
+    \csname @list\romannumeral\the\@listdepth\endcsname\fi}
+\def\gotex@listend{\global\advance\@listdepth\m@ne}
+% Between items, as \@item does it (latex.ltx l.14370-14374): the FIRST item takes
+% \addvspace{-\parskip} (the paragraph that follows brings the \parsep back, so
+% \topsep is not paid twice); the others \addvspace\itemsep, and the paragraph's own
+% \parskip (= \parsep) brings the rest. It is \addvspace, not \vskip: a glue already
+% there (a \vskip-5pt before the \item) is merged by maximum, not summed.
+\def\gotex@iteminterspace{\if@listfirst\@listfirstfalse\vskip-\parskip\else
+  \addvspace\itemsep\fi}
 % \@listitem{counter}{what \ref prints}{what the PAGE shows}: a numbered item.
 %
 % The third argument exists because the first two uses were ONE. It read
@@ -471,11 +489,17 @@ const MiniLaTeXKernel = `
 % else \begin{itemize} directly after \paragraph{…} loses the heading's text.
 \def\gotex@listtopspace{\if@noskipsec \leavevmode \fi \@topsepadd\topsep
   \ifvmode\advance\@topsepadd\partopsep\else\par\fi
-  \addvspace\@topsepadd}
-\def\itemize{\gotex@listtopspace\begingroup\@listfirsttrue\advance\leftskip by24pt\advance\c@itemdepth by1\relax\ifcase\c@itemdepth\or\def\item{\par\@iteminterspace\@ifnextbracket{\@itemopt}{\@bulletitem\labelitemi}}\or\def\item{\par\@iteminterspace\@ifnextbracket{\@itemopt}{\@bulletitem\labelitemii}}\or\def\item{\par\@iteminterspace\@ifnextbracket{\@itemopt}{\@bulletitem\labelitemiii}}\else\def\item{\par\@iteminterspace\@ifnextbracket{\@itemopt}{\@bulletitem\labelitemiv}}\fi\@enumitemopt{itemize}}
-\def\enditemize{\par\endgroup\gotex@endparenv}
-\def\enumerate{\gotex@listtopspace\begingroup\@listfirsttrue\advance\leftskip by24pt\advance\c@enumdepth by1\relax\ifcase\c@enumdepth\or\c@enumi=0\relax\def\item{\par\@iteminterspace\@ifnextbracket{\@itemopt}{\@listitem{enumi}\labelenumi}}\or\c@enumii=0\relax\def\item{\par\@iteminterspace\@ifnextbracket{\@itemopt}{\@listitem{enumii}\labelenumii}}\or\c@enumiii=0\relax\def\item{\par\@iteminterspace\@ifnextbracket{\@itemopt}{\@listitem{enumiii}\labelenumiii}}\else\c@enumiv=0\relax\def\item{\par\@iteminterspace\@ifnextbracket{\@itemopt}{\@listitem{enumiv}\labelenumiv}}\fi\@enumitemopt{enumerate}}
-\def\endenumerate{\par\@enumitemrec\endgroup\gotex@endparenv}
+  \advance\@topsepadd\parskip\addvspace\@topsepadd\advance\@topsepadd-\parskip}
+% ⭐ The opening space is \@topsep = \@topsepadd + the OUTER \parskip (latex.ltx
+% l.14262, \advance\@topsep \parskip, before \list sets \parskip to \parsep):
+% the first item then adds \addvspace{-\parskip} of the NEW \parskip (l.14370),
+% which only cancels the glue the item's paragraph opens with. Inside a list the
+% outer \parskip is the enclosing level's \parsep, so a nested list opens with
+% \topsep + that \parsep; at the top \parskip is 0 and nothing changes.
+\def\itemize{\gotex@listlevel\gotex@listtopspace\@listfirsttrue\advance\leftskip by24pt\advance\c@itemdepth by1\relax\ifcase\c@itemdepth\or\def\item{\par\gotex@iteminterspace\@ifnextbracket{\@itemopt}{\@bulletitem\labelitemi}}\or\def\item{\par\gotex@iteminterspace\@ifnextbracket{\@itemopt}{\@bulletitem\labelitemii}}\or\def\item{\par\gotex@iteminterspace\@ifnextbracket{\@itemopt}{\@bulletitem\labelitemiii}}\else\def\item{\par\gotex@iteminterspace\@ifnextbracket{\@itemopt}{\@bulletitem\labelitemiv}}\fi\parskip\parsep\@enumitemopt{itemize}}
+\def\enditemize{\par\gotex@endparenv\gotex@listend}
+\def\enumerate{\gotex@listlevel\gotex@listtopspace\@listfirsttrue\advance\leftskip by24pt\advance\c@enumdepth by1\relax\ifcase\c@enumdepth\or\c@enumi=0\relax\def\item{\par\gotex@iteminterspace\@ifnextbracket{\@itemopt}{\@listitem{enumi}\labelenumi}}\or\c@enumii=0\relax\def\item{\par\gotex@iteminterspace\@ifnextbracket{\@itemopt}{\@listitem{enumii}\labelenumii}}\or\c@enumiii=0\relax\def\item{\par\gotex@iteminterspace\@ifnextbracket{\@itemopt}{\@listitem{enumiii}\labelenumiii}}\else\c@enumiv=0\relax\def\item{\par\gotex@iteminterspace\@ifnextbracket{\@itemopt}{\@listitem{enumiv}\labelenumiv}}\fi\parskip\parsep\@enumitemopt{enumerate}}
+\def\endenumerate{\par\@enumitemrec\gotex@endparenv\gotex@listend}
 % description: each \item[term] sets the bold term in the left margin, with the
 % following text indented like the other list environments. \item here always
 % takes a [label]; the label may overflow the 24pt margin (not reflowed onto a
