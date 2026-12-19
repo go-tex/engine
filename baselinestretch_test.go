@@ -10,14 +10,14 @@ import "testing"
 // times f. A value of 1 (or the default) changes nothing.
 func TestBaselineStretchNativeApplied(t *testing.T) {
 	cases := []struct {
-		def   string
-		wantF float64
+		def  string
+		want int // TeX-exact product of 786432sp (12pt) in scaled points
 	}{
-		{"", 1.0}, // default \baselinestretch is 1
-		{`\renewcommand{\baselinestretch}{1.5}`, 1.5},     // stretch
-		{`\renewcommand{\baselinestretch}{0.9}`, 0.9},     // compression
-		{`\renewcommand{\baselinestretch}{1}`, 1.0},       // explicit single: no-op
-		{`\renewcommand{\baselinestretch}{garbage}`, 1.0}, // malformed: unchanged
+		{"", 786432}, // default \baselinestretch is 1
+		{`\renewcommand{\baselinestretch}{1.5}`, 1179648},    // stretch
+		{`\renewcommand{\baselinestretch}{0.9}`, 707784},     // compression
+		{`\renewcommand{\baselinestretch}{1}`, 786432},       // explicit single: no-op
+		{`\renewcommand{\baselinestretch}{garbage}`, 786432}, // malformed: unchanged
 	}
 	for _, c := range cases {
 		e := New()
@@ -26,10 +26,9 @@ func TestBaselineStretchNativeApplied(t *testing.T) {
 		if _, err := e.Run(c.def + `\begin{document}Text.\end{document}`); err != nil {
 			t.Fatalf("%q: %v", c.def, err)
 		}
-		want := int(float64(e.baseBaselineskip)*c.wantF + 0.5)
-		if e.baselineskip != want {
-			t.Errorf("def %q: baselineskip=%d, want %d (%.2f × %d)",
-				c.def, e.baselineskip, want, c.wantF, e.baseBaselineskip)
+		if e.baselineskip != c.want {
+			t.Errorf("def %q: baselineskip=%d, want %d (base %d)",
+				c.def, e.baselineskip, c.want, e.baseBaselineskip)
 		}
 	}
 }
@@ -47,7 +46,7 @@ func TestBaselineStretchDoesNotClobberSetspace(t *testing.T) {
 	if !e.explicitStretch {
 		t.Fatal("\\onehalfspacing did not mark an explicit stretch")
 	}
-	want := int(float64(e.baseBaselineskip)*onehalfStretch(e.ptsizeCode()) + 0.5)
+	want := 983040 // 12pt x 1.25 at the 10pt default, TeX-exact
 	if e.baselineskip != want {
 		t.Errorf("onehalfspacing baselineskip=%d, want the size-adjusted %d (not reset by the hook)",
 			e.baselineskip, want)

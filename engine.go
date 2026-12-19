@@ -175,7 +175,6 @@ type Engine struct {
 	baselineskip     int    // baseline-to-baseline glue (sp)
 	baseBaselineskip int    // the single-spaced baseline skip, the 1.0 reference for setspace
 	explicitStretch  bool   // an explicit spacing command (setspace / \linespread / \setstretch) ran
-	spacingSaved     []int  // \baselineskip stack for the setspace `spacing` environment
 	lineskip         int    // minimum interline glue when baselineskip is too small (sp)
 	// lineskiplimit is the THRESHOLD that decides which of the two is used
 	// (tex.web §679: "if d<line_skip_limit"), not the same thing as lineskip. It is
