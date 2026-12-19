@@ -6,6 +6,7 @@ require (
 	github.com/go-deltasync/seqdiff v0.1.0
 	github.com/go-gfx/gfx v0.45.0
 	github.com/go-opentype/opentype v0.27.0
+	github.com/go-pdfkit/extract v0.11.1
 	github.com/go-pdfkit/pdfkit v0.28.0
 	github.com/go-pdfkit/reader v0.22.0
 	github.com/go-tex/math v0.68.0
