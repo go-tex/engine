@@ -487,24 +487,32 @@ const MiniLaTeXKernel = `
 % ⛔ \if@noskipsec \leavevmode \fi FIRST, as \@trivlist opens (ltlists.dtx:596): a
 % run-in heading still pending is set as its own paragraph before the list begins,
 % else \begin{itemize} directly after \paragraph{…} loses the heading's text.
-\def\gotex@listtopspace{\if@noskipsec \leavevmode \fi \@topsepadd\topsep
+\def\gotex@listtopsp#1{\if@noskipsec \leavevmode \fi \@topsepadd\topsep
   \ifvmode\advance\@topsepadd\partopsep\else\par\fi
-  \advance\@topsepadd\parskip\addvspace\@topsepadd\advance\@topsepadd-\parskip}
+  \advance\@topsepadd#1\addvspace\@topsepadd\advance\@topsepadd-#1}
+\def\gotex@listtopspace{\gotex@listtopsp\z@}
 % ⭐ The opening space is \@topsep = \@topsepadd + the OUTER \parskip (latex.ltx
 % l.14262, \advance\@topsep \parskip, before \list sets \parskip to \parsep):
 % the first item then adds \addvspace{-\parskip} of the NEW \parskip (l.14370),
 % which only cancels the glue the item's paragraph opens with. Inside a list the
 % outer \parskip is the enclosing level's \parsep, so a nested list opens with
 % \topsep + that \parsep; at the top \parskip is 0 and nothing changes.
-\def\itemize{\gotex@listlevel\gotex@listtopspace\@listfirsttrue\advance\leftskip by24pt\advance\c@itemdepth by1\relax\ifcase\c@itemdepth\or\def\item{\par\gotex@iteminterspace\@ifnextbracket{\@itemopt}{\@bulletitem\labelitemi}}\or\def\item{\par\gotex@iteminterspace\@ifnextbracket{\@itemopt}{\@bulletitem\labelitemii}}\or\def\item{\par\gotex@iteminterspace\@ifnextbracket{\@itemopt}{\@bulletitem\labelitemiii}}\else\def\item{\par\gotex@iteminterspace\@ifnextbracket{\@itemopt}{\@bulletitem\labelitemiv}}\fi\parskip\parsep\@enumitemopt{itemize}}
+% ⛔ \list-built environments (itemize, enumerate, description) pass \parskip
+% (\gotex@listtopsp\parskip), as \list does; \trivlist-built ones (center, theorem)
+% go through \gotex@listtopspace, which adds none: LaTeX's \trivlist sets \parsep to
+% \parskip, so the item's \addvspace{-\parskip} cancels it exactly (measured, pdfTeX:
+% center opens topsep+partopsep whatever \parskip is). Adding it for center opened a
+% centred block 6pt too far under \parskip .5pc (colm2026 papers: 2604.01487 lost
+% its Figure 1 caption off page 1 when the abstract's block grew).
+\def\itemize{\gotex@listlevel\gotex@listtopsp\parskip\@listfirsttrue\advance\leftskip by24pt\advance\c@itemdepth by1\relax\ifcase\c@itemdepth\or\def\item{\par\gotex@iteminterspace\@ifnextbracket{\@itemopt}{\@bulletitem\labelitemi}}\or\def\item{\par\gotex@iteminterspace\@ifnextbracket{\@itemopt}{\@bulletitem\labelitemii}}\or\def\item{\par\gotex@iteminterspace\@ifnextbracket{\@itemopt}{\@bulletitem\labelitemiii}}\else\def\item{\par\gotex@iteminterspace\@ifnextbracket{\@itemopt}{\@bulletitem\labelitemiv}}\fi\parskip\parsep\@enumitemopt{itemize}}
 \def\enditemize{\par\gotex@endparenv\gotex@listend}
-\def\enumerate{\gotex@listlevel\gotex@listtopspace\@listfirsttrue\advance\leftskip by24pt\advance\c@enumdepth by1\relax\ifcase\c@enumdepth\or\c@enumi=0\relax\def\item{\par\gotex@iteminterspace\@ifnextbracket{\@itemopt}{\@listitem{enumi}\labelenumi}}\or\c@enumii=0\relax\def\item{\par\gotex@iteminterspace\@ifnextbracket{\@itemopt}{\@listitem{enumii}\labelenumii}}\or\c@enumiii=0\relax\def\item{\par\gotex@iteminterspace\@ifnextbracket{\@itemopt}{\@listitem{enumiii}\labelenumiii}}\else\c@enumiv=0\relax\def\item{\par\gotex@iteminterspace\@ifnextbracket{\@itemopt}{\@listitem{enumiv}\labelenumiv}}\fi\parskip\parsep\@enumitemopt{enumerate}}
+\def\enumerate{\gotex@listlevel\gotex@listtopsp\parskip\@listfirsttrue\advance\leftskip by24pt\advance\c@enumdepth by1\relax\ifcase\c@enumdepth\or\c@enumi=0\relax\def\item{\par\gotex@iteminterspace\@ifnextbracket{\@itemopt}{\@listitem{enumi}\labelenumi}}\or\c@enumii=0\relax\def\item{\par\gotex@iteminterspace\@ifnextbracket{\@itemopt}{\@listitem{enumii}\labelenumii}}\or\c@enumiii=0\relax\def\item{\par\gotex@iteminterspace\@ifnextbracket{\@itemopt}{\@listitem{enumiii}\labelenumiii}}\else\c@enumiv=0\relax\def\item{\par\gotex@iteminterspace\@ifnextbracket{\@itemopt}{\@listitem{enumiv}\labelenumiv}}\fi\parskip\parsep\@enumitemopt{enumerate}}
 \def\endenumerate{\par\@enumitemrec\gotex@endparenv\gotex@listend}
 % description: each \item[term] sets the bold term in the left margin, with the
 % following text indented like the other list environments. \item here always
 % takes a [label]; the label may overflow the 24pt margin (not reflowed onto a
 % separate line as full LaTeX would) — acceptable for this kernel.
-\long\def\description{\gotex@listtopspace\begingroup\@listfirsttrue\advance\leftskip by24pt\def\item{\@descitem}\@enumitemopt{description}}
+\long\def\description{\gotex@listtopsp\parskip\begingroup\@listfirsttrue\advance\leftskip by24pt\def\item{\@descitem}\@enumitemopt{description}}
 \long\def\enddescription{\par\endgroup\gotex@endparenv}
 \newcount\c@bibitem
 \def\thebibitem{\the\c@bibitem}

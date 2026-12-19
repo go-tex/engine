@@ -62,6 +62,13 @@ func TestListParsep(t *testing.T) {
 		{"quote quotation center verse", "10pt",
 			`Aaaa\par\begin{quote}Bbbb\par Bbb2\end{quote}\noindent Cccc\par\begin{quotation}Dddd\par Ddd2\end{quotation}\noindent Eeee\par\begin{center}Ffff\par Fff2\end{center}\noindent Gggg\par\begin{verse}Hhhh\\ Hhh2\end{verse}\noindent Iiii`,
 			[]float64{127.850956, 149.768956, 165.708956, 187.626956, 209.544956, 221.499956, 243.417956, 265.334956, 277.290956, 299.207956, 321.125956, 333.080956, 354.998956}},
+		// An OUTER \parskip (colm2026 sets .5pc) is part of a \list's opening space
+		// (itemize, description) but not of center's: adding it to center opened it
+		// 6pt too far and pushed 2604.01487's Figure 1 caption off its page. (quote and
+		// verse are bespoke here and do not take it: a gap that predates this change.)
+		{"outer parskip .5pc", "10pt",
+			`\parskip .5pc Aaaa\par\begin{center}Bbbb\end{center}\noindent Cccc\par\begin{description}\item[X] Dddd\par Dd2\item[Y] Dd3\end{description}\noindent Eeee\par\begin{itemize}\item Hhhh\par Hh2\item Hh3\end{itemize}\noindent Iiii`,
+			[]float64{127.850956, 155.745956, 183.641956, 211.536956, 227.476956, 247.402956, 275.297956, 303.192956, 319.133956, 339.058956, 366.953956}},
 	}
 	for _, c := range cases {
 		opt, pkg, _ := strings.Cut(c.opt, ",")
