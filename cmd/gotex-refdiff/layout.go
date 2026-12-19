@@ -768,6 +768,7 @@ func annotatePDF(pl *pdfLayout, pdf string) {
 	n := doc.PageCount()
 	runs := make([][]pdfruns.Run, n)
 	gfx := make([][]pdfruns.Graphic, n)
+	gr := pdfruns.NewGraphicsReader(doc) // one cache and budget for the whole document
 	for p := 1; p <= n; p++ {
 		if r, err := pdfruns.PageRuns(doc, p); err == nil {
 			runs[p-1] = r
@@ -775,7 +776,7 @@ func annotatePDF(pl *pdfLayout, pdf string) {
 			pl.readErrs = append(pl.readErrs, err.Error())
 			pl.fontsUnread = true
 		}
-		g, err := pdfruns.PageGraphics(doc, p)
+		g, err := gr.Page(p)
 		if err != nil {
 			pl.readErrs = append(pl.readErrs, err.Error())
 			pl.gfxUnread = true

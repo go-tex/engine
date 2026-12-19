@@ -8,6 +8,8 @@ import (
 	"io"
 	"sort"
 	"strings"
+
+	"github.com/go-tex/engine/cmd/internal/pdfruns"
 )
 
 // cell formats a subscore, or "n/a" when it was not measured.
@@ -23,6 +25,23 @@ func cell(s subScores, cat string) string {
 func evidence(s subScores) string {
 	return fmt.Sprintf("body %d float %d style %d gfx %d/%d caps %d/%d",
 		s.bodyPairs, s.floatPairs, s.stylePairs, s.refGfx, s.gotGfx, s.refCaps, s.gotCaps)
+}
+
+// sizeOnlyNote says how many of the forms compared had no digest, so were
+// compared by size alone (which cannot see two equal-size figures swapped), and
+// why: "sizeonly 3/12 (budget 2, limit 1)". It is empty when every form had a
+// digest. The reasons are pdfruns.Why*, in a fixed order.
+func sizeOnlyNote(s subScores) string {
+	if s.formsSizeOnly == 0 {
+		return ""
+	}
+	var parts []string
+	for _, why := range []string{pdfruns.WhyLimit, pdfruns.WhyBudget, pdfruns.WhyUndecodable, pdfruns.WhyChain} {
+		if n := s.sizeOnlyWhy[why]; n > 0 {
+			parts = append(parts, fmt.Sprintf("%s %d", why, n))
+		}
+	}
+	return fmt.Sprintf("sizeonly %d/%d (%s)", s.formsSizeOnly, s.forms, strings.Join(parts, ", "))
 }
 
 // reportSubscores prints the per-category table in the order of the combined
@@ -72,6 +91,9 @@ func reportSubscores(scored []layoutResult, w io.Writer) {
 			s.dominant(), evidence(s))
 		if s.gfxMoved > 0 {
 			fmt.Fprintf(w, " moved %d", s.gfxMoved)
+		}
+		if t := sizeOnlyNote(s); t != "" {
+			fmt.Fprintf(w, " %s", t)
 		}
 		if len(firsts) > 0 {
 			fmt.Fprintf(w, " | %s", strings.Join(firsts, "; "))

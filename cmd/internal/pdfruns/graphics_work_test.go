@@ -1,0 +1,196 @@
+// Copyright (c) the go-tex/engine authors.
+// SPDX-License-Identifier: BSD-3-Clause
+
+package pdfruns
+
+import (
+	"bytes"
+	"compress/zlib"
+	"fmt"
+	"strings"
+	"testing"
+)
+
+// objectsPDF assembles a PDF from object bodies numbered 1, 2, ... in order
+// (object 1 is the catalog).
+func objectsPDF(objs []string) []byte {
+	var sb strings.Builder
+	sb.WriteString("%PDF-1.4\n")
+	offs := make([]int, len(objs))
+	for i, o := range objs {
+		offs[i] = sb.Len()
+		fmt.Fprintf(&sb, "%d 0 obj\n%s\nendobj\n", i+1, o)
+	}
+	xref := sb.Len()
+	fmt.Fprintf(&sb, "xref\n0 %d\n0000000000 65535 f \n", len(objs)+1)
+	for _, off := range offs {
+		fmt.Fprintf(&sb, "%010d 00000 n \n", off)
+	}
+	fmt.Fprintf(&sb, "trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n", len(objs)+1, xref)
+	return []byte(sb.String())
+}
+
+// flateFormObj is a form whose decoded stream is n spaces.
+func flateFormObj(t *testing.T, n int) string {
+	t.Helper()
+	var z bytes.Buffer
+	w := zlib.NewWriter(&z)
+	if _, err := w.Write(bytes.Repeat([]byte{' '}, n)); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return fmt.Sprintf("<< /Type /XObject /Subtype /Form /BBox [0 0 10 10] /Filter /FlateDecode /Length %d >>\nstream\n%s\nendstream", z.Len(), z.String())
+}
+
+func streamObj(dict, body string) string {
+	return fmt.Sprintf("<< %s /Length %d >>\nstream\n%s\nendstream", dict, len(body), body)
+}
+
+func readAll(t *testing.T, objs []string, pages int) (*GraphicsReader, [][]Graphic) {
+	t.Helper()
+	doc, err := Open(objectsPDF(objs))
+	if err != nil {
+		t.Fatal(err)
+	}
+	gr := NewGraphicsReader(doc)
+	var out [][]Graphic
+	for p := 1; p <= pages; p++ {
+		gs, err := gr.Page(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out = append(out, gs)
+	}
+	return gr, out
+}
+
+// One form over the size limit, drawn through 300 wrappers: the form is read
+// once, not once per wrapper, and the refusal is charged what it may have
+// inflated (the limit), not one byte. This is the review's 52 KB probe: it took
+// 600 decodes before.
+func TestRefusedFormBehindManyWrappersIsReadOnce(t *testing.T) {
+	const wrappers = 300
+	var res strings.Builder
+	var paints strings.Builder
+	for i := 0; i < wrappers; i++ {
+		fmt.Fprintf(&res, " /W%d %d 0 R", i, 6+i)
+		fmt.Fprintf(&paints, "/W%d Do ", i)
+	}
+	objs := []string{
+		"<< /Type /Catalog /Pages 2 0 R >>",
+		"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+		fmt.Sprintf("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 100] /Resources << /XObject <<%s >> >> /Contents 4 0 R >>", res.String()),
+		streamObj("", paints.String()),
+		flateFormObj(t, maxFormBytes+1),
+	}
+	for i := 0; i < wrappers; i++ {
+		objs = append(objs, streamObj("/Type /XObject /Subtype /Form /BBox [0 0 10 10] /Resources << /XObject << /X 5 0 R >> >>", "q 1 0 0 1 0 0 cm /X Do Q"))
+	}
+	wrapperHops.Store(0)
+	gr, pages := readAll(t, objs, 1)
+	if len(pages[0]) != wrappers {
+		t.Fatalf("%d graphics, want %d", len(pages[0]), wrappers)
+	}
+	for i, g := range pages[0] {
+		if g.Digest != "" || g.DigestWhy != WhyLimit {
+			t.Fatalf("graphic %d: digest %q why %q, want none and %q", i, g.Digest, g.DigestWhy, WhyLimit)
+		}
+	}
+	if want := wrappers + 1; gr.decodes != want || wrapperHops.Load() != int64(want) {
+		t.Errorf("%d decodes (%d hops), want %d: every wrapper once and the shared form once", gr.decodes, wrapperHops.Load(), want)
+	}
+	if gr.charged < maxFormBytes {
+		t.Errorf("charged %d bytes, want the refused form charged its limit (%d)", gr.charged, maxFormBytes)
+	}
+}
+
+// Ten distinct forms over the limit, spread over five pages and each painted
+// from several: the document pays for 32 MiB of refusals and no more (8 forms),
+// the ninth and tenth are refused for the budget without a decode, and a second
+// page painting the same forms decodes none. This is the review's 100-page probe
+// in miniature: it took 800 decodes before.
+func TestDocumentBudgetBoundsRefusedForms(t *testing.T) {
+	const forms, pages = 10, 5
+	var res strings.Builder
+	for j := 0; j < forms; j++ {
+		fmt.Fprintf(&res, " /F%d %d 0 R", j, 3+2*pages+j)
+	}
+	objs := []string{
+		"<< /Type /Catalog /Pages 2 0 R >>",
+		"",
+	}
+	var kids strings.Builder
+	for i := 0; i < pages; i++ {
+		fmt.Fprintf(&kids, " %d 0 R", 3+i)
+	}
+	objs[1] = fmt.Sprintf("<< /Type /Pages /Kids [%s] /Count %d >>", kids.String(), pages)
+	for i := 0; i < pages; i++ {
+		objs = append(objs, fmt.Sprintf("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 100] /Resources << /XObject <<%s >> >> /Contents %d 0 R >>", res.String(), 3+pages+i))
+	}
+	for i := 0; i < pages; i++ {
+		// Every page paints every form.
+		var paints strings.Builder
+		for j := 0; j < forms; j++ {
+			fmt.Fprintf(&paints, "/F%d Do ", j)
+		}
+		objs = append(objs, streamObj("", paints.String()))
+	}
+	for j := 0; j < forms; j++ {
+		objs = append(objs, flateFormObj(t, maxFormBytes+1))
+	}
+	wrapperHops.Store(0)
+	gr, got := readAll(t, objs, pages)
+	if want := docDecodeBudget / maxFormBytes; gr.decodes != want {
+		t.Errorf("%d decodes over %d pages x %d forms, want %d (the budget buys that many refusals)", gr.decodes, pages, forms, want)
+	}
+	if gr.charged != docDecodeBudget {
+		t.Errorf("charged %d bytes, want exactly the budget %d", gr.charged, docDecodeBudget)
+	}
+	for p, gs := range got {
+		for j, g := range gs {
+			want := WhyLimit
+			if j >= docDecodeBudget/maxFormBytes {
+				want = WhyBudget
+			}
+			if g.Digest != "" || g.DigestWhy != want {
+				t.Fatalf("page %d form %d: digest %q why %q, want none and %q", p+1, j, g.Digest, g.DigestWhy, want)
+			}
+		}
+	}
+}
+
+// A filter nobody implements has no digest because it is undecodable, and costs
+// the budget one byte, not the limit: nothing was inflated.
+func TestUndecodableFormIsNamedAndCheap(t *testing.T) {
+	objs := []string{
+		"<< /Type /Catalog /Pages 2 0 R >>",
+		"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+		"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 100] /Resources << /XObject << /F0 5 0 R >> >> /Contents 4 0 R >>",
+		streamObj("", "/F0 Do"),
+		streamObj("/Type /XObject /Subtype /Form /BBox [0 0 10 10] /Filter /NoSuchDecode", "xxxx"),
+	}
+	gr, pages := readAll(t, objs, 1)
+	if len(pages[0]) != 1 || pages[0][0].Digest != "" || pages[0][0].DigestWhy != WhyUndecodable {
+		t.Fatalf("graphics %+v, want one form without digest, why %q", pages[0], WhyUndecodable)
+	}
+	if gr.decodes != 1 || gr.charged > 10 {
+		t.Errorf("%d decodes charging %d bytes, want 1 decode and a token charge", gr.decodes, gr.charged)
+	}
+}
+
+// A form with a digest, an image and an inline image carry no reason.
+func TestDigestWhyIsEmptyWithADigest(t *testing.T) {
+	objs := []string{
+		"<< /Type /Catalog /Pages 2 0 R >>",
+		"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+		"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 100] /Resources << /XObject << /F0 5 0 R >> >> /Contents 4 0 R >>",
+		streamObj("", "/F0 Do"),
+		streamObj("/Type /XObject /Subtype /Form /BBox [0 0 10 10]", "0 0 5 5 re f"),
+	}
+	_, pages := readAll(t, objs, 1)
+	if g := pages[0][0]; g.Digest == "" || g.DigestWhy != "" {
+		t.Errorf("graphic %+v, want a digest and no reason", g)
+	}
+}

@@ -83,8 +83,8 @@ func TestFormDigestSizeLimitIsExact(t *testing.T) {
 	}
 }
 
-// A form painted many times is decoded once per page.
-func TestFormDigestIsCachedPerPage(t *testing.T) {
+// A form painted many times is decoded once.
+func TestFormDigestIsCachedPerDocument(t *testing.T) {
 	const paints = 300
 	wrapperHops.Store(0)
 	d := boundDigests(t, []int{4000}, strings.Repeat("/F0 Do ", paints))
@@ -101,19 +101,19 @@ func TestFormDigestIsCachedPerPage(t *testing.T) {
 	}
 }
 
-// Past the page's decode budget a form has no digest, and the budget is
+// Past the document's decode budget a form has no digest, and the budget is
 // charged by what was decoded: distinct forms, not repeated paints.
-func TestFormDigestPageBudget(t *testing.T) {
-	old := pageDecodeBudget
-	pageDecodeBudget = 10000
-	t.Cleanup(func() { pageDecodeBudget = old })
+func TestFormDigestDocBudget(t *testing.T) {
+	old := docDecodeBudget
+	docDecodeBudget = 10000
+	t.Cleanup(func() { docDecodeBudget = old })
 	d := boundDigests(t, []int{4000, 4000, 4000}, "/F0 Do /F1 Do /F2 Do /F0 Do")
 	if len(d) != 4 || d[0] == "" || d[1] == "" || d[2] != "" || d[3] != d[0] {
 		t.Errorf("digests %q, want the third form (past the budget) empty and the repeat cached", d)
 	}
 	// A budget spent to the byte leaves nothing: the next form is refused, not
 	// decoded with a limit of 0 (which could mean "no limit").
-	pageDecodeBudget = 4000
+	docDecodeBudget = 4000
 	d = boundDigests(t, []int{4000, 4000}, "/F0 Do /F1 Do")
 	if len(d) != 2 || d[0] == "" || d[1] != "" {
 		t.Errorf("digests %q, want the form after an exhausted budget empty", d)
