@@ -236,7 +236,56 @@ func (e *Engine) citeText(key string) string {
 const (
 	citeUndefOpen  = '\uE000'
 	citeUndefClose = '\uE001'
+	citeWarnOpen   = '\uE002'
+	citeWarnClose  = '\uE003'
 )
+
+// citeWarn is one undefined citation: where it stood in the main vertical list and
+// the page-number style in force there (\thepage is read when the warning is
+// written, not when the document ends).
+type citeWarn struct {
+	mark  int
+	style byte
+}
+
+// resolveCiteWarnPages replaces each page placeholder in msgs by the page its
+// \cite landed on. The pages are those of a cost-based break of the finished list,
+// the same as \pageref's.
+func (e *Engine) resolveCiteWarnPages(msgs string) string {
+	var b strings.Builder
+	for {
+		pre, rest, ok := strings.Cut(msgs, string(citeWarnOpen))
+		b.WriteString(pre)
+		if !ok {
+			break
+		}
+		num, after, _ := strings.Cut(rest, string(citeWarnClose))
+		i, err := strconv.Atoi(num)
+		if err != nil || i < 0 || i >= len(e.citeWarns) {
+			b.WriteString("1")
+		} else {
+			w := e.citeWarns[i]
+			b.WriteString(formatPageNumber(e.pageOfIndex(w.mark), w.style))
+		}
+		msgs = after
+	}
+	return b.String()
+}
+
+// warnUndefinedReferences is \enddocument's
+//
+//	\if@filesw … \ifG@refundefined \@latex@warning@no@line{There were undefined
+//	references}\fi
+//
+// (latex.ltx), which GenericWarning ends with a full stop.
+func (e *Engine) warnUndefinedReferences() {
+	if !e.refUndefined {
+		return
+	}
+	toks := []tok{csTok("@latex@warning@no@line"), chTok('{', catBegin)}
+	toks = append(toks, stringToToks("There were undefined references.")...)
+	e.push(append(toks, chTok('}', catEnd)))
+}
 
 // citeListToks tokenises a \cite key list: plain text as characters, and each
 // sentinel-wrapped undefined key as \@citex's hbox and warning.
@@ -249,10 +298,15 @@ func (e *Engine) citeListToks(s string) []tok {
 		out = append(out, csTok("hbox"), chTok('{', catBegin), csTok("reset@font"),
 			csTok("bfseries"), chTok('?', catOther), chTok('}', catEnd),
 			csTok("@latex@warning"), chTok('{', catBegin))
-		// \thepage is a primitive that a \message cannot expand, so the number is
-		// read here, as the page being assembled when \cite is met.
-		page := formatPageNumber(e.pageOrdinal(), e.pageNumStyle)
-		out = append(out, stringToToks("Citation `"+key+"' on page "+page+
+		// ⛔ THE PAGE IS NOT KNOWN YET. The document is broken into pages after the
+		// whole list is built, so pageOrdinal() is still 1 here whatever \newpage
+		// came before (pdflatex: "on page 2" after one). Record where in the main
+		// vertical list the \cite stands and leave a placeholder that Diagnostics
+		// resolves, as \label does for \pageref.
+		e.refUndefined = true
+		e.citeWarns = append(e.citeWarns, citeWarn{mark: len(e.mvl), style: e.pageNumStyle})
+		ph := fmt.Sprintf("%c%d%c", citeWarnOpen, len(e.citeWarns)-1, citeWarnClose)
+		out = append(out, stringToToks("Citation `"+key+"' on page "+ph+
 			" undefined on input line "+line+".")...)
 		out = append(out, chTok('}', catEnd))
 		out = append(out, stringToToks(rest)...)
