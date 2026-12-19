@@ -204,6 +204,16 @@ func (e *Engine) nfssFace(series, shape string) fontFace {
 	if !lmrDeclared[try[0]] {
 		try = append(try, series+"/n", "m/n")
 	}
+	// \ttfamily\fontsize{..}{..}\selectfont stays typewriter (ltfssbas.dtx:
+	// \selectfont reads \f@family back). The only mono face the engine embeds is
+	// the regular, so a series or shape on top of it keeps that face: pdflatex's
+	// lmtt has no bold (\bfseries is substituted by m) and the same pitch in its
+	// italic.
+	if e.nfssGet("f@family", "rm") == "tt" {
+		if m := e.eq["tt"]; m != nil && m.kind == mFont {
+			return m.font
+		}
+	}
 	sans := e.nfssGet("f@family", "rm") == "sf"
 	for _, k := range try {
 		if s, ok := nfssStandIn[k]; ok {
