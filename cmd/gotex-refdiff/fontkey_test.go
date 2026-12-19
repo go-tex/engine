@@ -139,7 +139,13 @@ func TestFontKeyMathOTF(t *testing.T) {
 			t.Errorf("LatinModernMath vs %s: no agreement", cm)
 		}
 	}
-	for _, other := range []string{"CMR10", "LMRoman10-Regular", "CMTT10"} {
+	// The operators font (cmr, cmbx) is a math family too.
+	for _, op := range []string{"CMR10", "CMBX10", "LMRoman10-Regular"} {
+		if !fontsAgree("LatinModernMath-Regular", op) || !fontsAgree(op, "LatinModernMath-Regular") {
+			t.Errorf("LatinModernMath vs %s: operators font must agree", op)
+		}
+	}
+	for _, other := range []string{"CMTI10", "CMTT10", "CMSS10", "Times-Roman"} {
 		if fontsAgree("LatinModernMath-Regular", other) {
 			t.Errorf("LatinModernMath agrees with %s", other)
 		}

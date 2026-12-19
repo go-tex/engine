@@ -48,6 +48,8 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/go-deltasync/seqdiff"
+
 	"github.com/go-tex/engine/cmd/internal/pdfruns"
 )
 
@@ -404,6 +406,45 @@ func anchorLabel(ws []normWord, i int) string {
 	return "start"
 }
 
+// unusedIdx lists the indices not yet used, in order.
+func unusedIdx(used []bool) []int {
+	var out []int
+	for i, u := range used {
+		if !u {
+			out = append(out, i)
+		}
+	}
+	return out
+}
+
+// orderedPairs aligns two index sequences with seqdiff's Myers (a longest common
+// subsequence under eq) and returns the matched (ref, got) index pairs in order.
+// The cost is bounded (graphics number in the tens); past the bound the search
+// degrades to a valid but non-minimal script, which can only pair FEWER figures,
+// never a swapped pair.
+func orderedPairs(ri, gi []int, eq func(i, j int) bool) [][2]int {
+	sc, err := gfxAlign(ri, gi, eq, &seqdiff.Options{MaxD: gfxMaxD, Degrade: true})
+	if err != nil {
+		return nil // unread alignment pairs nothing: no credit without a verified script
+	}
+	var out [][2]int
+	for _, op := range sc.Ops {
+		if op.Kind == seqdiff.Equal {
+			out = append(out, [2]int{ri[op.A], gi[op.B]})
+		}
+	}
+	return out
+}
+
+// gfxAlign is the call site of the edit-script search (swappable in tests, and
+// for another seqdiff entry point).
+var gfxAlign = func(a, b []int, eq func(x, y int) bool, o *seqdiff.Options) (seqdiff.Script, error) {
+	return seqdiff.Myers(a, b, eq, o)
+}
+
+// gfxMaxD bounds the graphics alignment (edit distance).
+const gfxMaxD = 4096
+
 // scoreGraphics is the Dice score of the two sides' graphics (see the file
 // comment) and records the counts and the first page that disagrees.
 func scoreGraphics(refG, gotG []graphic, s *subScores, mark func(cat, label string)) float64 {
@@ -429,24 +470,27 @@ func scoreGraphics(refG, gotG []graphic, s *subScores, mark func(cat, label stri
 	// then the leftovers pair across pages. A figure that floated to the next page
 	// in one engine is therefore still the same figure (the Dice score is not zeroed
 	// for every later page by a one-page shift); the shift is reported as moved.
+	//
+	// ⛔ BOTH passes keep DOCUMENT ORDER: TeX keeps the floats of one class in the
+	// order they were given, so a figure may move but two figures may not swap.
+	// Each pass is an order-preserving alignment (seqdiff Myers, equality = same
+	// size/identity), not a first-fit scan: two distinct same-size figures swapped
+	// across pages cannot both be paired, so cannot both earn "moved" credit.
 	usedR, usedG := make([]bool, len(refG)), make([]bool, len(gotG))
 	matched := 0
 	for pass := 0; pass < 2; pass++ {
-		for i, x := range refG {
-			if usedR[i] {
-				continue
-			}
-			for j, y := range gotG {
-				if usedG[j] || !same(x, y) || (pass == 0 && x.page != y.page) {
-					continue
-				}
-				usedR[i], usedG[j] = true, true
-				matched++
-				if pass == 1 {
-					s.gfxMoved++
-					mark("graphics", fmt.Sprintf("page %d (moved to page %d)", x.page+1, y.page+1))
-				}
-				break
+		ri, gi := unusedIdx(usedR), unusedIdx(usedG)
+		eq := func(i, j int) bool {
+			x, y := refG[i], gotG[j]
+			return same(x, y) && (pass == 1 || x.page == y.page)
+		}
+		for _, p := range orderedPairs(ri, gi, eq) {
+			i, j := p[0], p[1]
+			usedR[i], usedG[j] = true, true
+			matched++
+			if pass == 1 {
+				s.gfxMoved++
+				mark("graphics", fmt.Sprintf("page %d (moved to page %d)", refG[i].page+1, gotG[j].page+1))
 			}
 		}
 	}

@@ -54,7 +54,20 @@ func fontsAgree(a, b string) bool {
 	if ka == kb {
 		return true
 	}
-	return (ka == mathOTF && strings.HasPrefix(kb, "math:")) || (kb == mathOTF && strings.HasPrefix(ka, "math:"))
+	return (ka == mathOTF && mathFamily(kb)) || (kb == mathOTF && mathFamily(ka))
+}
+
+// mathFamily reports whether a key is a face LaTeX sets mathematics in: the
+// math:* faces (CMMI, CMSY, CMEX), and the roman regular and bold series that
+// fontmath.ltx declares as the "operators" symbol font (line 59:
+// \DeclareSymbolFont{operators}{OT1}{cmr}{m}{n}; line 63: its bold version is
+// cmr bx), which carries math digits, parentheses and operators. Latin Modern
+// Math sets all of those glyphs, so pdflatex's CMR10 in a formula is the same
+// family as gotex's LatinModernMath, not a style disagreement. The letters font
+// (line 60, cmm) and symbols font (line 61, cmsy) are the math:* keys, matching
+// lm-math.map's lmmi10 and lmsy10 lines.
+func mathFamily(k string) bool {
+	return strings.HasPrefix(k, "math:") || k == "roman:regular" || k == "roman:bold"
 }
 
 // trimDigits drops trailing design-size digits ("10", "12", "7").
@@ -120,9 +133,15 @@ func lmKey(rest string) (string, bool) {
 	if strings.HasPrefix(stem, "math") {
 		switch stem {
 		case "mathitalic":
-			return "math:" + map[bool]string{true: "bolditalic", false: "italic"}[style == "bold"], true
+			if style == "bold" {
+				return "math:bolditalic", true
+			}
+			return "math:italic", true
 		case "mathsymbols":
-			return "math:" + map[bool]string{true: "symbolsbold", false: "symbols"}[style == "bold"], true
+			if style == "bold" {
+				return "math:symbolsbold", true
+			}
+			return "math:symbols", true
 		case "mathextension":
 			return "math:extension", true
 		}

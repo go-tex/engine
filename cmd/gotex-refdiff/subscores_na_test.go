@@ -5,11 +5,14 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"math"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/go-deltasync/seqdiff"
 )
 
 // noFonts returns a copy of ws with no font on any word: what a PDF whose content
@@ -171,6 +174,49 @@ func TestGraphicsOnePageShift(t *testing.T) {
 	// Same-page matches come first: no shift is reported when pages agree.
 	if s := subsOf(subDoc(), ref, ref); s.gfxMoved != 0 || !near(s.graphics, 1) {
 		t.Errorf("identical graphics: graphics = %v moved %d", s.graphics, s.gfxMoved)
+	}
+}
+
+// TestGraphicsSwapKeepsDocumentOrder: TeX keeps floats of one class in order, so
+// two figures that swap pages are not both the same figure moved. Pairing across
+// pages is order-preserving: only one of the two may earn "moved" credit.
+func TestGraphicsSwapKeepsDocumentOrder(t *testing.T) {
+	mk := func(page int, w, h float64) graphic {
+		return graphic{page: page, x0: 100, y0: 100, x1: 100 + w, y1: 100 + h}
+	}
+	ref := []graphic{mk(0, 100, 50), mk(1, 200, 80)}
+	got := []graphic{mk(0, 200, 80), mk(1, 100, 50)}
+	s := subsOf(subDoc(), ref, got)
+	if s.gfxMoved != 1 {
+		t.Errorf("moved = %d for a swap, want 1 (order-preserving)", s.gfxMoved)
+	}
+	if want := 2.0 * 1 / 4; !near(s.graphics, want) {
+		t.Errorf("graphics = %v, want %v", s.graphics, want)
+	}
+	// The same order shifted is still fully credited (see TestGraphicsOnePageShift).
+	got = []graphic{mk(1, 100, 50), mk(2, 200, 80)}
+	if s := subsOf(subDoc(), ref, got); s.gfxMoved != 2 || !near(s.graphics, 1) {
+		t.Errorf("shift: moved %d graphics %v, want 2 and 1", s.gfxMoved, s.graphics)
+	}
+}
+
+// TestOrderedPairsEmptyAndError: an empty side yields no pairs, and an alignment
+// that errors pairs nothing (no credit without a script).
+func TestOrderedPairsEmptyAndError(t *testing.T) {
+	if p := orderedPairs(nil, []int{0}, func(i, j int) bool { return true }); len(p) != 0 {
+		t.Errorf("empty side paired %v", p)
+	}
+	if p := orderedPairs([]int{0, 1}, []int{0, 1}, func(i, j int) bool { return i == j }); len(p) != 2 {
+		t.Errorf("identical sequences paired %v, want 2", p)
+	}
+	saved := gfxAlign
+	defer func() { gfxAlign = saved }()
+	gfxAlign = func(a, b []int, eq func(x, y int) bool, o *seqdiff.Options) (seqdiff.Script, error) {
+		// A script alongside the error: it must still earn no credit.
+		return seqdiff.Script{Ops: []seqdiff.Op{{Kind: seqdiff.Equal, A: 0, B: 0}}}, errors.New("boom")
+	}
+	if p := orderedPairs([]int{0}, []int{0}, func(i, j int) bool { return true }); len(p) != 0 {
+		t.Errorf("failed alignment paired %v", p)
 	}
 }
 
