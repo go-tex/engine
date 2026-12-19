@@ -61,14 +61,36 @@ func TestBibliographyOrderFollowsTheStyle(t *testing.T) {
 // A .bst on the search path decides, whatever its name: a paper ships spmpsci.bst or
 // icml2026.bst, and only its SORT command says whether it reorders.
 func TestBibliographyOrderReadsTheBstSortCommand(t *testing.T) {
-	const sorted = "ENTRY { author }\n{}\n{}\nREAD\nSORT\n"
+	const plainLike = "ENTRY { author }\n{}\n{}\n" +
+		"FUNCTION {presort} { author empty$ { \"\" } { author #1 \"{ll}\" format.name$ purify$ } if$ 'sort.key$ := }\n" +
+		"READ\nITERATE {presort}\nSORT\n"
+	// unsrtnat.bst: SORT is there, but the key is a sequence number.
+	const seqLike = "ENTRY { author }\n{}\n{}\nINTEGERS { seq.num }\n" +
+		"FUNCTION {presort} { #1000 seq.num + int.to.str$ 'sort.key$ := seq.num #1 + 'seq.num := }\n" +
+		"READ\nITERATE {presort}\nSORT\n"
+	// SORT with every key empty: ties keep citation order.
+	const emptyKeys = "ENTRY { author }\n{}\n{}\nREAD\nSORT\n"
+	const lower = "ENTRY { author }\n{}\n{}\nREAD\nITERATE {presort}\nsort\n" +
+		"FUNCTION {presort} { author #1 \"{ll}\" format.name$ 'sort.key$ := }\n"
+	const oneLine = "ENTRY { author }\n{}\n{}\n" +
+		"FUNCTION {presort} { author #1 \"{ll}\" format.name$ 'sort.key$ := }\n" +
+		"READ ITERATE {presort} SORT\n"
 	const unsorted = "ENTRY { author }\n{}\n{}\nREAD\n% SORT is only a comment\nITERATE {call.type$}\n"
-	if got := styleDoc(t, "mystyle", sorted, ""); !strings.Contains(got, "Z[3].M[2].A[1].") {
-		t.Errorf("a .bst with SORT must sort; page %q", got)
+	for _, tc := range []struct{ name, bst, want string }{
+		{"plain-like", plainLike, "Z[3].M[2].A[1]."},
+		{"seq-number key", seqLike, "Z[1].M[2].A[3]."},
+		{"empty keys", emptyKeys, "Z[1].M[2].A[3]."},
+		{"one line", oneLine, "Z[3].M[2].A[1]."},
+		{"no SORT", unsorted, "Z[1].M[2].A[3]."},
+	} {
+		// "plain" is the name that would say alphabetical: the file decides.
+		if got := styleDoc(t, "plain", tc.bst, ""); !strings.Contains(got, tc.want) {
+			t.Errorf("%s: want %q; page %q", tc.name, tc.want, got)
+		}
 	}
-	// unsrt.bst-like: sorted by name would say plain, the file says citation order.
-	if got := styleDoc(t, "plain", unsorted, ""); !strings.Contains(got, "Z[1].M[2].A[3].") {
-		t.Errorf("a .bst without SORT keeps citation order; page %q", got)
+	// A style that only the interpreter cannot read falls back to the SORT token.
+	if got := styleDoc(t, "mystyle", lower, ""); !strings.Contains(got, "Z[3].M[2].A[1].") {
+		t.Errorf("lowercase sort must sort; page %q", got)
 	}
 }
 
@@ -83,6 +105,9 @@ func TestBibliographyEmptyStyleNameSorts(t *testing.T) {
 // rest in database order (BibTeX expands * to every entry not yet cited).
 func TestBibliographyCitationOrderThenNociteAll(t *testing.T) {
 	got := styleDoc(t, "unsrt", "", `\nocite{*}`)
+	if !strings.Contains(got, "Z[1].M[2].A[3].") {
+		t.Errorf("want Z[1].M[2].A[3]; page %q", got)
+	}
 	zi, mi, ai, ei := strings.Index(got, "LastBook"), strings.Index(got, "MiddleBook"),
 		strings.Index(got, "FirstBook"), strings.Index(got, "ExtraBook")
 	if !(zi >= 0 && zi < mi && mi < ai && ai < ei) {
@@ -111,17 +136,24 @@ func TestBibliographyNumbersCitesOnBothSidesOfIt(t *testing.T) {
 	}
 }
 
-func TestBstSorts(t *testing.T) {
+// bstHasSort reads commands as bibtex.web 3476-3578 does: case-insensitively,
+// anywhere on a line, never from a comment, a string or a function body's name.
+func TestBstHasSort(t *testing.T) {
 	for src, want := range map[string]bool{
-		"SORT\n":            true,
-		"  SORT {x}\n":      true,
-		"% SORT\n":          false,
-		"ITERATE {x}\n":     false,
-		"FUNCTION {sorted}": false,
-		"":                  false,
+		"SORT\n":                             true,
+		"  SORT {x}\n":                       true,
+		"sort\n":                             true,
+		"Sort\n":                             true,
+		"READ ITERATE {presort} SORT\n":      true,
+		"READ\nITERATE {presort} sort % x\n": true,
+		"% SORT\n":                           false,
+		"ITERATE {x}\n":                      false,
+		"FUNCTION {sorted}{ \"SORT\" }":      false,
+		"FUNCTION {sort}{ skip$ }":           false,
+		"":                                   false,
 	} {
-		if got := bstSorts(src); got != want {
-			t.Errorf("bstSorts(%q) = %v, want %v", src, got, want)
+		if got := bstHasSort(src); got != want {
+			t.Errorf("bstHasSort(%q) = %v, want %v", src, got, want)
 		}
 	}
 }

@@ -37,9 +37,12 @@ package engine
 //   - Author names: "Last, First" is reordered to "First Last"; multiple authors
 //     are joined with ", " and a final " and ". No von/Jr particle handling and no
 //     initials abbreviation (a plain, readable approximation, not bst-exact).
-//   - Ordering: alphabetical by first author surname (the plain/abbrv/acm/siam
-//     family) unless the style's .bst has no SORT command — unsrt, ieeetr, IEEEtran,
-//     elsarticle-num — which lists citation order; numbering follows that order.
+//   - Ordering: the style's .bst is interpreted (bstinterp.go) as far as the
+//     sort.key$ strings: READ, the ITERATE/REVERSE passes (presort), then SORT
+//     (bibtex.web 4814-4950). plain/abbrv sort by author, unsrt-like styles keep
+//     citation order, and a style that sorts by a sequence number (unsrtnat) too.
+//     A .bst the interpreter cannot run falls back to "SORT present" (read as
+//     bibtex.web 3476-3578 reads commands), then to the style name.
 //     alpha's label sort is not modelled (it sorts like plain, labels stay numbers).
 //   - Field values are emitted as LaTeX source, so \'e, {LaTeX}, ~ etc. work; a
 //     value must be valid LaTeX (as in real BibTeX).
@@ -697,11 +700,7 @@ func (e *Engine) doBibliography() {
 	if len(included) == 0 {
 		return
 	}
-	if e.styleKeepsCitationOrder() {
-		included = inCitationOrder(included, e.citeOrder)
-	} else {
-		sortEntriesPlain(included)
-	}
+	included = e.orderBibliography(included)
 	if e.bibAuthor == nil {
 		e.bibAuthor = map[string]string{}
 	}
@@ -809,34 +808,37 @@ var citationOrderStyles = map[string]bool{
 	"elsarticle-num": true, "elsarticle-num-names": true,
 }
 
-// bstSorts reports whether a .bst source sorts its references: BibTeX only
-// reorders them through the SORT command, so a style without one lists them in
-// the order the .aux cited them. SORT is a command, so it is a word that opens a
-// line; a "% SORT" comment does not count.
-func bstSorts(src string) bool {
-	for _, line := range strings.Split(src, "\n") {
-		if f := strings.Fields(line); len(f) > 0 && f[0] == "SORT" {
-			return true
-		}
-	}
-	return false
-}
-
-// styleKeepsCitationOrder reports whether the \bibliographystyle in force lists
-// references in citation order. The style's own .bst decides when it is on the
-// search path (a paper often ships one: spmpsci.bst, icml2026.bst); otherwise the
-// name table above does. No \bibliographystyle, or an unknown style, sorts as
-// plain always did.
-func (e *Engine) styleKeepsCitationOrder() bool {
+// orderBibliography lists the entries as the \bibliographystyle in force would.
+// The style's own .bst decides when it is on the search path (a paper often
+// ships one: spmpsci.bst, icml2026.bst): it is interpreted over the cited
+// entries (bstOrder), because the order is what its SORT commands leave, not
+// whether one exists (unsrtnat.bst has SORT and ends in citation order). A .bst
+// the interpreter cannot follow falls back to "has a SORT command, so
+// alphabetical" (bstHasSort), and a style whose .bst is absent to the name
+// table above. No \bibliographystyle, or an unknown style, sorts as plain.
+func (e *Engine) orderBibliography(included []bibEntry) []bibEntry {
 	// \bibliographystyle takes a list; BibTeX reads only the first name.
 	name := strings.TrimSpace(strings.Split(e.bibStyle, ",")[0])
-	if name == "" {
-		return false
+	cited := inCitationOrder(included, e.citeOrder)
+	keep := false
+	switch {
+	case name == "":
+	default:
+		if data, _, ok := e.findTeXFile(name, []string{".bst"}); ok {
+			src := string(data)
+			if out, ok := bstOrder(src, cited); ok {
+				return out
+			}
+			keep = !bstHasSort(src)
+		} else {
+			keep = citationOrderStyles[strings.ToLower(name)]
+		}
 	}
-	if data, _, ok := e.findTeXFile(name, []string{".bst"}); ok {
-		return !bstSorts(string(data))
+	if keep {
+		return cited
 	}
-	return citationOrderStyles[strings.ToLower(name)]
+	sortEntriesPlain(cited)
+	return cited
 }
 
 // inCitationOrder lists entries as the document first cited them; entries only
