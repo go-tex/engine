@@ -64,11 +64,9 @@ func loadTFM(name string) (*tfm.Font, error) {
 		tfmCacheMu.Unlock()
 	}
 	e.once.Do(func() {
-		data, err := tfmFS.ReadFile(tfmPath(name))
-		if err != nil {
-			e.err = fmt.Errorf("engine: no embedded TFM %q", name)
-			return
-		}
+		// The Stat above found this file in an immutable embed.FS, so the read
+		// cannot fail; were it to, empty data is a parse error, never a font.
+		data, _ := tfmFS.ReadFile(tfmPath(name))
 		e.font, e.err = parseTFM(name, data)
 	})
 	return e.font, e.err
