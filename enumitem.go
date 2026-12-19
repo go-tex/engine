@@ -284,9 +284,15 @@ func (e *Engine) doEnumitemOpt() {
 		// \parskip, so leaving it alone made noitemsep keep a paragraph skip enumitem
 		// removes.
 		out = append(out, assignToks("parsep", sepToks)...)
+		// \list sets \parskip to \parsep after the options (latex.ltx:14238);
+		// the openers set it BEFORE this primitive, so it follows \parsep here.
+		out = append(out, assignToks("parskip", sepToks)...)
 		if nosep {
 			out = append(out, assignToks("partopsep", stringToToks("0pt"))...)
 			out = append(out, assignToks("topsep", stringToToks("0pt"))...)
+			// \@topsepadd is spent at BOTH ends: enumitem zeroes the registers
+			// before \@trivlist computes it, so it closes with nothing too.
+			out = append(out, assignToks("@topsepadd", stringToToks("0pt"))...)
 		}
 	}
 
