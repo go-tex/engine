@@ -148,8 +148,47 @@ func (e *Engine) readTitleGroupBoth() (detok, plain string) {
 		}
 		return "", ""
 	}
-	toks := e.expandList(e.grabGroup())
+	toks := e.expandList(dropLabels(e.grabGroup()))
 	return e.toksToString(toks), e.tokensToPlainText(toks)
+}
+
+// dropLabels removes every \label{…} from a title that is about to be written to
+// the contents. pdflatex writes the title through \protected@write, where \label
+// is not protected: it expands to a write of its own, which is not a write at all
+// in that context, so the label is never defined and nothing of it reaches the
+// .toc/.lof line (read with pdflatex: `\section[Short \label{s1} S]{Long}` leaves
+// "Short  S" in the .toc and \ref{s1} undefined; likewise for \caption). Expanding
+// it here instead put \gotex@rawlabel into the title string, which the list then
+// retokenised as the undefined \gotex.
+func dropLabels(ts []tok) []tok {
+	out := make([]tok, 0, len(ts))
+	for i := 0; i < len(ts); i++ {
+		t := ts[i]
+		if t.cs_ && t.cs == "label" {
+			j := i + 1
+			for j < len(ts) && ts[j].cat == catSpace && !ts[j].cs_ {
+				j++
+			}
+			if j < len(ts) && ts[j].cat == catBegin && !ts[j].cs_ {
+				for depth := 0; j < len(ts); j++ {
+					if ts[j].cs_ {
+						continue
+					}
+					if ts[j].cat == catBegin {
+						depth++
+					} else if ts[j].cat == catEnd {
+						if depth--; depth == 0 {
+							break
+						}
+					}
+				}
+				i = j
+				continue
+			}
+		}
+		out = append(out, t)
+	}
+	return out
 }
 
 // readBraceGroupString reads a {…} group and returns its content fully expanded
