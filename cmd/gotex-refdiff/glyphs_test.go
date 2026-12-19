@@ -319,3 +319,12 @@ func TestGlyphsFlagRefusals(t *testing.T) {
 		t.Fatalf("code %d: %s", code, errb.String())
 	}
 }
+
+// An unopenable PDF is an error, never a document with no pages: a missing
+// file must not read as a PDF that merely has nothing to compare.
+func TestReadPagesRefusesAnUnopenablePDF(t *testing.T) {
+	pages, err := readPages(t.TempDir()+"/absent.pdf", "word")
+	if err == nil || pages != nil {
+		t.Fatalf("want an error and no pages, got %v, %v", pages, err)
+	}
+}
