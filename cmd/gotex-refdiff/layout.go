@@ -493,6 +493,8 @@ type layoutResult struct {
 	refEngine string
 	// readErrs lists what could not be read from either PDF (see pdfLayout).
 	readErrs []string
+	// glyph holds the -glyphs hunks; nil when the mode is off.
+	glyph *glyphReport
 }
 
 // analyzeLayout runs the full per-paper layout pipeline: resolve the top-level
@@ -568,6 +570,9 @@ func analyzeLayout(dir, id, workDir string, pipe layoutPipeline) layoutResult {
 		res.readErrs = append(res.readErrs, "gotex: "+e)
 	}
 	res.refEngine = pipe.refEngineFor(id)
+	if pipe.glyphs != nil {
+		res.glyph = analyzeGlyphs(refPDF, gotPDF, *pipe.glyphs)
+	}
 	res.status = statusOK
 	return res
 }
@@ -648,6 +653,8 @@ type layoutPipeline struct {
 	// refName names the engine compileRef runs ("pdflatex" or "tectonic"), so a
 	// report says what its numbers are against.
 	refName string
+	// glyphs, when set, adds the -glyphs text-divergence hunks to every paper.
+	glyphs *glyphConfig
 }
 
 // refEngineFor names the reference behind a paper's numbers: a precomputed PDF
