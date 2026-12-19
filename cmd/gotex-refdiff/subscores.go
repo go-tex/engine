@@ -425,7 +425,7 @@ func unusedIdx(used []bool) []int {
 func orderedPairs(ri, gi []int, eq func(i, j int) bool) [][2]int {
 	sc, err := gfxAlign(ri, gi, eq, &seqdiff.Options{MaxD: gfxMaxD, Degrade: true})
 	if err != nil {
-		return nil // unread alignment pairs nothing: no credit without a verified script
+		return nil // an alignment that failed pairs nothing: no credit without a script
 	}
 	var out [][2]int
 	for _, op := range sc.Ops {
@@ -474,8 +474,16 @@ func scoreGraphics(refG, gotG []graphic, s *subScores, mark func(cat, label stri
 	// ⛔ BOTH passes keep DOCUMENT ORDER: TeX keeps the floats of one class in the
 	// order they were given, so a figure may move but two figures may not swap.
 	// Each pass is an order-preserving alignment (seqdiff Myers, equality = same
-	// size/identity), not a first-fit scan: two distinct same-size figures swapped
-	// across pages cannot both be paired, so cannot both earn "moved" credit.
+	// size/identity), not a first-fit scan: two figures of DIFFERENT size (or with
+	// different image ids) swapped across pages cannot both be paired, so cannot
+	// both earn "moved" credit.
+	//
+	// ⛔ LIMIT: two figures of EQUAL size and no distinguishing id are the same
+	// figure to this score, so swapping them is invisible (graphics 1.0, moved 0).
+	// Images carry an id (pixel grid); a form (every included PDF figure) has none,
+	// because hashing its stream was measured to differ between pdflatex and gotex
+	// for the same figure (see pdfruns.Graphic.ID). Pinned by
+	// TestGraphicsEqualSizeFormsSwapUndetected.
 	usedR, usedG := make([]bool, len(refG)), make([]bool, len(gotG))
 	matched := 0
 	for pass := 0; pass < 2; pass++ {

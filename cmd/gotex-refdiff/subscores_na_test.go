@@ -200,6 +200,28 @@ func TestGraphicsSwapKeepsDocumentOrder(t *testing.T) {
 	}
 }
 
+// TestGraphicsEqualSizeFormsSwapUndetected pins the limit of the graphics score:
+// two figures of equal size are indistinguishable unless their ids differ. Forms
+// (included PDF figures) carry no id, so their swap scores 1.0 with nothing moved;
+// images with different pixel grids are told apart and the swap costs credit.
+func TestGraphicsEqualSizeFormsSwapUndetected(t *testing.T) {
+	mk := func(page int, id string) graphic {
+		return graphic{page: page, x0: 100, y0: 100, x1: 400, y1: 300, id: id}
+	}
+	// No ids (forms): swapped across pages, undetected.
+	s := subsOf(subDoc(), []graphic{mk(0, ""), mk(1, "")}, []graphic{mk(0, ""), mk(1, "")})
+	if s.gfxMoved != 0 || !near(s.graphics, 1) {
+		t.Errorf("equal-size forms: moved %d graphics %v, want 0 and 1 (indistinguishable)", s.gfxMoved, s.graphics)
+	}
+	// Different image ids: the swap is seen, only one figure keeps its order.
+	ref := []graphic{mk(0, "image:10x10"), mk(1, "image:20x20")}
+	got := []graphic{mk(0, "image:20x20"), mk(1, "image:10x10")}
+	s = subsOf(subDoc(), ref, got)
+	if s.gfxMoved != 1 || !near(s.graphics, 0.5) {
+		t.Errorf("equal-size images with different ids: moved %d graphics %v, want 1 and 0.5", s.gfxMoved, s.graphics)
+	}
+}
+
 // TestOrderedPairsEmptyAndError: an empty side yields no pairs, and an alignment
 // that errors pairs nothing (no credit without a script).
 func TestOrderedPairsEmptyAndError(t *testing.T) {
