@@ -1881,13 +1881,7 @@ func (e *Engine) loadMore() {
 		csTok(" "), // control space: the interword glue
 	}}
 	// In an \hbox, \par does nothing at all (tex.web:21178-21185; see buildBoxList).
-	e.prim("par", func(e *Engine) {
-		if e.restrictedH {
-			return
-		}
-		e.suppressParskip = false
-		e.endParagraph()
-	})
+	e.prim("par", func(e *Engine) { e.doPar() })
 	e.prim("halign", func(e *Engine) { e.doHalign() })
 	e.prim("patterns", func(e *Engine) { e.doPatterns() })
 	e.prim("hyphenation", func(e *Engine) { e.doHyphenation() })
@@ -3257,6 +3251,17 @@ func (e *Engine) caseOf(r rune, up bool) rune {
 		return r + 32
 	}
 	return r
+}
+
+// doPar is \par: nothing in an \hbox (tex.web:21178-21185), otherwise the paragraph
+// ends and the \parskip a display suppressed is forgotten. setspace.sty writes this
+// very \par (setspace.sty:521, 526), so \spacing calls it too.
+func (e *Engine) doPar() {
+	if e.restrictedH {
+		return
+	}
+	e.suppressParskip = false
+	e.endParagraph()
 }
 
 // doCharCode implements the \lccode/\uccode assignment: a character code, an

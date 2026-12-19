@@ -191,6 +191,7 @@ func parseOK(s string) bool {
 // restores it and a named command used inside composes with it, LIFO, as the
 // package does.
 func (e *Engine) doSpacing() {
+	e.doPar() // the \par of \spacing (setspace.sty:526)
 	e.beginGroupKind(semiSimpleGroup)
 	if arg := e.readBraceName(); parseOK(arg) {
 		e.setLineStretchDec(arg)
@@ -198,8 +199,28 @@ func (e *Engine) doSpacing() {
 	}
 }
 
-// endSpacing is \endspacing: the \endgroup of \restore@spacing.
-func (e *Engine) endSpacing() { e.closeSemiSimple() }
+// endSpacing is \endspacing, \restore@spacing (setspace.sty:516-523):
+//
+//	\par \vskip\parskip \vskip\baselineskip \endgroup \vskip-\parskip \vskip-\baselineskip
+//
+// The first two skips are read inside the group, with the stretched \baselineskip,
+// and the last two after it, with the outer one; what stays on the list is the
+// difference, which pdfTeX measures as 28.89pt where the engine left 14.45pt.
+func (e *Engine) endSpacing() {
+	e.doPar()
+	e.contribute(glueNode{spec: e.namedSkip("parskip")})
+	e.contribute(glueNode{spec: glueSpec{width: e.baselineskip}})
+	e.closeSemiSimple()
+	// \vskip-\parskip is read after \endgroup (setspace.sty:521): the OUTER \parskip.
+	e.contribute(glueNode{spec: negGlue(e.namedSkip("parskip"))})
+	e.contribute(glueNode{spec: glueSpec{width: -e.baselineskip}})
+}
+
+// negGlue is \vskip-<glue>: every component changes sign, the orders stay.
+func negGlue(g glueSpec) glueSpec {
+	g.width, g.stretch, g.shrink = -g.width, -g.stretch, -g.shrink
+	return g
+}
 
 // singleSpaceUnderSetspace gives a float or a footnote the single spacing setspace.sty
 // gives it, and only when the document loaded setspace. setspace.sty:425-430 wraps
