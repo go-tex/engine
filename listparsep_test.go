@@ -50,6 +50,11 @@ func TestListParsep(t *testing.T) {
 		{"enumitem noitemsep", "10pt,enumitem",
 			`Aaaa\par\begin{itemize}[noitemsep]\item Bbbb\par Bbb2\item Cccc\end{itemize}\noindent Dddd`,
 			[]float64{127.850956, 149.768956, 161.723956, 173.678956, 195.596956}},
+		// itemsep=<dim> sets \itemsep alone (enumitem.sty l.247): \parsep and \parskip
+		// keep the level's value, so the paragraph break inside the item stays 15.94.
+		{"enumitem itemsep 10pt", "10pt,enumitem",
+			`Aaaa\par\begin{itemize}[itemsep=10pt]\item Bbbb\par Bbb2\item Cccc\end{itemize}\noindent Dddd`,
+			[]float64{127.850956, 149.768956, 165.708956, 191.611956, 213.529956}},
 		{"enumitem nosep", "10pt,enumitem",
 			`Aaaa\par\begin{itemize}[nosep]\item Bbbb\par Bbb2\item Cccc\end{itemize}\noindent Dddd`,
 			[]float64{127.850956, 139.805956, 151.760956, 163.715956, 175.671956}},

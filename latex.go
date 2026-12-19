@@ -502,8 +502,8 @@ const MiniLaTeXKernel = `
 % go through \gotex@listtopspace, which adds none: LaTeX's \trivlist sets \parsep to
 % \parskip, so the item's \addvspace{-\parskip} cancels it exactly (measured, pdfTeX:
 % center opens topsep+partopsep whatever \parskip is). Adding it for center opened a
-% centred block 6pt too far under \parskip .5pc (colm2026 papers: 2604.01487 lost
-% its Figure 1 caption off page 1 when the abstract's block grew).
+% centred block 6pt too far under \parskip .5pc. (Not a cure for the lost Figure 1
+% caption of 2604.01487: that is a page-packing defect, the page box ignoring \maxdepth.)
 \def\itemize{\gotex@listlevel\gotex@listtopsp\parskip\@listfirsttrue\advance\leftskip by24pt\advance\c@itemdepth by1\relax\ifcase\c@itemdepth\or\def\item{\par\gotex@iteminterspace\@ifnextbracket{\@itemopt}{\@bulletitem\labelitemi}}\or\def\item{\par\gotex@iteminterspace\@ifnextbracket{\@itemopt}{\@bulletitem\labelitemii}}\or\def\item{\par\gotex@iteminterspace\@ifnextbracket{\@itemopt}{\@bulletitem\labelitemiii}}\else\def\item{\par\gotex@iteminterspace\@ifnextbracket{\@itemopt}{\@bulletitem\labelitemiv}}\fi\parskip\parsep\@enumitemopt{itemize}}
 \def\enditemize{\par\gotex@endparenv\gotex@listend}
 \def\enumerate{\gotex@listlevel\gotex@listtopsp\parskip\@listfirsttrue\advance\leftskip by24pt\advance\c@enumdepth by1\relax\ifcase\c@enumdepth\or\c@enumi=0\relax\def\item{\par\gotex@iteminterspace\@ifnextbracket{\@itemopt}{\@listitem{enumi}\labelenumi}}\or\c@enumii=0\relax\def\item{\par\gotex@iteminterspace\@ifnextbracket{\@itemopt}{\@listitem{enumii}\labelenumii}}\or\c@enumiii=0\relax\def\item{\par\gotex@iteminterspace\@ifnextbracket{\@itemopt}{\@listitem{enumiii}\labelenumiii}}\else\c@enumiv=0\relax\def\item{\par\gotex@iteminterspace\@ifnextbracket{\@itemopt}{\@listitem{enumiv}\labelenumiv}}\fi\parskip\parsep\@enumitemopt{enumerate}}

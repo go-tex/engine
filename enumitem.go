@@ -205,6 +205,7 @@ func (e *Engine) doEnumitemOpt() {
 	var out []tok
 	// Spacing state, resolved after scanning every key so the last one wins.
 	spacingSet := false
+	zeroParsep := false
 	nosep := false
 	var sepToks []tok
 
@@ -256,10 +257,12 @@ func (e *Engine) doEnumitemOpt() {
 			}
 		case "noitemsep":
 			spacingSet = true
+			zeroParsep = true
 			nosep = false
 			sepToks = stringToToks("0pt")
 		case "nosep":
 			spacingSet = true
+			zeroParsep = true
 			nosep = true
 			sepToks = stringToToks("0pt")
 		default:
@@ -283,10 +286,13 @@ func (e *Engine) doEnumitemOpt() {
 		// for nosep (l.725-729), and \@iteminterspace now adds \parsep as the list's
 		// \parskip, so leaving it alone made noitemsep keep a paragraph skip enumitem
 		// removes.
-		out = append(out, assignToks("parsep", sepToks)...)
-		// \list sets \parskip to \parsep after the options (latex.ltx:14238);
-		// the openers set it BEFORE this primitive, so it follows \parsep here.
-		out = append(out, assignToks("parskip", sepToks)...)
+		// An explicit itemsep=<dim> sets only \itemsep (enumitem.sty l.247-248).
+		if zeroParsep {
+			out = append(out, assignToks("parsep", stringToToks("0pt"))...)
+			// \list sets \parskip to \parsep after the options (latex.ltx:14238);
+			// the openers set it BEFORE this primitive, so it follows \parsep here.
+			out = append(out, assignToks("parskip", stringToToks("0pt"))...)
+		}
 		if nosep {
 			out = append(out, assignToks("partopsep", stringToToks("0pt"))...)
 			out = append(out, assignToks("topsep", stringToToks("0pt"))...)
