@@ -120,11 +120,25 @@ func run(args []string, stdout, stderr io.Writer) int {
 	list := fs.String("list", "", "a file of paper paths, one per line, to sample from instead of walking -corpus (the same list gotex-abdiff takes)")
 	refPDFFlag := fs.String("ref-pdf", "", "-layout: a precomputed pdflatex PDF used as the reference (single-paper runs); tectonic is the fallback only")
 	refDir := fs.String("ref-dir", "", "-layout: a directory holding <paper>.pdf pdflatex references; a paper without one falls back to tectonic")
+	glyphs := fs.Bool("glyphs", false, "with -layout: align the ordered text of each paired page (seqdiff Myers) and list the divergence hunks by kind (hyphenation, word missing/added, ligature, other)")
+	glyphUnit := fs.String("glyph-unit", unitWord, "-glyphs: token unit, line, word or glyph")
+	glyphMaxD := fs.Int("glyph-maxd", 2000, "-glyphs: per-page cap on the edit distance searched; a page past it is reported as degraded (its hunk count and kinds are not meaningful and are left out of the totals; only its edited-token count is an upper bound)")
+	glyphPrint := fs.Int("glyph-print", 15, "-glyphs: hunks printed per paper (the counts always cover all)")
 	// Declared so -under-load is a known flag and shows in -h; main is what ACTS
 	// on it, before run is reached (see the note on main).
 	_ = fs.String("under-load", "", "measure even on a busy machine; the reason is STAMPED into the report")
 	if err := fs.Parse(args); err != nil {
 		return 2
+	}
+	var gcfg *glyphConfig
+	if *glyphs {
+		c, err := newGlyphConfig(*glyphUnit, *glyphMaxD)
+		if err != nil {
+			fmt.Fprintf(stderr, "gotex-refdiff: %v\n", err)
+			return 2
+		}
+		gcfg = &c
+		*layout = true
 	}
 	if *corpus == "" && *list == "" {
 		fmt.Fprintln(stderr, "gotex-refdiff: one of -corpus or -list is required")
@@ -187,6 +201,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	if *layout {
 		pipe := realLayoutPipeline(gotexBin, *timeout)
 		pipe.refFor = refLookup(*refPDFFlag, *refDir)
+		pipe.glyphs = gcfg
 		results := make([]layoutResult, 0, len(sample))
 		for i, dir := range sample {
 			id := filepath.Base(dir)
@@ -201,6 +216,9 @@ func run(args []string, stdout, stderr io.Writer) int {
 		warnExtractErrors(stderr, layoutDiagnostics(results))
 		warnTimedOut(stderr, layoutTimeoutDiagnostics(results))
 		reportLayout(results, stdout)
+		if gcfg != nil {
+			reportGlyphs(results, stdout, *glyphPrint)
+		}
 		return 0
 	}
 
