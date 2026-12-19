@@ -5,11 +5,14 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"math"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/go-deltasync/seqdiff"
 )
 
 // noFonts returns a copy of ws with no font on any word: what a PDF whose content
@@ -79,20 +82,68 @@ func TestGeometryNotMeasuredWithoutBodyPairs(t *testing.T) {
 // which included "both PDFs failed to open").
 func TestGraphicsNotMeasuredWhenUnread(t *testing.T) {
 	a := graphic{page: 0, x0: 100, y0: 100, x1: 300, y1: 250}
-	s := scoreLayoutRead(subDoc(), subDoc(), 1, 1, []graphic{a}, nil, true).sub
+	s := scoreLayoutRead(subDoc(), subDoc(), 1, 1, []graphic{a}, nil, unread{gfx: true}).sub
 	if s.measured("graphics") {
 		t.Fatalf("graphics = %v with an unread side, want n/a", s.graphics)
 	}
 	if s.refGfx != 1 || s.gotGfx != 0 {
 		t.Errorf("graphic counts = %d/%d, want 1/0 reported even when unread", s.refGfx, s.gotGfx)
 	}
-	s = scoreLayoutRead(subDoc(), subDoc(), 1, 1, nil, nil, false).sub
+	s = scoreLayoutRead(subDoc(), subDoc(), 1, 1, nil, nil, unread{}).sub
 	if s.measured("graphics") {
 		t.Fatalf("graphics = %v with no graphic on either side, want n/a", s.graphics)
 	}
 	// Read, with graphics on both sides: measured.
-	if s := scoreLayoutRead(subDoc(), subDoc(), 1, 1, []graphic{a}, []graphic{a}, false).sub; !near(s.graphics, 1) {
+	if s := scoreLayoutRead(subDoc(), subDoc(), 1, 1, []graphic{a}, []graphic{a}, unread{}).sub; !near(s.graphics, 1) {
 		t.Fatalf("graphics = %v, want 1", s.graphics)
+	}
+}
+
+// TestStyleNotMeasuredWhenFontsUnread: fonts that could not be read on a page of
+// either side make style n/a even though other pages' pairs carry fonts; graphics
+// stays measured, the two flags being independent.
+func TestStyleNotMeasuredWhenFontsUnread(t *testing.T) {
+	a := graphic{page: 0, x0: 100, y0: 100, x1: 300, y1: 250}
+	s := scoreLayoutRead(subDoc(), subDoc(), 1, 1, []graphic{a}, []graphic{a}, unread{fonts: true}).sub
+	if s.measured("style") {
+		t.Fatalf("style = %v with unread fonts, want n/a", s.style)
+	}
+	if s.stylePairs != 100 {
+		t.Errorf("style pairs = %d, want the 100 readable ones still reported", s.stylePairs)
+	}
+	if !s.measured("graphics") {
+		t.Errorf("graphics n/a because fonts were unread")
+	}
+	if s := scoreLayoutRead(subDoc(), subDoc(), 1, 1, nil, nil, unread{}).sub; !s.measured("style") {
+		t.Errorf("style n/a with every font read")
+	}
+}
+
+// TestGraphicsContentIdentity: two graphics of the same size are the same figure
+// only when their content ids do not contradict each other. With one of two
+// same-size figures missing in gotex, the surviving one must pair with its own
+// twin, and the other reference figure is a loss; an unknown id stays compatible.
+func TestGraphicsContentIdentity(t *testing.T) {
+	mk := func(page int, id string) graphic {
+		return graphic{page: page, x0: 100, y0: 100, x1: 300, y1: 250, id: id}
+	}
+	ref := []graphic{mk(0, "image:10x10"), mk(1, "image:20x20")}
+	// gotex lost the first figure and kept the second, one page earlier.
+	got := []graphic{mk(0, "image:20x20")}
+	s := subsOf(subDoc(), ref, got)
+	if s.gfxMoved != 1 {
+		t.Errorf("moved = %d, want 1 (the surviving figure pairs with its own twin)", s.gfxMoved)
+	}
+	if want := 2.0 * 1 / 3; !near(s.graphics, want) {
+		t.Errorf("graphics = %v, want %v (one of two figures lost)", s.graphics, want)
+	}
+	// Different content at the same size on the same page is not a match.
+	if s := subsOf(subDoc(), []graphic{mk(0, "image:10x10")}, []graphic{mk(0, "image:20x20")}); s.graphics != 0 {
+		t.Errorf("graphics = %v for two different images of one size, want 0", s.graphics)
+	}
+	// An id unknown on one side is compatible.
+	if s := subsOf(subDoc(), []graphic{mk(0, "form:ab")}, []graphic{mk(0, "")}); !near(s.graphics, 1) {
+		t.Errorf("graphics = %v with an unknown id, want 1", s.graphics)
 	}
 }
 
@@ -123,6 +174,71 @@ func TestGraphicsOnePageShift(t *testing.T) {
 	// Same-page matches come first: no shift is reported when pages agree.
 	if s := subsOf(subDoc(), ref, ref); s.gfxMoved != 0 || !near(s.graphics, 1) {
 		t.Errorf("identical graphics: graphics = %v moved %d", s.graphics, s.gfxMoved)
+	}
+}
+
+// TestGraphicsSwapKeepsDocumentOrder: TeX keeps floats of one class in order, so
+// two figures that swap pages are not both the same figure moved. Pairing across
+// pages is order-preserving: only one of the two may earn "moved" credit.
+func TestGraphicsSwapKeepsDocumentOrder(t *testing.T) {
+	mk := func(page int, w, h float64) graphic {
+		return graphic{page: page, x0: 100, y0: 100, x1: 100 + w, y1: 100 + h}
+	}
+	ref := []graphic{mk(0, 100, 50), mk(1, 200, 80)}
+	got := []graphic{mk(0, 200, 80), mk(1, 100, 50)}
+	s := subsOf(subDoc(), ref, got)
+	if s.gfxMoved != 1 {
+		t.Errorf("moved = %d for a swap, want 1 (order-preserving)", s.gfxMoved)
+	}
+	if want := 2.0 * 1 / 4; !near(s.graphics, want) {
+		t.Errorf("graphics = %v, want %v", s.graphics, want)
+	}
+	// The same order shifted is still fully credited (see TestGraphicsOnePageShift).
+	got = []graphic{mk(1, 100, 50), mk(2, 200, 80)}
+	if s := subsOf(subDoc(), ref, got); s.gfxMoved != 2 || !near(s.graphics, 1) {
+		t.Errorf("shift: moved %d graphics %v, want 2 and 1", s.gfxMoved, s.graphics)
+	}
+}
+
+// TestGraphicsEqualSizeFormsSwapUndetected pins the limit of the graphics score:
+// two figures of equal size are indistinguishable unless their ids differ. Forms
+// (included PDF figures) carry no id, so their swap scores 1.0 with nothing moved;
+// images with different pixel grids are told apart and the swap costs credit.
+func TestGraphicsEqualSizeFormsSwapUndetected(t *testing.T) {
+	mk := func(page int, id string) graphic {
+		return graphic{page: page, x0: 100, y0: 100, x1: 400, y1: 300, id: id}
+	}
+	// No ids (forms): swapped across pages, undetected.
+	s := subsOf(subDoc(), []graphic{mk(0, ""), mk(1, "")}, []graphic{mk(0, ""), mk(1, "")})
+	if s.gfxMoved != 0 || !near(s.graphics, 1) {
+		t.Errorf("equal-size forms: moved %d graphics %v, want 0 and 1 (indistinguishable)", s.gfxMoved, s.graphics)
+	}
+	// Different image ids: the swap is seen, only one figure keeps its order.
+	ref := []graphic{mk(0, "image:10x10"), mk(1, "image:20x20")}
+	got := []graphic{mk(0, "image:20x20"), mk(1, "image:10x10")}
+	s = subsOf(subDoc(), ref, got)
+	if s.gfxMoved != 1 || !near(s.graphics, 0.5) {
+		t.Errorf("equal-size images with different ids: moved %d graphics %v, want 1 and 0.5", s.gfxMoved, s.graphics)
+	}
+}
+
+// TestOrderedPairsEmptyAndError: an empty side yields no pairs, and an alignment
+// that errors pairs nothing (no credit without a script).
+func TestOrderedPairsEmptyAndError(t *testing.T) {
+	if p := orderedPairs(nil, []int{0}, func(i, j int) bool { return true }); len(p) != 0 {
+		t.Errorf("empty side paired %v", p)
+	}
+	if p := orderedPairs([]int{0, 1}, []int{0, 1}, func(i, j int) bool { return i == j }); len(p) != 2 {
+		t.Errorf("identical sequences paired %v, want 2", p)
+	}
+	saved := gfxAlign
+	defer func() { gfxAlign = saved }()
+	gfxAlign = func(a, b []int, eq func(x, y int) bool, o *seqdiff.Options) (seqdiff.Script, error) {
+		// A script alongside the error: it must still earn no credit.
+		return seqdiff.Script{Ops: []seqdiff.Op{{Kind: seqdiff.Equal, A: 0, B: 0}}}, errors.New("boom")
+	}
+	if p := orderedPairs([]int{0}, []int{0}, func(i, j int) bool { return true }); len(p) != 0 {
+		t.Errorf("failed alignment paired %v", p)
 	}
 }
 

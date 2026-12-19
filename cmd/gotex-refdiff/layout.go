@@ -95,7 +95,8 @@ type pdfLayout struct {
 	// carries them was not fully read, never agreement and never loss.
 	readErrs []string
 	// fontsUnread and gfxUnread are set when the font runs, respectively the
-	// graphics, of at least one page could not be read.
+	// graphics, of at least one page could not be read. Both reach scoreSubs
+	// (through unread) and make style, respectively graphics, not measured.
 	fontsUnread, gfxUnread bool
 }
 
@@ -368,15 +369,20 @@ func scoreLayout(ref, got []normWord, refPages, gotPages int) layoutScore {
 // scoreLayoutFull is scoreLayout plus the per-category subscores, aligning the
 // two streams once. The combined score is bit-for-bit scoreLayout's.
 func scoreLayoutFull(ref, got []normWord, refPages, gotPages int, refG, gotG []graphic) layoutScore {
-	return scoreLayoutRead(ref, got, refPages, gotPages, refG, gotG, false)
+	return scoreLayoutRead(ref, got, refPages, gotPages, refG, gotG, unread{})
 }
 
-// scoreLayoutRead is scoreLayoutFull for sides whose graphics may not have been
-// read in full (gfxUnread): graphics is then not measured.
-func scoreLayoutRead(ref, got []normWord, refPages, gotPages int, refG, gotG []graphic, gfxUnread bool) layoutScore {
+// unread says what a side's PDF read could not deliver in full: the fonts of at
+// least one page, the graphics of at least one page. Each makes its category not
+// measured (n/a) rather than scored on the part that happened to be readable.
+type unread struct{ fonts, gfx bool }
+
+// scoreLayoutRead is scoreLayoutFull for sides whose fonts or graphics may not
+// have been read in full: style, respectively graphics, is then not measured.
+func scoreLayoutRead(ref, got []normWord, refPages, gotPages int, refG, gotG []graphic, un unread) layoutScore {
 	pairs := plausiblePairs(alignWords(ref, got), ref, got)
 	s := scoreFromPairs(pairs, ref, got, refPages, gotPages)
-	s.sub = scoreSubs(pairs, ref, got, refPages, gotPages, refG, gotG, gfxUnread)
+	s.sub = scoreSubs(pairs, ref, got, refPages, gotPages, refG, gotG, un)
 	return s
 }
 
@@ -551,7 +557,10 @@ func analyzeLayout(dir, id, workDir string, pipe layoutPipeline) layoutResult {
 		return res
 	}
 	res.score = scoreLayoutRead(refWords, gotWords, len(refX.layout.pages), len(gotX.layout.pages),
-		refX.layout.graphics, gotX.layout.graphics, refX.layout.gfxUnread || gotX.layout.gfxUnread)
+		refX.layout.graphics, gotX.layout.graphics, unread{
+			fonts: refX.layout.fontsUnread || gotX.layout.fontsUnread,
+			gfx:   refX.layout.gfxUnread || gotX.layout.gfxUnread,
+		})
 	for _, e := range refX.layout.readErrs {
 		res.readErrs = append(res.readErrs, "reference: "+e)
 	}

@@ -14,6 +14,25 @@ import (
 type Graphic struct {
 	X0, Y0, X1, Y1 float64
 	Kind           string // "image", "form" or "inline"
+	// ID is the graphic's content identity, independent of where it is placed: an
+	// image is "image:<width>x<height>" (the pixel grid, not the encoding, which
+	// two engines choose differently). A form has NO ID: hashing its decoded
+	// stream was measured on 10 papers and the same included figure hashes
+	// differently in pdflatex and gotex (graphics 0.629 -> 0.518, moved 18 -> 4 on
+	// one paper). It is also empty for an inline image or an unreadable /Width, and
+	// an empty ID is "unknown", which a comparison must treat as compatible with
+	// any other, never as equal.
+	ID string
+}
+
+// imageID is "image:<w>x<h>" from the image XObject's /Width and /Height.
+func imageID(doc *reader.Document, s *reader.Stream) string {
+	w, okw := reader.ToInt(resolve(doc, s.Dict["Width"]))
+	h, okh := reader.ToInt(resolve(doc, s.Dict["Height"]))
+	if !okw || !okh {
+		return ""
+	}
+	return fmt.Sprintf("image:%dx%d", w, h)
 }
 
 // PageGraphics walks one page's content stream and returns every image, form
@@ -74,9 +93,12 @@ func PageGraphics(doc *reader.Document, page int) ([]Graphic, error) {
 			sub, _ := reader.ToName(resolve(doc, s.Dict["Subtype"]))
 			switch sub {
 			case "Image":
-				out = append(out, boxOf(ctm, [4]float64{0, 0, 1, 1}, "image"))
+				g := boxOf(ctm, [4]float64{0, 0, 1, 1}, "image")
+				g.ID = imageID(doc, s)
+				out = append(out, g)
 			case "Form":
-				out = append(out, formBox(doc, s, ctm))
+				g := formBox(doc, s, ctm)
+				out = append(out, g)
 			}
 		}
 	}

@@ -48,6 +48,8 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/go-deltasync/seqdiff"
+
 	"github.com/go-tex/engine/cmd/internal/pdfruns"
 )
 
@@ -77,6 +79,9 @@ const (
 type graphic struct {
 	page           int
 	x0, y0, x1, y1 float64
+	// id is the graphic's content identity (see pdfruns.Graphic.ID); empty is
+	// unknown and compatible with any id.
+	id string
 }
 
 // subScores is the per-category verdict for one paper.
@@ -170,7 +175,7 @@ func annotate(pl *pdfLayout, runs [][]pdfruns.Run, gfx [][]pdfruns.Graphic) {
 		}
 		h := pl.pages[pg].h
 		for _, g := range gs {
-			pl.graphics = append(pl.graphics, graphic{page: pg, x0: g.X0, x1: g.X1, y0: h - g.Y1, y1: h - g.Y0})
+			pl.graphics = append(pl.graphics, graphic{page: pg, x0: g.X0, x1: g.X1, y0: h - g.Y1, y1: h - g.Y0, id: g.ID})
 		}
 	}
 	for i := range pl.words {
@@ -269,9 +274,9 @@ func fontAt(runs []pdfruns.Run, h float64, w wordBox) (string, float64) {
 // scoreSubs computes the five subscores from the matched pairs. A subscore with
 // no evidence behind it is NaN ("not measured", see measured): no body pair for
 // geometry, nothing placed for placement, no pair with a font on both sides for
-// style, no graphic on either side (or gfxUnread, a side's graphics could not be
-// read) for graphics. It is never a 0 or a 1.
-func scoreSubs(pairs []alignPair, ref, got []normWord, refPages, gotPages int, refG, gotG []graphic, gfxUnread bool) subScores {
+// style (or un.fonts, a side's fonts could not be read), no graphic on either
+// side (or un.gfx, a side's graphics could not be read) for graphics. It is never a 0 or a 1.
+func scoreSubs(pairs []alignPair, ref, got []normWord, refPages, gotPages int, refG, gotG []graphic, un unread) subScores {
 	s := subScores{first: map[string]string{}}
 	mark := func(cat, label string) {
 		if _, ok := s.first[cat]; !ok {
@@ -331,7 +336,7 @@ func scoreSubs(pairs []alignPair, ref, got []normWord, refPages, gotPages int, r
 		}
 		if r.font != "" && g.font != "" {
 			s.stylePairs++
-			if fontKey(r.font) == fontKey(g.font) && math.Abs(r.size-g.size) <= styleSizeTol*math.Max(r.size, g.size) {
+			if fontsAgree(r.font, g.font) && math.Abs(r.size-g.size) <= styleSizeTol*math.Max(r.size, g.size) {
 				styleAgree++
 			} else {
 				mark("style", label)
@@ -378,11 +383,11 @@ func scoreSubs(pairs []alignPair, ref, got []normWord, refPages, gotPages int, r
 		mark("placement", "caption count")
 	}
 	s.style = math.NaN()
-	if s.stylePairs > 0 {
+	if s.stylePairs > 0 && !un.fonts {
 		s.style = float64(styleAgree) / float64(s.stylePairs)
 	}
 	s.graphics = math.NaN()
-	if !gfxUnread {
+	if !un.gfx {
 		s.graphics = scoreGraphics(refG, gotG, &s, mark)
 	} else {
 		s.refGfx, s.gotGfx = len(refG), len(gotG)
@@ -401,6 +406,45 @@ func anchorLabel(ws []normWord, i int) string {
 	return "start"
 }
 
+// unusedIdx lists the indices not yet used, in order.
+func unusedIdx(used []bool) []int {
+	var out []int
+	for i, u := range used {
+		if !u {
+			out = append(out, i)
+		}
+	}
+	return out
+}
+
+// orderedPairs aligns two index sequences with seqdiff's Myers (a longest common
+// subsequence under eq) and returns the matched (ref, got) index pairs in order.
+// The cost is bounded (graphics number in the tens); past the bound the search
+// degrades to a valid but non-minimal script, which can only pair FEWER figures,
+// never a swapped pair.
+func orderedPairs(ri, gi []int, eq func(i, j int) bool) [][2]int {
+	sc, err := gfxAlign(ri, gi, eq, &seqdiff.Options{MaxD: gfxMaxD, Degrade: true})
+	if err != nil {
+		return nil // an alignment that failed pairs nothing: no credit without a script
+	}
+	var out [][2]int
+	for _, op := range sc.Ops {
+		if op.Kind == seqdiff.Equal {
+			out = append(out, [2]int{ri[op.A], gi[op.B]})
+		}
+	}
+	return out
+}
+
+// gfxAlign is the call site of the edit-script search (swappable in tests, and
+// for another seqdiff entry point).
+var gfxAlign = func(a, b []int, eq func(x, y int) bool, o *seqdiff.Options) (seqdiff.Script, error) {
+	return seqdiff.Myers(a, b, eq, o)
+}
+
+// gfxMaxD bounds the graphics alignment (edit distance).
+const gfxMaxD = 4096
+
 // scoreGraphics is the Dice score of the two sides' graphics (see the file
 // comment) and records the counts and the first page that disagrees.
 func scoreGraphics(refG, gotG []graphic, s *subScores, mark func(cat, label string)) float64 {
@@ -417,30 +461,44 @@ func scoreGraphics(refG, gotG []graphic, s *subScores, mark func(cat, label stri
 	s.refGfx, s.gotGfx = len(refG), len(gotG)
 	near := func(a, b float64) bool { return math.Abs(a-b) <= gfxSizeTol*math.Max(a, b) }
 	same := func(x, y graphic) bool {
+		if x.id != "" && y.id != "" && x.id != y.id {
+			return false // different image or form: the same size is a coincidence
+		}
 		return near(x.x1-x.x0, y.x1-y.x0) && near(x.y1-x.y0, y.y1-y.y0)
 	}
 	// Two passes: a graphic first pairs with one of the same size on its own page,
 	// then the leftovers pair across pages. A figure that floated to the next page
 	// in one engine is therefore still the same figure (the Dice score is not zeroed
 	// for every later page by a one-page shift); the shift is reported as moved.
+	//
+	// ⛔ BOTH passes keep DOCUMENT ORDER: TeX keeps the floats of one class in the
+	// order they were given, so a figure may move but two figures may not swap.
+	// Each pass is an order-preserving alignment (seqdiff Myers, equality = same
+	// size/identity), not a first-fit scan: two figures of DIFFERENT size (or with
+	// different image ids) swapped across pages cannot both be paired, so cannot
+	// both earn "moved" credit.
+	//
+	// ⛔ LIMIT: two figures of EQUAL size and no distinguishing id are the same
+	// figure to this score, so swapping them is invisible (graphics 1.0, moved 0).
+	// Images carry an id (pixel grid); a form (every included PDF figure) has none,
+	// because hashing its stream was measured to differ between pdflatex and gotex
+	// for the same figure (see pdfruns.Graphic.ID). Pinned by
+	// TestGraphicsEqualSizeFormsSwapUndetected.
 	usedR, usedG := make([]bool, len(refG)), make([]bool, len(gotG))
 	matched := 0
 	for pass := 0; pass < 2; pass++ {
-		for i, x := range refG {
-			if usedR[i] {
-				continue
-			}
-			for j, y := range gotG {
-				if usedG[j] || !same(x, y) || (pass == 0 && x.page != y.page) {
-					continue
-				}
-				usedR[i], usedG[j] = true, true
-				matched++
-				if pass == 1 {
-					s.gfxMoved++
-					mark("graphics", fmt.Sprintf("page %d (moved to page %d)", x.page+1, y.page+1))
-				}
-				break
+		ri, gi := unusedIdx(usedR), unusedIdx(usedG)
+		eq := func(i, j int) bool {
+			x, y := refG[i], gotG[j]
+			return same(x, y) && (pass == 1 || x.page == y.page)
+		}
+		for _, p := range orderedPairs(ri, gi, eq) {
+			i, j := p[0], p[1]
+			usedR[i], usedG[j] = true, true
+			matched++
+			if pass == 1 {
+				s.gfxMoved++
+				mark("graphics", fmt.Sprintf("page %d (moved to page %d)", refG[i].page+1, gotG[j].page+1))
 			}
 		}
 	}

@@ -5,6 +5,8 @@ github.com/dsnet/compress v0.0.2-0.20230904184137-39efe44ab707/go.mod h1:qssHWj6
 github.com/dsnet/golib v0.0.0-20171103203638-1ea166775780/go.mod h1:Lj+Z9rebOhdfkVLjJ8T6VcRQv3SXugXy999NBtR9aFY=
 github.com/go-compressions/xz v0.3.1 h1:z4U2wNrV71pgUvxkSlBuoZc7JCJ7d+Tb3tSjyMeGhKc=
 github.com/go-compressions/xz v0.3.1/go.mod h1:ZbYM2CbKR8SZzq6rqhqlWFnBaXrNhWwQyTSslnYQ0FU=
+github.com/go-deltasync/seqdiff v0.1.0 h1:jtg8RKJBiIXpSV4+0IiB6BX+Pqmp27qFaQLNQhc7vzw=
+github.com/go-deltasync/seqdiff v0.1.0/go.mod h1:pGramFpRZCqXHaNX3Lzf4x+TeKeZTsiK7vjrLsRXCdE=
 github.com/go-gfx/gfx v0.45.0 h1:iX6C4w2gyMtr/uisn9hkC8195CdoTpZ4G3yY1R4fHto=
 github.com/go-gfx/gfx v0.45.0/go.mod h1:hxlz1mE4cWElBjah97Vuw3fnP6vGZOdccg79tPO3FzY=
 github.com/go-images/jpeg v0.3.0 h1:i6CGNbN2YNEz8stBI0hXjN6UwVGwQ9zCh8LvFeD8fHg=
@@ -25,6 +27,8 @@ github.com/go-pdfkit/render v0.69.1 h1:t341L3Lz/2H1/yt2uZ3QUrEejdp7BVrLCa3ogc7cH
 github.com/go-pdfkit/render v0.69.1/go.mod h1:VjnQZeNY5Rz4jmwSFD65KE64RHP3tEmL171H6e4KFQ8=
 github.com/go-simd/highway v0.0.14 h1:O3HPG00qgLGlrQyYBlMGyLYsuzZrqHA4+XNptPjV5gs=
 github.com/go-simd/highway v0.0.14/go.mod h1:t5XBPxqa10Lnj0frQS7Ur0JaN+/CckEmm5HXrqBDxXA=
+github.com/go-simd/levenshtein v0.0.0-20261129174808-00cff2c0a6c8 h1:8run2vRFbiec/dtsNkK42U8yxDEgThx9uUjKjg0OHgM=
+github.com/go-simd/levenshtein v0.0.0-20261129174808-00cff2c0a6c8/go.mod h1:okEZkQ+Xx6P6DxjidgcidjzcekiOkPJguWO/CL/7TCg=
 github.com/go-tex/math v0.68.0 h1:1P5gJb/Lcu2V03W39MyPsYFFtVOM3XuFmCebGljPw3w=
 github.com/go-tex/math v0.68.0/go.mod h1:Wn/mxUr7OlSc8EeID1k6yA2Nw8Xpay7g5smKuyIKUv4=
 github.com/go-tex/pdfrender v0.3.3 h1:R6DmL+waldtrcI8uJM3uU0MgBXbAJvBbJqRbwJEhzXM=
