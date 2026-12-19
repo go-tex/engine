@@ -367,6 +367,10 @@ func (e *Engine) findPageBreak(list []node, start int) int {
 	page := pageSoFar{total: e.topskipHeightAt(list, start)}
 	maxDepth := e.pageMaxDepth()
 	sawFootnote := false
+	tracing := e.namedInt("tracingpages") > 0
+	if tracing {
+		e.tracePageGoal(vsize, maxDepth) // tex.web §987
+	}
 	best := -1
 	least := math.Inf(1)
 	for i := start; i < len(list); i++ {
@@ -409,6 +413,20 @@ func (e *Engine) findPageBreak(list []node, start int) int {
 			// merely taller than \vsize. With the early return in place, every page
 			// whose glue could have been tightened stopped one item short, and the
 			// shrink was computed and then never consulted.
+			if tracing {
+				c := b
+				if b < awfulBad {
+					switch {
+					case forced:
+						c = float64(pen)
+					case b >= infBad:
+						c = deplorable
+					default:
+						c = b + float64(pen)
+					}
+				}
+				e.tracePageBreak(&page, vsize, b, pen, c, c <= least)
+			}
 			if b >= awfulBad { // overfull beyond what the page's glue can shrink
 				if best >= 0 {
 					return best
