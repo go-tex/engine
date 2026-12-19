@@ -51,6 +51,19 @@ func TestLabelInShortTextIsDropped(t *testing.T) {
 			`\section{Long \label{d} D}\tableofcontents`,
 			"1LongDContents1LongD1",
 			nil, nil},
+		{"section label in the short and the long title",
+			`\section[Short \label{a} S]{Long \label{b} L}\tableofcontents`,
+			"1LongLContents1ShortS1",
+			map[string]string{"b": "Short S"}, []string{"a"}},
+		{"protected vspace in the short title",
+			`\section[A\protect\vspace{1pt}B]{Long}\tableofcontents`,
+			"1LongContents1AB1", nil, nil},
+		{"vspace in the title",
+			`\section{A\vspace{1pt}B}\tableofcontents`,
+			"1ABContents1AB1", nil, nil},
+		{"discretionary hyphen in the short title",
+			`\section[Hy\-phen]{Long}\tableofcontents`,
+			"1LongContents1Hyphen1", nil, nil},
 	} {
 		// Strict: the undefined \gotex that the label's expansion left in the list
 		// was an error here.

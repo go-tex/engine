@@ -169,7 +169,8 @@ const LaTeX2eClassLead = `
 % \@startsection{name}{level}{indent}{beforeskip}{afterskip}{style} then *|[toc]|{title}.
 % The unstarred form NUMBERS the heading: when level<=secnumdepth it steps the
 % name's counter and prefixes \the<name>; the starred form is unnumbered. The
-% optional [toc-title] is accepted and ignored.
+% optional [toc-title] is the heading's entry in the contents and the text a
+% \nameref to it gives (\@currentlabelname); the page still shows the long title.
 %
 % The beforeskip (#4) and afterskip (#5) are the real vertical space a heading
 % consumes and MUST be honoured, not replaced by a fixed \medskip: article.cls
@@ -241,7 +242,7 @@ const LaTeX2eClassLead = `
 % The marks default to \@gobble (latex.ltx:12870-12872), so this costs nothing
 % until a page style redefines them; \ps@headings does
 % \def\sectionmark##1{\markright{\MakeUppercase{…##1}}}.
-\long\def\@gxnum#1#2#3#4#5#6{\ifnum#2>\c@secnumdepth\csname #1mark\endcsname{#5}\@gxhead{\@tsstyle{#1}{#3}}{\@tstitle{#1}{#6}}{\@tsafter{#1}{#4}}\else\refstepcounter{#1}\csname #1mark\endcsname{#5}\@tocentry{toc}{#2}{\csname the#1\endcsname}{#5}\@gxhead{\@tsstyle{#1}{#3}}{\@tslabel{#1}\@tstitle{#1}{#6}}{\@tsafter{#1}{#4}}\fi}
+\long\def\@gxnum#1#2#3#4#5#6{\ifnum#2>\c@secnumdepth\csname #1mark\endcsname{#5}\@gxhead{\@tsstyle{#1}{#3}}{\@tstitle{#1}{#6}}{\@tsafter{#1}{#4}}\else\refstepcounter{#1}\begingroup\def\label##1{}\xdef\@currentlabelname{#5}\endgroup\csname #1mark\endcsname{#5}\@tocentry{toc}{#2}{\csname the#1\endcsname}{#5}\@gxhead{\@tsstyle{#1}{#3}}{\@tslabel{#1}\@tstitle{#1}{#6}}{\@tsafter{#1}{#4}}\fi}
 % titlesec hooks (\titleformat / \titlespacing store per-name macros, see
 % classkernel.go). With nothing stored they expand to the class's own argument, so
 % a document without titlesec sets exactly what it did before.

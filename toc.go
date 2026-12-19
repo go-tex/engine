@@ -149,7 +149,33 @@ func (e *Engine) readTitleGroupBoth() (detok, plain string) {
 		return "", ""
 	}
 	toks := e.expandList(dropLabels(e.grabGroup()))
-	return e.toksToString(toks), e.tokensToPlainText(toks)
+	return titleToString(toks), e.tokensToPlainText(toks)
+}
+
+// titleToString is toksToString for a title that is retokenised later: a control
+// sequence whose name holds an @ (an engine internal such as \gotex@vspace that a
+// robust command expanded to) is written \csname…\endcsname, because the plain
+// \name form re-reads as \gotex followed by "@vspace" and is undefined. The
+// numberline marker is the one internal left raw: splitNumberline cuts on it.
+func titleToString(ts []tok) string {
+	var b strings.Builder
+	for _, t := range ts {
+		switch {
+		case t.cs_ && strings.ContainsRune(t.cs, '@') && `\`+t.cs != numberlineEnd:
+			b.WriteString("\\csname " + t.cs + "\\endcsname ")
+		case t.cs_:
+			b.WriteString("\\" + t.cs)
+			if isWord(t.cs) {
+				b.WriteByte(' ')
+			}
+		case t.cat == catParam:
+			b.WriteByte('#')
+			b.WriteRune(t.ch)
+		default:
+			b.WriteRune(t.ch)
+		}
+	}
+	return b.String()
 }
 
 // dropLabels removes every \label{…} from a title that is about to be written to

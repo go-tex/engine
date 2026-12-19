@@ -1266,6 +1266,7 @@ const MiniLaTeXKernel = `
 % and \@currentlabelname default to empty so a \label with no typed context still
 % resolves (\autoref/\cref then fall back to a bare number).
 \def\@currentreftype{}
+\def\-{\discretionary{\char\hyphenchar\font}{}{}}
 \def\@currentlabelname{}
 \def\equation{\global\advance\c@equation by1\relax\edef\@currentlabel{\theequation}\def\@currentreftype{equation}\def\@currentlabelname{}\@equationbody}
 \def\@nsection#1{\par\medskip\advance\c@section by1 \c@subsection=0 \edef\@currentlabel{\thesection}\def\@currentreftype{section}\def\@currentlabelname{#1}\@tocentry{toc}{1}{\thesection}{#1}\noindent{\Large\bf\thesection\quad#1}\par\nobreak\smallskip}
