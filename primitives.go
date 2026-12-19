@@ -2352,7 +2352,7 @@ func (e *Engine) loadMore() {
 	// BibTeX bibliography (see bibtex.go): \nocite records keys, \citep/\citet are
 	// natbib's variants, \bibliographystyle is accepted, and \bibliography reads the
 	// .bib file and emits a thebibliography list.
-	e.prim("nocite", func(e *Engine) { e.doNocite() })                       // record keys (or * = all) for \bibliography
+	e.prim("nocite", func(e *Engine) { e.doNociteStructure() })              // record keys (or * = all) for \bibliography
 	e.prim("citep", func(e *Engine) { e.doCitep() })                         // natbib: "[n]"
 	e.prim("citet", func(e *Engine) { e.doCitet() })                         // natbib: "Author [n]"
 	e.prim("citeauthor", func(e *Engine) { e.doCiteauthor() })               // natbib: "Author"

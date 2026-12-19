@@ -315,6 +315,14 @@ type Engine struct {
 	tocEntries []tocEntry // recorded during the current run
 	tocSource  []tocEntry // entries carried from the aux pass, rendered by \tableofcontents
 
+	// structure export (see structure.go): the caller's sink, this engine's
+	// buffered events, whether they go straight to the sink (NewDocument), and
+	// whether the cite being recorded came from \nocite.
+	structure       StructureSink
+	structureEvents []StructureEvent
+	structureDirect bool
+	structureNocite bool
+
 	// index (see index.go): \makeindex enables collection, \index records entries
 	// (carried from the aux pass into the render pass exactly like tocEntries),
 	// and \printindex typesets a sorted, grouped index — LaTeX's .idx two-pass.

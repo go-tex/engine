@@ -64,6 +64,7 @@ func (e *Engine) doTOCEntry() {
 		plainTitle: plain,
 		marker:     len(e.mvl),
 	})
+	e.emitTOCStructure(e.tocEntries[len(e.tocEntries)-1])
 }
 
 // tocAddLevels are the only names \addcontentsline records, and the levels they
@@ -121,6 +122,7 @@ func (e *Engine) doAddContentsLine() {
 		plainTitle: plainTitle,
 		marker:     len(e.mvl),
 	})
+	e.emitTOCStructure(e.tocEntries[len(e.tocEntries)-1])
 }
 
 // splitNumberline separates "<number>\gotex@numberlineend<title>" into its two
