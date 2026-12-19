@@ -101,6 +101,7 @@ type GraphicsReader struct {
 	budget  int
 	decodes int // forms read (a test witness, with the budget)
 	charged int // bytes charged to the budget
+	walks   int // steps of the wrapper walks, cached or not (a test witness)
 }
 
 // NewGraphicsReader returns a reader for doc, with a fresh budget.
@@ -116,6 +117,7 @@ func (g *GraphicsReader) digest(s *reader.Stream, obj reader.Object) (digest, wh
 		if depth > maxWrapperDepth {
 			return "", WhyChain
 		}
+		g.walks++
 		r, isRef := obj.(reader.Ref)
 		if isRef {
 			if seen[r] {

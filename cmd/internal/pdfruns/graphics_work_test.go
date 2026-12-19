@@ -161,6 +161,80 @@ func TestDocumentBudgetBoundsRefusedForms(t *testing.T) {
 	}
 }
 
+// The budget runs out in the middle of a refusal: a form refused at a limit
+// smaller than maxFormBytes is refused for the BUDGET (the same form would have
+// been read at 4 MiB with a fresh one), and it is charged that smaller limit.
+func TestPartialBudgetRefusalIsNamedBudget(t *testing.T) {
+	const big = 8
+	var res, paints strings.Builder
+	for j := 0; j <= big; j++ {
+		fmt.Fprintf(&res, " /F%d %d 0 R", j, 5+j)
+		fmt.Fprintf(&paints, "/F%d Do ", j)
+	}
+	objs := []string{
+		"<< /Type /Catalog /Pages 2 0 R >>",
+		"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+		fmt.Sprintf("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 100] /Resources << /XObject <<%s >> >> /Contents 4 0 R >>", res.String()),
+		streamObj("", paints.String()),
+		flateFormObj(t, 1<<20), // a 1 MiB form with a digest
+	}
+	for j := 0; j < big; j++ {
+		objs = append(objs, flateFormObj(t, maxFormBytes+1))
+	}
+	gr, pages := readAll(t, objs, 1)
+	gs := pages[0]
+	if len(gs) != big+1 || gs[0].Digest == "" {
+		t.Fatalf("graphics %+v, want %d with a digest for the first", gs, big+1)
+	}
+	for j := 1; j < big; j++ {
+		if gs[j].DigestWhy != WhyLimit {
+			t.Errorf("form %d: why %q, want %q", j, gs[j].DigestWhy, WhyLimit)
+		}
+	}
+	if gs[big].DigestWhy != WhyBudget {
+		t.Errorf("last form: why %q, want %q (refused at a limit cut by the budget)", gs[big].DigestWhy, WhyBudget)
+	}
+	if gr.charged != docDecodeBudget || gr.decodes != big+1 {
+		t.Errorf("charged %d in %d decodes, want exactly the budget %d in %d", gr.charged, gr.decodes, docDecodeBudget, big+1)
+	}
+}
+
+// Two wrappers drawing each other end at the first repeat (3 steps), not at the
+// depth bound: the cached steps would otherwise be walked again and again.
+func TestWrapperCycleEndsAtTheFirstRepeat(t *testing.T) {
+	objs := []string{
+		"<< /Type /Catalog /Pages 2 0 R >>",
+		"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+		"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 100] /Resources << /XObject << /F0 5 0 R >> >> /Contents 4 0 R >>",
+		streamObj("", "/F0 Do"),
+		streamObj("/Type /XObject /Subtype /Form /BBox [0 0 10 10] /Resources << /XObject << /X 6 0 R >> >>", "/X Do"),
+		streamObj("/Type /XObject /Subtype /Form /BBox [0 0 10 10] /Resources << /XObject << /X 5 0 R >> >>", "/X Do"),
+	}
+	gr, pages := readAll(t, objs, 1)
+	if g := pages[0][0]; g.Digest != "" || g.DigestWhy != WhyChain {
+		t.Errorf("graphic %+v, want no digest, why %q", g, WhyChain)
+	}
+	if gr.walks != 3 || gr.decodes != 2 {
+		t.Errorf("%d walk steps, %d decodes, want 3 and 2", gr.walks, gr.decodes)
+	}
+}
+
+// A wrapper whose target is not a stream has no digest, why chain.
+func TestWrapperToANonStreamIsAChain(t *testing.T) {
+	objs := []string{
+		"<< /Type /Catalog /Pages 2 0 R >>",
+		"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+		"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 100] /Resources << /XObject << /F0 5 0 R >> >> /Contents 4 0 R >>",
+		streamObj("", "/F0 Do"),
+		streamObj("/Type /XObject /Subtype /Form /BBox [0 0 10 10] /Resources << /XObject << /X 6 0 R >> >>", "/X Do"),
+		"<< /Not /AStream >>",
+	}
+	_, pages := readAll(t, objs, 1)
+	if len(pages[0]) != 1 || pages[0][0].Digest != "" || pages[0][0].DigestWhy != WhyChain {
+		t.Errorf("graphics %+v, want one form, no digest, why %q", pages[0], WhyChain)
+	}
+}
+
 // A filter nobody implements has no digest because it is undecodable, and costs
 // the budget one byte, not the limit: nothing was inflated.
 func TestUndecodableFormIsNamedAndCheap(t *testing.T) {
