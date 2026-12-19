@@ -445,13 +445,11 @@ format and image type, with its status, plus every remaining gap — lives at
 
 ## Font metrics: TFM (stage 1 of 4)
 
-The engine loads the embedded Latin Modern / Computer Modern TFM files through
-[`go-tex/tfm`](https://github.com/go-tex/tfm) and scales them as pdfTeX does for
-NFSS font selection (v0.335.0). Each size is checked against 2220 rows of
-`\pdffontsize` taken from real pdflatex
-(`testdata/nfss_pdflatex.golden`, compared in CI). This is stage 1 of 4 of the
-TFM work: it covers font selection and size scaling, not yet the rest of the
-pipeline.
+v0.335.0 embeds the Latin Modern / Computer Modern TFM files (read with
+[`go-tex/tfm`](https://github.com/go-tex/tfm)) and a model of pdfTeX's NFSS font
+selection and at-size scaling, checked against 2220 `\pdffontsize` rows from
+real pdflatex (`testdata/nfss_pdflatex.golden`, compared in CI). Typesetting
+does not use them yet: this is stage 1 of 4, and stages 2-4 wire them in.
 
 ## Compiling a document you did not write
 
