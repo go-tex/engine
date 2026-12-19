@@ -4,7 +4,10 @@
 package pdfruns
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
+	"sync/atomic"
 
 	"github.com/go-pdfkit/reader"
 )
@@ -25,6 +28,103 @@ type Graphic struct {
 	// an empty ID is "unknown", which a comparison must treat as compatible with
 	// any other, never as equal.
 	ID string
+	// Digest is, for a form, a hash of the decoded stream of the form that really
+	// draws the figure: a wrapper (a stream that only does q, cm, Do, Q) is
+	// followed to the form it draws, so the same figure wrapped differently by two
+	// engines hashes alike. It is a hint, never an identity: it is empty for an
+	// image, for a form whose chain is unreadable, too deep or cyclic, and a
+	// comparison may use it to confirm a pair or to break a tie between equal
+	// sizes, never to forbid a pair (two figures of one paper still differ for an
+	// unknown reason).
+	Digest string
+}
+
+// maxWrapperDepth bounds how many wrapper forms are followed (the PDF is
+// untrusted input); a longer chain has no digest.
+var maxWrapperDepth = 8
+
+// maxFormBytes bounds the decoded size of a form read for its digest, and
+// maxWrapperBytes the size of a stream that may be a wrapper at all.
+const (
+	maxFormBytes    = 4 << 20
+	maxWrapperBytes = 1024
+)
+
+// wrapperHops counts the forms read by formDigest (a test witness that a bound
+// stopped the walk, not just that the answer was empty).
+var wrapperHops atomic.Int64
+
+// formDigest is Graphic.Digest of the form stream s, reached as obj (a Ref when
+// the PDF names it so; the Ref is what detects a cycle).
+func formDigest(doc *reader.Document, s *reader.Stream, obj reader.Object) string {
+	seen := map[reader.Ref]bool{}
+	for depth := 0; ; depth++ {
+		if depth > maxWrapperDepth {
+			return ""
+		}
+		if r, ok := obj.(reader.Ref); ok {
+			if seen[r] {
+				return ""
+			}
+			seen[r] = true
+		}
+		wrapperHops.Add(1)
+		dec := doc.DecodeStreamRecoveringLimit(s, maxFormBytes)
+		if dec.Recovered || dec.Undecoded != nil {
+			return ""
+		}
+		next, ok := wrapperTarget(doc, s, dec.Data)
+		if !ok {
+			sum := sha256.Sum256(dec.Data)
+			return hex.EncodeToString(sum[:8])
+		}
+		st, ok := reader.ToStream(resolve(doc, next))
+		if !ok {
+			return ""
+		}
+		if sub, _ := reader.ToName(resolve(doc, st.Dict["Subtype"])); sub != "Form" {
+			return ""
+		}
+		s, obj = st, next
+	}
+}
+
+// wrapperTarget reports the XObject a wrapper form draws: a stream of at most
+// maxWrapperBytes made only of q, Q, cm and exactly one Do, whose name is in the
+// form's own /Resources /XObject.
+func wrapperTarget(doc *reader.Document, s *reader.Stream, data []byte) (reader.Object, bool) {
+	if len(data) > maxWrapperBytes {
+		return nil, false
+	}
+	ops, err := reader.Operations(data)
+	if err != nil {
+		return nil, false
+	}
+	var name reader.Name
+	dos := 0
+	for _, op := range ops {
+		switch op.Operator {
+		case "q", "Q", "cm":
+		case "Do":
+			n, ok := reader.ToName(firstOperand(op.Operands))
+			if !ok {
+				return nil, false
+			}
+			name = n
+			dos++
+		default:
+			return nil, false
+		}
+	}
+	if dos != 1 {
+		return nil, false
+	}
+	// A missing or malformed /Resources or /XObject is a nil map: the lookup
+	// below then finds nothing, and the form is hashed as it is.
+	res, _ := reader.ToDict(resolve(doc, s.Dict["Resources"]))
+	xo, _ := reader.ToDict(resolve(doc, res["XObject"]))
+	t, ok := xo[name]
+	return t, ok
 }
 
 // imageID is "image:<w>x<h>" from the image XObject's /Width and /Height.
@@ -100,6 +200,7 @@ func PageGraphics(doc *reader.Document, page int) ([]Graphic, error) {
 				out = append(out, g)
 			case "Form":
 				g := formBox(doc, s, ctm)
+				g.Digest = formDigest(doc, s, xobjs[n])
 				out = append(out, g)
 			}
 		}

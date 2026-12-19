@@ -222,6 +222,30 @@ func TestGraphicsEqualSizeFormsSwapUndetected(t *testing.T) {
 	}
 }
 
+// TestGraphicsDigestConfirmsAndNeverForbids: a digest that agrees takes its pair
+// first (the swap of two equal-size forms across pages is then seen, as moved),
+// and a digest that disagrees forbids nothing (the pair is still made by size).
+func TestGraphicsDigestConfirmsAndNeverForbids(t *testing.T) {
+	mk := func(page int, digest string) graphic {
+		return graphic{page: page, x0: 100, y0: 100, x1: 400, y1: 300, digest: digest}
+	}
+	// Swapped across pages with digests: both figures are credited, both moved.
+	s := subsOf(subDoc(), []graphic{mk(0, "a"), mk(1, "b")}, []graphic{mk(0, "b"), mk(1, "a")})
+	if s.gfxMoved != 2 || !near(s.graphics, 1) {
+		t.Errorf("swap with digests: moved %d graphics %v, want 2 and 1", s.gfxMoved, s.graphics)
+	}
+	// Different digests, same size, same page: still one figure each, nothing moved.
+	s = subsOf(subDoc(), []graphic{mk(0, "a")}, []graphic{mk(0, "z")})
+	if s.gfxMoved != 0 || !near(s.graphics, 1) {
+		t.Errorf("disagreeing digests: moved %d graphics %v, want 0 and 1 (a digest never forbids)", s.gfxMoved, s.graphics)
+	}
+	// A missing digest on one side confirms nothing and forbids nothing.
+	s = subsOf(subDoc(), []graphic{mk(0, "a")}, []graphic{mk(0, "")})
+	if s.gfxMoved != 0 || !near(s.graphics, 1) {
+		t.Errorf("one side without digest: moved %d graphics %v, want 0 and 1", s.gfxMoved, s.graphics)
+	}
+}
+
 // TestOrderedPairsEmptyAndError: an empty side yields no pairs, and an alignment
 // that errors pairs nothing (no credit without a script).
 func TestOrderedPairsEmptyAndError(t *testing.T) {
