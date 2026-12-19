@@ -268,3 +268,81 @@ func TestDigestWhyIsEmptyWithADigest(t *testing.T) {
 		t.Errorf("graphic %+v, want a digest and no reason", g)
 	}
 }
+
+// zlibBytes deflates b.
+func zlibBytes(t *testing.T, b []byte) []byte {
+	t.Helper()
+	var z bytes.Buffer
+	w := zlib.NewWriter(&z)
+	if _, err := w.Write(b); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return z.Bytes()
+}
+
+// The review's alias probe, generated: one form compressed twice, painted
+// through 1000 indirect objects that each only name it. The form is read once,
+// and the budget is charged for BOTH filter stages (the inner stream and the
+// final bytes), not for the last output alone.
+func TestAliasesOfADoubleFlateFormAreReadOnceAndChargedPerStage(t *testing.T) {
+	const aliases = 1000
+	const n = 1 << 20
+	inner := zlibBytes(t, bytes.Repeat([]byte{' '}, n))
+	outer := zlibBytes(t, inner)
+	var res, paints strings.Builder
+	for i := 0; i < aliases; i++ {
+		fmt.Fprintf(&res, " /A%d %d 0 R", i, 6+i)
+		fmt.Fprintf(&paints, "/A%d Do ", i)
+	}
+	objs := []string{
+		"<< /Type /Catalog /Pages 2 0 R >>",
+		"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+		fmt.Sprintf("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 100] /Resources << /XObject <<%s >> >> /Contents 4 0 R >>", res.String()),
+		streamObj("", paints.String()),
+		streamObj("/Type /XObject /Subtype /Form /BBox [0 0 10 10] /Filter [/FlateDecode /FlateDecode]", string(outer)),
+	}
+	for i := 0; i < aliases; i++ {
+		objs = append(objs, "5 0 R")
+	}
+	wrapperHops.Store(0)
+	gr, pages := readAll(t, objs, 1)
+	if len(pages[0]) != aliases {
+		t.Fatalf("%d graphics, want %d", len(pages[0]), aliases)
+	}
+	for i, g := range pages[0] {
+		if g.Digest == "" || g.Digest != pages[0][0].Digest {
+			t.Fatalf("graphic %d: digest %q, want the one digest of the form (%q)", i, g.Digest, pages[0][0].Digest)
+		}
+	}
+	if gr.decodes != 1 || wrapperHops.Load() != 1 {
+		t.Errorf("%d decodes (%d hops) for %d aliases of one form, want 1", gr.decodes, wrapperHops.Load(), aliases)
+	}
+	if want := len(inner) + n; gr.charged != want {
+		t.Errorf("charged %d bytes, want %d: the inner stream (%d) and the final bytes (%d)", gr.charged, want, len(inner), n)
+	}
+}
+
+// A chain of more filters than maxFilters is not run at all.
+func TestFilterChainPastTheBoundIsUndecodableAndFree(t *testing.T) {
+	var names strings.Builder
+	for i := 0; i <= maxFilters; i++ {
+		names.WriteString(" /FlateDecode")
+	}
+	objs := []string{
+		"<< /Type /Catalog /Pages 2 0 R >>",
+		"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+		"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 100] /Resources << /XObject << /F 5 0 R >> >> /Contents 4 0 R >>",
+		streamObj("", "/F Do"),
+		streamObj(fmt.Sprintf("/Type /XObject /Subtype /Form /BBox [0 0 10 10] /Filter [%s ]", names.String()), "x"),
+	}
+	gr, pages := readAll(t, objs, 1)
+	if g := pages[0][0]; g.Digest != "" || g.DigestWhy != WhyUndecodable {
+		t.Errorf("digest %q why %q, want none and %q", g.Digest, g.DigestWhy, WhyUndecodable)
+	}
+	if gr.charged != 0 {
+		t.Errorf("charged %d bytes, want 0: no filter was run", gr.charged)
+	}
+}

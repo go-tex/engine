@@ -103,7 +103,17 @@ type subScores struct {
 	// compared by size alone, which cannot see two equal-size figures swapped.
 	forms, formsSizeOnly int
 	sizeOnlyWhy          map[string]int
-	refCaps, gotCaps     int
+	// clustersBySize counts the clusters of graphics whose digests paired fewer
+	// figures than the size rule, so they were compared by size alone.
+	clustersBySize int
+	// gfxTiny counts graphics under gfxMinPt, left out of the comparison;
+	// gfxApprox says an alignment was not the proven best (its bound was hit, or it
+	// failed); digestsSkipped says there were too many graphics to group, so no
+	// digest was used.
+	gfxTiny        int
+	gfxApprox      bool
+	digestsSkipped bool
+	refCaps, gotCaps int
 	// first maps a category name to the anchor at which it first became non-zero
 	// ("" when it never did).
 	first map[string]string
@@ -434,9 +444,17 @@ func unusedIdx(used []bool) []int {
 // degrades to a valid but non-minimal script, which can only pair FEWER figures,
 // never a swapped pair.
 func orderedPairs(ri, gi []int, eq func(i, j int) bool) [][2]int {
+	out, _ := orderedPairsApprox(ri, gi, eq)
+	return out
+}
+
+// orderedPairsApprox is orderedPairs that also says whether the alignment is not
+// the proven best (the search hit its bound and degraded, or failed): the pairs
+// are then a lower bound and the caller must say so.
+func orderedPairsApprox(ri, gi []int, eq func(i, j int) bool) ([][2]int, bool) {
 	sc, err := gfxAlign(ri, gi, eq, &seqdiff.Options{MaxD: gfxMaxD, Degrade: true})
 	if err != nil {
-		return nil // an alignment that failed pairs nothing: no credit without a script
+		return nil, true // an alignment that failed pairs nothing: no credit without a script
 	}
 	var out [][2]int
 	for _, op := range sc.Ops {
@@ -444,7 +462,7 @@ func orderedPairs(ri, gi []int, eq func(i, j int) bool) [][2]int {
 			out = append(out, [2]int{ri[op.A], gi[op.B]})
 		}
 	}
-	return out
+	return out, !sc.Exact
 }
 
 // gfxAlign is the call site of the edit-script search (swappable in tests, and
@@ -456,6 +474,11 @@ var gfxAlign = func(a, b []int, eq func(x, y int) bool, o *seqdiff.Options) (seq
 // gfxMaxD bounds the graphics alignment (edit distance).
 const gfxMaxD = 4096
 
+// gfxMaxClusterWork bounds the size comparisons made to group graphics into
+// clusters (every reference graphic against every graphic of the other side):
+// past it the digests are not used at all and the row says so.
+var gfxMaxClusterWork = 1 << 22
+
 // scoreGraphics is the Dice score of the two sides' graphics (see the file
 // comment) and records the counts and the first page that disagrees.
 func scoreGraphics(refG, gotG []graphic, s *subScores, mark func(cat, label string)) float64 {
@@ -464,6 +487,8 @@ func scoreGraphics(refG, gotG []graphic, s *subScores, mark func(cat, label stri
 		for _, g := range gs {
 			if g.x1-g.x0 >= gfxMinPt && g.y1-g.y0 >= gfxMinPt {
 				out = append(out, g)
+			} else {
+				s.gfxTiny++ // a hairline is not compared, and the row says how many
 			}
 		}
 		return out
@@ -523,7 +548,11 @@ func scoreGraphics(refG, gotG []graphic, s *subScores, mark func(cat, label stri
 				}
 				return same(x, y) && (pass == 1 || x.page == y.page)
 			}
-			for _, p := range orderedPairs(ri, gi, eq) {
+			ps, approx := orderedPairsApprox(ri, gi, eq)
+			if approx {
+				s.gfxApprox = true
+			}
+			for _, p := range ps {
 				usedR[p[0]], usedG[p[1]] = true, true
 				out = append(out, gpair{p[0], p[1]})
 			}
@@ -545,6 +574,10 @@ func scoreGraphics(refG, gotG []graphic, s *subScores, mark func(cat, label stri
 		}
 		hasDigest = hasDigest || g.digest != ""
 	}
+	if hasDigest && len(refG)*len(gotG) > gfxMaxClusterWork {
+		hasDigest = false
+		s.digestsSkipped = true // too many graphics to group: size pairing alone
+	}
 	if hasDigest {
 		// ⛔ The 10 % size rule is not transitive, so a pair taken because its
 		// digests agree can take the partner another figure needed. The choice
@@ -557,7 +590,7 @@ func scoreGraphics(refG, gotG []graphic, s *subScores, mark func(cat, label stri
 		// they pair at least as many figures as the size rule does, so the score
 		// is never lower than without digests, and a swap is seen wherever its own
 		// cluster allows. LIMIT: a swap inside a cluster that itself holds a size
-		// conflict (digests pair fewer figures than sizes there) is not seen.
+		// conflict (digests pair fewer figures than sizes there) is not seen, and the cluster is COUNTED (the row prints sizecluster N).
 		parent := make([]int, len(refG)+len(gotG))
 		for k := range parent {
 			parent[k] = k
@@ -583,6 +616,14 @@ func scoreGraphics(refG, gotG []graphic, s *subScores, mark func(cat, label stri
 		}
 		for _, p := range dpairs {
 			byDigest[find(p.i)]++
+		}
+		// A cluster where the digests pair fewer figures than the size rule falls
+		// back to the size pairing, where a swap is invisible: it is COUNTED, so
+		// the row says that part of the comparison was by size alone.
+		for c, n := range bySize {
+			if byDigest[c] < n {
+				s.clustersBySize++
+			}
 		}
 		var merged []gpair
 		for _, p := range dpairs {

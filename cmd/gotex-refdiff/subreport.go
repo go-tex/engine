@@ -95,6 +95,18 @@ func reportSubscores(scored []layoutResult, w io.Writer) {
 		if t := sizeOnlyNote(s); t != "" {
 			fmt.Fprintf(w, " %s", t)
 		}
+		if s.clustersBySize > 0 {
+			fmt.Fprintf(w, " sizecluster %d", s.clustersBySize)
+		}
+		if s.gfxTiny > 0 {
+			fmt.Fprintf(w, " tiny %d", s.gfxTiny)
+		}
+		if s.gfxApprox {
+			fmt.Fprintf(w, " alignapprox")
+		}
+		if s.digestsSkipped {
+			fmt.Fprintf(w, " digestsskipped")
+		}
 		if len(firsts) > 0 {
 			fmt.Fprintf(w, " | %s", strings.Join(firsts, "; "))
 		}

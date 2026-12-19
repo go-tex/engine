@@ -118,6 +118,10 @@ func (g *GraphicsReader) digest(s *reader.Stream, obj reader.Object) (digest, wh
 			return "", WhyChain
 		}
 		g.walks++
+		// The cache is keyed on the object the reference RESOLVES to, not on the
+		// reference: a chain of indirect objects that only name each other is one
+		// form, however many names lead to it.
+		obj = g.final(obj)
 		r, isRef := obj.(reader.Ref)
 		if isRef {
 			if seen[r] {
@@ -141,33 +145,58 @@ func (g *GraphicsReader) digest(s *reader.Stream, obj reader.Object) (digest, wh
 
 // read decodes the form stream s once and settles what it is.
 func (g *GraphicsReader) read(s *reader.Stream) step {
-	limit := min(maxFormBytes, g.budget)
-	if limit <= 0 {
+	if min(maxFormBytes, g.budget) <= 0 {
 		return step{why: WhyBudget}
 	}
 	wrapperHops.Add(1)
 	g.decodes++
-	dec := g.doc.DecodeStreamRecoveringLimit(s, int64(limit))
-	charge := max(len(dec.Data), 1)
-	if dec.Recovered && dec.Cause != nil && strings.Contains(dec.Cause.Error(), "decoded stream exceeds") {
-		// Refused for its size: it may have inflated up to the limit before the
-		// refusal, and the empty Data says nothing about that.
-		charge = limit
-		g.budget -= charge
-		g.charged += charge
-		if limit < maxFormBytes {
-			return step{why: WhyBudget}
-		}
-		return step{why: WhyLimit}
-	}
-	g.budget -= charge
-	g.charged += charge
-	if dec.Recovered || dec.Undecoded != nil {
+	filters, parms, ok := g.filterChain(s)
+	if !ok {
 		return step{why: WhyUndecodable}
 	}
-	nextObj, ok := wrapperTarget(g.doc, s, dec.Data)
+	// Every filter stage is run on its own and charged what it produced: a chain
+	// of Flate layers inflates at each stage, and charging only the last output
+	// would leave the middle ones free.
+	data := s.Raw
+	for i, f := range filters {
+		limit := min(maxFormBytes, g.budget)
+		if limit <= 0 {
+			return step{why: WhyBudget}
+		}
+		d := reader.Dict{"Filter": f}
+		if parms[i] != nil {
+			d["DecodeParms"] = parms[i]
+		}
+		dec := g.doc.DecodeStreamRecoveringLimit(&reader.Stream{Dict: d, Raw: data}, int64(limit))
+		charge := max(len(dec.Data), 1)
+		if dec.Recovered && dec.Cause != nil && strings.Contains(dec.Cause.Error(), "decoded stream exceeds") {
+			// Refused for its size: it may have inflated up to the limit before the
+			// refusal, and the empty Data says nothing about that.
+			g.budget -= limit
+			g.charged += limit
+			if limit < maxFormBytes {
+				return step{why: WhyBudget}
+			}
+			return step{why: WhyLimit}
+		}
+		g.budget -= charge
+		g.charged += charge
+		if dec.Recovered || dec.Undecoded != nil {
+			return step{why: WhyUndecodable}
+		}
+		data = dec.Data
+		if dec.Image != "" {
+			break
+		}
+	}
+	if len(filters) == 0 {
+		// Nothing was decoded: the raw bytes are what is read.
+		g.budget -= max(len(data), 1)
+		g.charged += max(len(data), 1)
+	}
+	nextObj, ok := wrapperTarget(g.doc, s, data)
 	if !ok {
-		sum := sha256.Sum256(dec.Data)
+		sum := sha256.Sum256(data)
 		return step{digest: hex.EncodeToString(sum[:8])}
 	}
 	next, ok := reader.ToStream(resolve(g.doc, nextObj))
@@ -178,6 +207,76 @@ func (g *GraphicsReader) read(s *reader.Stream) step {
 		return step{why: WhyChain}
 	}
 	return step{next: next, nextObj: nextObj}
+}
+
+// maxFilters bounds the length of a filter chain that is run for a digest.
+const maxFilters = 8
+
+// maxRefHops bounds how many indirect objects that only name another are
+// followed to find the object a reference resolves to.
+const maxRefHops = 16
+
+// final is the last reference of a chain of indirect objects that each hold only
+// a reference (obj itself when it is not one, or when the chain is too long or
+// loops: the cycle is then caught by the caller's own check).
+func (g *GraphicsReader) final(obj reader.Object) reader.Object {
+	r, ok := obj.(reader.Ref)
+	if !ok {
+		return obj
+	}
+	for range maxRefHops {
+		v, err := g.doc.Get(r)
+		if err != nil {
+			return r
+		}
+		next, ok := v.(reader.Ref)
+		if !ok {
+			return r
+		}
+		r = next
+	}
+	return obj
+}
+
+// filterChain is the stream's /Filter and /DecodeParms aligned, each resolved;
+// ok is false for a chain that is longer than maxFilters or unreadable.
+func (g *GraphicsReader) filterChain(s *reader.Stream) ([]reader.Name, []reader.Dict, bool) {
+	var names []reader.Name
+	switch v := resolve(g.doc, s.Dict["Filter"]).(type) {
+	case reader.Null, nil:
+	case reader.Name:
+		names = []reader.Name{v}
+	case reader.Array:
+		if len(v) > maxFilters {
+			return nil, nil, false
+		}
+		for _, e := range v {
+			n, ok := reader.ToName(resolve(g.doc, e))
+			if !ok {
+				return nil, nil, false
+			}
+			names = append(names, n)
+		}
+	default:
+		return nil, nil, false
+	}
+	parms := make([]reader.Dict, len(names))
+	switch v := resolve(g.doc, s.Dict["DecodeParms"]).(type) {
+	case reader.Dict:
+		if len(parms) > 0 {
+			parms[0] = v
+		}
+	case reader.Array:
+		for i, e := range v {
+			if i >= len(parms) {
+				break
+			}
+			if pd, ok := reader.ToDict(resolve(g.doc, e)); ok {
+				parms[i] = pd
+			}
+		}
+	}
+	return names, parms, true
 }
 
 // wrapperTarget reports the XObject a wrapper form draws: a stream of at most

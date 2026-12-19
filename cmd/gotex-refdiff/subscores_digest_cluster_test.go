@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/go-deltasync/seqdiff"
 	"github.com/go-tex/engine/cmd/internal/pdfruns"
 )
 
@@ -102,5 +103,74 @@ func TestGraphicsCountsFormsComparedBySizeOnly(t *testing.T) {
 	all := []graphic{form(0, 300, "a", "")}
 	if note := sizeOnlyNote(subsOf(subDoc(), all, all)); note != "" {
 		t.Errorf("note %q for a document whose forms all have digests, want none", note)
+	}
+}
+
+// A swap inside a cluster that falls back to the size rule is invisible to the
+// score (graphics 1.000, moved 0), so the row SAYS that a cluster was compared by
+// size alone: the printed text carries the count, and an ordinary row carries
+// none.
+func TestGraphicsClusterFallbackIsVisibleInTheRow(t *testing.T) {
+	ref := []graphic{gfxAt(0, 100, "a"), gfxAt(1, 117, "b")}
+	got := []graphic{gfxAt(0, 92, "z"), gfxAt(1, 109, "a")}
+	s := subsOf(subDoc(), ref, got)
+	if s.clustersBySize != 1 {
+		t.Fatalf("clustersBySize %d, want 1", s.clustersBySize)
+	}
+	var sb strings.Builder
+	reportSubscores([]layoutResult{{id: "2601.00001", status: statusOK, score: layoutScore{sub: s}}}, &sb)
+	if !strings.Contains(sb.String(), " sizecluster 1") {
+		t.Errorf("row does not say a cluster was compared by size:\n%s", sb.String())
+	}
+	// Digests that agree everywhere: nothing falls back, nothing is printed.
+	ok := []graphic{gfxAt(0, 100, "a"), gfxAt(1, 300, "b")}
+	s = subsOf(subDoc(), ok, ok)
+	sb.Reset()
+	reportSubscores([]layoutResult{{id: "2601.00002", status: statusOK, score: layoutScore{sub: s}}}, &sb)
+	if s.clustersBySize != 0 || strings.Contains(sb.String(), "sizecluster") {
+		t.Errorf("clustersBySize %d, and the row says:\n%s", s.clustersBySize, sb.String())
+	}
+}
+
+// rowText is the printed subscore row of one paper.
+func rowText(s subScores) string {
+	var sb strings.Builder
+	reportSubscores([]layoutResult{{id: "2601.00003", status: statusOK, score: layoutScore{sub: s}}}, &sb)
+	return sb.String()
+}
+
+// Every other place where a graphics comparison is skipped or degraded is visible
+// in the row: a graphic under the size floor, an alignment that is not the proven
+// best, and a document with too many graphics to group by digest.
+func TestGraphicsSkippedOrDegradedComparisonsAreVisible(t *testing.T) {
+	tiny := graphic{page: 0, x0: 0, y0: 0, x1: 100, y1: 1}
+	ref := []graphic{gfxAt(0, 100, "a"), tiny}
+	if s := subsOf(subDoc(), ref, ref); s.gfxTiny != 2 || !strings.Contains(rowText(s), " tiny 2") {
+		t.Errorf("tiny %d, row:\n%s", s.gfxTiny, rowText(s))
+	}
+
+	saved := gfxAlign
+	defer func() { gfxAlign = saved }()
+	gfxAlign = func(a, b []int, eq func(x, y int) bool, o *seqdiff.Options) (seqdiff.Script, error) {
+		sc, err := saved(a, b, eq, o)
+		sc.Exact = false
+		return sc, err
+	}
+	two := []graphic{gfxAt(0, 100, ""), gfxAt(1, 300, "")}
+	if s := subsOf(subDoc(), two, two); !s.gfxApprox || !strings.Contains(rowText(s), " alignapprox") {
+		t.Errorf("gfxApprox %v, row:\n%s", s.gfxApprox, rowText(s))
+	}
+	gfxAlign = saved
+
+	defer func(n int) { gfxMaxClusterWork = n }(gfxMaxClusterWork)
+	gfxMaxClusterWork = 1
+	dg := []graphic{gfxAt(0, 100, "a"), gfxAt(1, 300, "b")}
+	if s := subsOf(subDoc(), dg, dg); !s.digestsSkipped || !strings.Contains(rowText(s), " digestsskipped") {
+		t.Errorf("digestsSkipped %v, row:\n%s", s.digestsSkipped, rowText(s))
+	}
+	// An ordinary row says none of this.
+	gfxMaxClusterWork = 1 << 22
+	if txt := rowText(subsOf(subDoc(), dg, dg)); strings.Contains(txt, "tiny") || strings.Contains(txt, "alignapprox") || strings.Contains(txt, "digestsskipped") {
+		t.Errorf("an ordinary row carries a warning:\n%s", txt)
 	}
 }
