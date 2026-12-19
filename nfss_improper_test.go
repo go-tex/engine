@@ -22,12 +22,15 @@ const improperGoldenPath = "testdata/nfss_improper_pdflatex.golden"
 
 var improperSizes = []string{
 	"2047.99", "2048", "2049", "3000", "16383", "16384", "20000",
-	"0", "-5", "0.00001",
+	"0", "-5", "0.00001", "0.000007", "0.000001", "0.000008",
 }
 
-// Sizes under 0.5 sp are not here: pdflatex printed no error and loaded 10pt
-// for 0.000007pt, while 0 drew §1259's error; the cause (LaTeX's \fontsize, not
-// tex.web) is not established, so the engine claims nothing about them.
+// Sizes under 0.5 sp. latex.ltx:11033-11034 (\set@fontsize) assigns the
+// argument to a dimen (\@defaultunits\@tempdimb#2pt, scan_dimen rounds to sp)
+// and takes \f@size from \strip@pt of it (latex.ltx:10084), so 0.000007pt is
+// the size "0" before TeX sees it and takes §1259's path; 0.000008pt rounds
+// to 1 sp. Each size runs in its own document, because a font name already
+// loaded draws no second error.
 
 func improperGoldenFile() string {
 	if p := os.Getenv("NFSS_IMPROPER_GOLDEN_OUT"); p != "" {
@@ -38,38 +41,26 @@ func improperGoldenFile() string {
 
 func regenImproperGolden(t *testing.T, bin string) {
 	t.Helper()
-	var doc strings.Builder
-	doc.WriteString("\\documentclass{article}\\begin{document}\n\\makeatletter\\scrollmode\n")
-	for i, s := range improperSizes {
-		fmt.Fprintf(&doc, "\\typeout{BEGIN:%d}\\normalfont\\fontencoding{T1}\\fontfamily{lmr}\\fontseries{m}\\fontshape{n}\\fontsize{%s}{12}\\selectfont\\typeout{ROW:\\fontname\\font|\\number\\dimexpr\\pdffontsize\\font\\relax}\n", i, s)
-	}
-	doc.WriteString("\\end{document}\n")
-	dir := t.TempDir()
-	if err := os.WriteFile(dir+"/n.tex", []byte(doc.String()), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	cmd := exec.Command(bin, "-interaction=nonstopmode", "-halt-on-error=0", "n.tex")
-	cmd.Dir = dir
-	_ = cmd.Run()
-	logb, err := os.ReadFile(dir + "/n.log")
-	if err != nil {
-		t.Fatal(err)
-	}
+	// One document per size: LaTeX loads a font once per \font@name
+	// (latex.ltx:11095), so a second request for the same name, such as
+	// 0.000007 after 0, draws no error.
 	errs := map[int][]string{}
 	rows := map[int]string{}
-	cur := -1
-	for _, ln := range strings.Split(string(logb), "\n") {
-		ln = strings.TrimRight(ln, "\r")
-		switch {
-		case strings.HasPrefix(ln, "BEGIN:"):
-			cur, _ = strconv.Atoi(ln[6:])
-		case strings.HasPrefix(ln, "ROW:"):
-			rows[cur] = strings.TrimSpace(ln[4:])
-		case strings.HasPrefix(ln, "! ") && cur >= 0:
-			if _, done := rows[cur]; !done {
-				errs[cur] = append(errs[cur], strings.TrimSuffix(ln[2:], "."))
-			}
+	for i, s := range improperSizes {
+		doc := fmt.Sprintf("\\documentclass{article}\\begin{document}\n\\makeatletter\\scrollmode\n\\typeout{BEGIN:%d}\\normalfont\\fontencoding{T1}\\fontfamily{lmr}\\fontseries{m}\\fontshape{n}\\fontsize{%s}{12}\\selectfont\\typeout{ROW:\\fontname\\font|\\number\\dimexpr\\pdffontsize\\font\\relax}\n\\end{document}\n", i, s)
+		dir := t.TempDir()
+		if err := os.WriteFile(dir+"/n.tex", []byte(doc), 0o644); err != nil {
+			t.Fatal(err)
 		}
+		cmd := exec.Command(bin, "-interaction=nonstopmode", "-halt-on-error=0", "n.tex")
+		cmd.Dir = dir
+		cmd.Env = append(os.Environ(), "max_print_line=10000", "error_line=254", "half_error_line=238")
+		_ = cmd.Run()
+		logb, err := os.ReadFile(dir + "/n.log")
+		if err != nil {
+			t.Fatal(err)
+		}
+		scanImproperLog(string(logb), errs, rows)
 	}
 	var out strings.Builder
 	for i, s := range improperSizes {
@@ -85,6 +76,23 @@ func regenImproperGolden(t *testing.T, bin string) {
 	}
 	if err := os.WriteFile(dest, []byte(out.String()), 0o644); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func scanImproperLog(log string, errs map[int][]string, rows map[int]string) {
+	cur := -1
+	for _, ln := range strings.Split(log, "\n") {
+		ln = strings.TrimRight(ln, "\r")
+		switch {
+		case strings.HasPrefix(ln, "BEGIN:"):
+			cur, _ = strconv.Atoi(ln[6:])
+		case strings.HasPrefix(ln, "ROW:"):
+			rows[cur] = strings.TrimSpace(ln[4:])
+		case strings.HasPrefix(ln, "! ") && cur >= 0:
+			if _, done := rows[cur]; !done {
+				errs[cur] = append(errs[cur], strings.TrimSuffix(ln[2:], "."))
+			}
+		}
 	}
 }
 
