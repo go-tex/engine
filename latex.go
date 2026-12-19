@@ -128,7 +128,12 @@ const MiniLaTeXKernel = `
 \def\LARGE{\gotexsize1728\relax}
 \def\huge{\gotexsize2074\relax}
 \def\Huge{\gotexsize2488\relax}
-\def\mbox#1{\hbox{#1}}
+% \long: latex.ltx:14457 declares \mbox with \DeclareRobustCommand (no star), and
+% \@star@or@long (latex.ltx:1173) makes the unstarred form \long, so a \par in its
+% argument is NOT a runaway (§392). The \par then lands in the \hbox, where it does
+% nothing (tex.web §1094, restricted horizontal mode): pdflatex sets \mbox{a\par b}
+% as "ab" with no error.
+\long\def\mbox#1{\hbox{#1}}
 \newcount\c@section
 \newcount\c@subsection
 \newcount\c@equation
