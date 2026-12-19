@@ -146,7 +146,7 @@ func (e *Engine) assignLength(target tok, g glueSpec, add, global bool) {
 	case m.kind == mPrim && m.name == "parindent":
 		e.setEngineDimen(saveParindent, &e.parindent, addOrSet(add, e.parindent, g.width), global)
 	case m.kind == mPrim && m.name == "baselineskip":
-		e.setEngineDimen(saveBaselineskip, &e.baselineskip, addOrSet(add, e.baselineskip, g.width), global)
+		e.setBaselineskipDirect(addOrSet(add, e.baselineskip, g.width), global)
 	case m.kind == mPrim && m.name == "leftskip":
 		if len(e.groups) > 0 {
 			e.save = append(e.save, saveItem{kind: 6, oldg: e.leftskip})
