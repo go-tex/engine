@@ -38,6 +38,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/go-tex/engine/cmd/internal/pdfruns"
 )
 
 // footerBand is the fraction of a page's height, measured from the bottom, whose
@@ -67,6 +69,14 @@ type wordBox struct {
 	page                   int
 	xMin, yMin, xMax, yMax float64
 	lineStart              bool
+
+	// Set by annotate (subscores.go) from the PDF's content streams; zero when the
+	// PDF could not be read that far.
+	font     string  // BaseFont of the run that painted the word
+	size     float64 // effective font size of that run, in points
+	float    bool    // caption paragraph or inside a graphic's box
+	capStart bool    // first word of a caption ("Figure 3:")
+	heading  bool    // line start set much larger than the median size
 }
 
 // pageDim is one page's width and height in PDF points.
@@ -77,6 +87,16 @@ type pageDim struct{ w, h float64 }
 type pdfLayout struct {
 	pages []pageDim
 	words []wordBox
+	// graphics are the page's image/form XObjects, set by annotate.
+	graphics []graphic
+	// readErrs lists what annotatePDF could not read: the PDF itself, a page's
+	// fonts, or a page's graphics (including an XObject that could not be
+	// resolved). Style and graphics are "not measured" (n/a) when the side that
+	// carries them was not fully read, never agreement and never loss.
+	readErrs []string
+	// fontsUnread and gfxUnread are set when the font runs, respectively the
+	// graphics, of at least one page could not be read.
+	fontsUnread, gfxUnread bool
 }
 
 // normWord is a masked, content-normalised word reduced to the two page-relative
@@ -90,6 +110,11 @@ type normWord struct {
 	hpos      float64
 	vpos      float64
 	lineStart bool
+
+	// Carried from wordBox for the subscores (subscores.go).
+	font                     string
+	size                     float64
+	float, capStart, heading bool
 }
 
 // bboxElemRe matches, in document order, either a <page> open tag (its
@@ -191,6 +216,11 @@ func normalize(pl pdfLayout) []normWord {
 			hpos:      cx / dim.w,
 			vpos:      float64(wb.page) + cy/dim.h,
 			lineStart: wb.lineStart,
+			font:      wb.font,
+			size:      wb.size,
+			float:     wb.float,
+			capStart:  wb.capStart,
+			heading:   wb.heading,
 		})
 	}
 	return out
@@ -311,8 +341,9 @@ type layoutScore struct {
 	p95Disp    float64 // 95th-percentile matched-word displacement (the tail)
 	refPages   int
 	gotPages   int
-	lineAgree  float64 // fraction of matched words that agree on line-start
-	divergence float64 // the single worst-first ranking score
+	lineAgree  float64   // fraction of matched words that agree on line-start
+	divergence float64   // the single worst-first ranking score
+	sub        subScores // per-category subscores, beside the combined score
 }
 
 // scoreLayout aligns the two normalised streams and reduces them to a
@@ -331,7 +362,25 @@ type layoutScore struct {
 // When alignment finds no common words at all the two documents share no
 // comparable layout, which is itself a gross divergence: a full unit is added.
 func scoreLayout(ref, got []normWord, refPages, gotPages int) layoutScore {
+	return scoreFromPairs(plausiblePairs(alignWords(ref, got), ref, got), ref, got, refPages, gotPages)
+}
+
+// scoreLayoutFull is scoreLayout plus the per-category subscores, aligning the
+// two streams once. The combined score is bit-for-bit scoreLayout's.
+func scoreLayoutFull(ref, got []normWord, refPages, gotPages int, refG, gotG []graphic) layoutScore {
+	return scoreLayoutRead(ref, got, refPages, gotPages, refG, gotG, false)
+}
+
+// scoreLayoutRead is scoreLayoutFull for sides whose graphics may not have been
+// read in full (gfxUnread): graphics is then not measured.
+func scoreLayoutRead(ref, got []normWord, refPages, gotPages int, refG, gotG []graphic, gfxUnread bool) layoutScore {
 	pairs := plausiblePairs(alignWords(ref, got), ref, got)
+	s := scoreFromPairs(pairs, ref, got, refPages, gotPages)
+	s.sub = scoreSubs(pairs, ref, got, refPages, gotPages, refG, gotG, gfxUnread)
+	return s
+}
+
+func scoreFromPairs(pairs []alignPair, ref, got []normWord, refPages, gotPages int) layoutScore {
 	disp := displacements(pairs, ref, got)
 	med, p95 := medianP95(disp)
 	agree := lineBreakAgreement(pairs, ref, got)
@@ -434,6 +483,10 @@ type layoutResult struct {
 	status string
 	score  layoutScore
 	diag   string
+	// refEngine names the reference the paper was scored against.
+	refEngine string
+	// readErrs lists what could not be read from either PDF (see pdfLayout).
+	readErrs []string
 }
 
 // analyzeLayout runs the full per-paper layout pipeline: resolve the top-level
@@ -466,7 +519,11 @@ func analyzeLayout(dir, id, workDir string, pipe layoutPipeline) layoutResult {
 	// only ran out of its budget leaves no PDF, exactly like one that gave up,
 	// and the paper leaves the measurement either way it happened. See
 	// [errTimedOut] and #751.
-	if err := pipe.compileRef(tex, refPDF); errors.Is(err, errTimedOut) {
+	// A precomputed reference (pdflatex, via -ref-pdf / -ref-dir) is the default
+	// path; tectonic is only the fallback when none exists for this paper.
+	if pre := pipe.precomputed(id); pre != "" {
+		refPDF = pre
+	} else if err := pipe.compileRef(tex, refPDF); errors.Is(err, errTimedOut) {
 		res.status = statusTimedOut
 		res.diag = "reference: " + err.Error()
 		return res
@@ -493,7 +550,15 @@ func analyzeLayout(dir, id, workDir string, pipe layoutPipeline) layoutResult {
 		res.score.refPages = len(refX.layout.pages)
 		return res
 	}
-	res.score = scoreLayout(refWords, gotWords, len(refX.layout.pages), len(gotX.layout.pages))
+	res.score = scoreLayoutRead(refWords, gotWords, len(refX.layout.pages), len(gotX.layout.pages),
+		refX.layout.graphics, gotX.layout.graphics, refX.layout.gfxUnread || gotX.layout.gfxUnread)
+	for _, e := range refX.layout.readErrs {
+		res.readErrs = append(res.readErrs, "reference: "+e)
+	}
+	for _, e := range gotX.layout.readErrs {
+		res.readErrs = append(res.readErrs, "gotex: "+e)
+	}
+	res.refEngine = pipe.refEngineFor(id)
 	res.status = statusOK
 	return res
 }
@@ -532,6 +597,7 @@ func reportLayout(results []layoutResult, w io.Writer) {
 	if len(scored) > 0 {
 		fmt.Fprintf(w, "\nmean divergence over scored papers: %.3f\n", sum/float64(len(scored)))
 	}
+	reportSubscores(scored, w)
 	if len(unscored) > 0 {
 		fmt.Fprintf(w, "\nnot scored (no ground truth, no top-level .tex, a failed extractor, or a compile that ran out of time):\n")
 		for _, r := range unscored {
@@ -567,6 +633,49 @@ type layoutPipeline struct {
 	compileRef func(texPath, outPDF string) error
 	compileGot func(texPath, outPDF string) error
 	extract    func(pdf string) layoutExtraction
+	// refFor, when set, names a precomputed reference PDF for a paper id ("" =
+	// none). Set from -ref-pdf / -ref-dir.
+	refFor func(id string) string
+	// refName names the engine compileRef runs ("pdflatex" or "tectonic"), so a
+	// report says what its numbers are against.
+	refName string
+}
+
+// refEngineFor names the reference behind a paper's numbers: a precomputed PDF
+// (supplied by the operator, pdflatex by contract) or the compiling engine.
+func (p layoutPipeline) refEngineFor(id string) string {
+	if p.precomputed(id) != "" {
+		return "precomputed PDF"
+	}
+	if p.refName == "" {
+		return "unspecified"
+	}
+	return p.refName
+}
+
+// precomputed returns the existing precomputed reference PDF for id, or "".
+func (p layoutPipeline) precomputed(id string) string {
+	if p.refFor == nil {
+		return ""
+	}
+	f := p.refFor(id)
+	// An empty name fails the Stat below, so it needs no guard of its own.
+	if fi, err := os.Stat(f); err != nil || fi.IsDir() {
+		return ""
+	}
+	return f
+}
+
+// refLookup builds the refFor function: file (one PDF for every paper, meant
+// for a single-paper run) wins over dir (<dir>/<id>.pdf). Both empty gives nil.
+func refLookup(file, dir string) func(string) string {
+	switch {
+	case file != "":
+		return func(string) string { return file }
+	case dir != "":
+		return func(id string) string { return filepath.Join(dir, id+".pdf") }
+	}
+	return nil
 }
 
 // layoutExtraction is the layout-mode counterpart of extraction: the parsed bbox
@@ -585,10 +694,21 @@ type layoutExtraction struct {
 func realLayoutPipeline(gotexBin string, timeout time.Duration) layoutPipeline {
 	tectonic := toolRunner("tectonic")
 	bbox := bboxRunner("pdftotext")
+	compileRef := func(texPath, outPDF string) error {
+		return runTectonic(tectonic, timeout, texPath, outPDF)
+	}
+	refName := "tectonic"
+	// pdflatex (TeX Live) is the reference engine; tectonic stays the fallback
+	// for a machine that has none.
+	if bin, err := exec.LookPath("pdflatex"); err == nil {
+		refName = "pdflatex"
+		compileRef = func(texPath, outPDF string) error {
+			return runPdflatex(bin, timeout, texPath, outPDF)
+		}
+	}
 	return layoutPipeline{
-		compileRef: func(texPath, outPDF string) error {
-			return runTectonic(tectonic, timeout, texPath, outPDF)
-		},
+		refName:    refName,
+		compileRef: compileRef,
 		compileGot: func(texPath, outPDF string) error {
 			return runCmd(timeout, gotexBin, "-lenient", "-o", outPDF, texPath)
 		},
@@ -613,7 +733,40 @@ func extractLayout(run func(time.Duration, string) ([]byte, error), timeout time
 	if err != nil {
 		return layoutExtraction{nonTrivial: nonTrivial, toolErr: true}
 	}
-	return layoutExtraction{layout: parseBBox(out), nonTrivial: nonTrivial}
+	pl := parseBBox(out)
+	annotatePDF(&pl, pdf)
+	return layoutExtraction{layout: pl, nonTrivial: nonTrivial}
+}
+
+// annotatePDF reads the PDF's content streams with go-pdfkit (via pdfruns: no
+// poppler, no new dependency) and annotates pl with fonts, sizes, floats and
+// graphics. A PDF that cannot be read that far leaves pl un-annotated, which the
+// subscores read as "no evidence", never as agreement.
+func annotatePDF(pl *pdfLayout, pdf string) {
+	doc, err := pdfruns.OpenFile(pdf)
+	if err != nil {
+		pl.readErrs = append(pl.readErrs, err.Error())
+		pl.fontsUnread, pl.gfxUnread = true, true
+		return
+	}
+	n := doc.PageCount()
+	runs := make([][]pdfruns.Run, n)
+	gfx := make([][]pdfruns.Graphic, n)
+	for p := 1; p <= n; p++ {
+		if r, err := pdfruns.PageRuns(doc, p); err == nil {
+			runs[p-1] = r
+		} else {
+			pl.readErrs = append(pl.readErrs, err.Error())
+			pl.fontsUnread = true
+		}
+		g, err := pdfruns.PageGraphics(doc, p)
+		if err != nil {
+			pl.readErrs = append(pl.readErrs, err.Error())
+			pl.gfxUnread = true
+		}
+		gfx[p-1] = g // partial on an unresolved XObject, nil on a decode failure
+	}
+	annotate(pl, runs, gfx)
 }
 
 // foldToken normalises one extracted bbox word to its comparable content form,

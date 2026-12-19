@@ -34,7 +34,10 @@
 // streams by content, and ranks papers worst-first by a layout-divergence score
 // combining matched-word displacement, page-count agreement, and line-break
 // agreement. It masks the same three known differences, so the score reflects
-// REAL layout divergence. See layout.go. Example:
+// REAL layout divergence. See layout.go. Beside that unchanged combined score,
+// -layout prints five per-category subscores (content, geometry, placement,
+// graphics, style), the dominant category and the first divergence anchor of
+// each paper; see subscores.go. Example:
 //
 //	GOWORK=off go run ./cmd/gotex-refdiff -corpus /path/to/arxiv/work -n 40 -layout
 package main
@@ -115,6 +118,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 	layout := fs.Bool("layout", false, "geometric layout-diff mode: rank papers by how far matched words drift plus page-count and line-break divergence (needs pdftotext -bbox), instead of the default word-recall")
 	gotexPath := fs.String("gotex", "", "a gotex binary to measure instead of building this checkout's — run it twice, once per side of a change, with the same -seed and -n")
 	list := fs.String("list", "", "a file of paper paths, one per line, to sample from instead of walking -corpus (the same list gotex-abdiff takes)")
+	refPDFFlag := fs.String("ref-pdf", "", "-layout: a precomputed pdflatex PDF used as the reference (single-paper runs); tectonic is the fallback only")
+	refDir := fs.String("ref-dir", "", "-layout: a directory holding <paper>.pdf pdflatex references; a paper without one falls back to tectonic")
 	// Declared so -under-load is a known flag and shows in -h; main is what ACTS
 	// on it, before run is reached (see the note on main).
 	_ = fs.String("under-load", "", "measure even on a busy machine; the reason is STAMPED into the report")
@@ -141,6 +146,13 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	sample := samplePapers(papers, *n, *seed)
+	// One PDF is the reference for EVERY paper of the run, so it only makes sense
+	// for a single paper: with several, all but one would be scored against the
+	// wrong document.
+	if *refPDFFlag != "" && len(sample) != 1 {
+		fmt.Fprintf(stderr, "gotex-refdiff: -ref-pdf needs exactly one paper (-n 1 or a one-line -list); %d were sampled\n", len(sample))
+		return 2
+	}
 	fmt.Fprintf(stderr, "gotex-refdiff: sampling %d of %d papers (seed %d)…\n", len(sample), len(papers), *seed)
 
 	work, err := os.MkdirTemp("", "gotex-refdiff-")
@@ -174,11 +186,17 @@ func run(args []string, stdout, stderr io.Writer) int {
 
 	if *layout {
 		pipe := realLayoutPipeline(gotexBin, *timeout)
+		pipe.refFor = refLookup(*refPDFFlag, *refDir)
 		results := make([]layoutResult, 0, len(sample))
 		for i, dir := range sample {
 			id := filepath.Base(dir)
 			fmt.Fprintf(stderr, "  [%d/%d] %s\n", i+1, len(sample), id)
-			results = append(results, analyzeLayout(dir, id, filepath.Join(work, id), pipe))
+			p := pipe
+			if *refDir != "" && *refPDFFlag == "" {
+				// A reference compiled now is kept in -ref-dir for the next run.
+				p.compileRef = keepRef(pipe, *refDir, id)
+			}
+			results = append(results, analyzeLayout(dir, id, filepath.Join(work, id), p))
 		}
 		warnExtractErrors(stderr, layoutDiagnostics(results))
 		warnTimedOut(stderr, layoutTimeoutDiagnostics(results))

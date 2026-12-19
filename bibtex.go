@@ -504,6 +504,21 @@ func (e *Engine) recordCites(keys []string) {
 	}
 }
 
+// carryCites hands this pass every key the previous pass saw cited, anywhere in
+// the document. BibTeX selects its entries from the \citation lines of the PREVIOUS
+// run's .aux, which LaTeX wrote for every \cite and \nocite of the whole document,
+// so a \bibliography placed before the last citations (an appendix, a rebuttal)
+// still lists them. Without it \bibliography only knew the cites made above it,
+// dropping entries and shifting every citation number.
+func (e *Engine) carryCites(prev *Engine) {
+	if len(prev.citeOrder) > 0 {
+		e.recordCites(prev.citeOrder)
+	}
+	if prev.nociteAll {
+		e.nociteAll = true
+	}
+}
+
 // doNocite implements \nocite{k1,k2} and \nocite{*}: it records the keys (so they
 // appear in the bibliography) without typesetting anything.
 func (e *Engine) doNocite() { e.recordCites(splitComma(e.readBraceName())) }
