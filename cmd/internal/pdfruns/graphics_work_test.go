@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+
+	"github.com/go-pdfkit/reader"
 )
 
 // objectsPDF assembles a PDF from object bodies numbered 1, 2, ... in order
@@ -322,6 +324,77 @@ func TestAliasesOfADoubleFlateFormAreReadOnceAndChargedPerStage(t *testing.T) {
 	}
 	if want := len(inner) + n; gr.charged != want {
 		t.Errorf("charged %d bytes, want %d: the inner stream (%d) and the final bytes (%d)", gr.charged, want, len(inner), n)
+	}
+}
+
+// final leaves an object that is not a reference as it is, and ends a chain of
+// references at the last one (a missing object ends it too).
+func TestFinalOfAReferenceChain(t *testing.T) {
+	doc, err := Open(objectsPDF([]string{
+		"<< /Type /Catalog /Pages 2 0 R >>",
+		"<< /Type /Pages /Kids [] /Count 0 >>",
+		"4 0 R",
+		"5 0 R",
+		"<< /A 1 >>",
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	g := NewGraphicsReader(doc)
+	if got := g.final(reader.Name("X")); got != reader.Name("X") {
+		t.Errorf("final of a name = %v, want the name itself", got)
+	}
+	if got := g.final(reader.Ref{Num: 3}); got != (reader.Ref{Num: 5}) {
+		t.Errorf("final of 3 0 R = %v, want 5 0 R", got)
+	}
+	if got := g.final(reader.Ref{Num: 77}); got != (reader.Ref{Num: 77}) {
+		t.Errorf("final of a missing object = %v, want it unchanged", got)
+	}
+}
+
+// A filter array holding something that is not a name is not run.
+func TestFilterChainWithANonNameIsRefused(t *testing.T) {
+	doc, err := Open(objectsPDF([]string{
+		"<< /Type /Catalog /Pages 2 0 R >>",
+		"<< /Type /Pages /Kids [] /Count 0 >>",
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	g := NewGraphicsReader(doc)
+	s := &reader.Stream{Dict: reader.Dict{"Filter": reader.Array{reader.Name("FlateDecode"), reader.Dict{}}}}
+	if _, _, ok := g.filterChain(s); ok {
+		t.Error("a filter array with a non-name was accepted")
+	}
+}
+
+// A document budget spent by the FIRST stage of a chain refuses the next stage
+// without running it: the form is named budget and nothing more is charged.
+func TestBudgetSpentMidChainRefusesTheNextStage(t *testing.T) {
+	const n = 1 << 16
+	inner := zlibBytes(t, bytes.Repeat([]byte{' '}, n))
+	outer := zlibBytes(t, inner)
+	doc, err := Open(objectsPDF([]string{
+		"<< /Type /Catalog /Pages 2 0 R >>",
+		"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+		"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 100] /Resources << /XObject << /F 5 0 R >> >> /Contents 4 0 R >>",
+		streamObj("", "/F Do"),
+		streamObj("/Type /XObject /Subtype /Form /BBox [0 0 10 10] /Filter [/FlateDecode /FlateDecode]", string(outer)),
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	gr := NewGraphicsReader(doc)
+	gr.budget = len(inner)
+	gs, err := gr.Page(1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(gs) != 1 || gs[0].Digest != "" || gs[0].DigestWhy != WhyBudget {
+		t.Fatalf("graphics %+v, want one form, no digest, why %q", gs, WhyBudget)
+	}
+	if gr.charged != len(inner) {
+		t.Errorf("charged %d, want %d: only the first stage ran", gr.charged, len(inner))
 	}
 }
 

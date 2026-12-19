@@ -110,9 +110,9 @@ type subScores struct {
 	// gfxApprox says an alignment was not the proven best (its bound was hit, or it
 	// failed); digestsSkipped says there were too many graphics to group, so no
 	// digest was used.
-	gfxTiny        int
-	gfxApprox      bool
-	digestsSkipped bool
+	gfxTiny          int
+	gfxApprox        bool
+	digestsSkipped   bool
 	refCaps, gotCaps int
 	// first maps a category name to the anchor at which it first became non-zero
 	// ("" when it never did).

@@ -225,10 +225,8 @@ func (g *GraphicsReader) final(obj reader.Object) reader.Object {
 		return obj
 	}
 	for range maxRefHops {
-		v, err := g.doc.Get(r)
-		if err != nil {
-			return r
-		}
+		// A failed Get yields no object, which is not a Ref: the chain ends at r.
+		v, _ := g.doc.Get(r)
 		next, ok := v.(reader.Ref)
 		if !ok {
 			return r
