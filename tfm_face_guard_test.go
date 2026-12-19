@@ -69,6 +69,31 @@ func TestTFMSizedRefusesSizesTeXCannotScale(t *testing.T) {
 		if s := f.tfmSized(); s != nil {
 			t.Errorf("size %v: tfmSized = %v, want nil", pt, s)
 		}
+		if s := f.tfmSized(); s != nil {
+			t.Errorf("size %v: the cached tfmSized = %v, want nil", pt, s)
+		}
+	}
+}
+
+// A face with no TFM, or a size TeX cannot scale, answers (0, false) and does
+// not crash: the nil check in tfmItalic is what stands between them.
+func TestTFMItalicNeverPanicsWithoutATFM(t *testing.T) {
+	for _, f := range []*OpenTypeFont{
+		tfmFaceOf("nonesuch10-regular", 10), // no TFM for the design
+		tfmFaceOf("lmroman99-regular", 10),  // no TFM at the size
+		tfmFaceOf("lmroman10-regular", 0),   // a size TeX cannot scale
+		tfmFaceOf("", 10),
+	} {
+		func() {
+			defer func() {
+				if r := recover(); r != nil {
+					t.Errorf("tfmItalic panicked on a font with no TFM (%q, %v): %v", f.fileName, f.pt, r)
+				}
+			}()
+			if ic, ok := f.tfmItalic('f'); ic != 0 || ok {
+				t.Errorf("%q: tfmItalic('f') = (%d, %v), want (0, false)", f.fileName, ic, ok)
+			}
+		}()
 	}
 }
 
