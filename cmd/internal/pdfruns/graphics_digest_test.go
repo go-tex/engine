@@ -20,7 +20,7 @@ type formSpec struct {
 // (objects 5, 6, ...). A form with x != 0 has /Resources << /XObject << /X x 0 R >> >>.
 // Object numbers beyond the forms are not defined, so a form may point at an image
 // by giving imageAt.
-func digestPDF(forms []formSpec, imageAt int) []byte {
+func digestPDF(forms []formSpec, imageAt int, undecodable ...int) []byte {
 	objs := []string{
 		"<< /Type /Catalog /Pages 2 0 R >>",
 		"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
@@ -28,8 +28,14 @@ func digestPDF(forms []formSpec, imageAt int) []byte {
 	}
 	page := "q 10 0 0 10 0 0 cm /W Do Q"
 	objs = append(objs, fmt.Sprintf("<< /Length %d >>\nstream\n%s\nendstream", len(page), page))
-	for _, f := range forms {
+	for i, f := range forms {
 		res := ""
+		for _, u := range undecodable {
+			if u == i {
+				// Not a zlib stream: the form cannot be decoded.
+				res += " /Filter /FlateDecode"
+			}
+		}
 		if f.x != 0 {
 			res = fmt.Sprintf(" /Resources << /XObject << /X %d 0 R >> >>", f.x)
 		}
@@ -117,6 +123,34 @@ func TestFormDigestUnreadableChainIsEmpty(t *testing.T) {
 	// With no resources to name its target it is not a wrapper, only a figure.
 	if got := digestOf(t, []formSpec{{"q /X Do Q", 0}}, 0); got == "" {
 		t.Error("a form with an unresolvable Do is hashed as it is")
+	}
+}
+
+// A wrapper whose target is not a stream, and a form that cannot be decoded
+// (alone or as the target of a wrapper), have no digest: nothing is hashed that
+// was not read.
+func TestFormDigestRefusesWhatItCannotRead(t *testing.T) {
+	// Object 6 is null, so the target is not a stream.
+	if got := digestOf(t, []formSpec{{"q /X Do Q", 6}}, 7); got != "" {
+		t.Errorf("wrapper of a non-stream: digest %q, want empty", got)
+	}
+	doc, err := Open(digestPDF([]formSpec{{figure, 0}}, 0, 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	gs, err := PageGraphics(doc, 1)
+	if err != nil || len(gs) != 1 {
+		t.Fatalf("got %+v, %v", gs, err)
+	}
+	if gs[0].Digest != "" {
+		t.Errorf("undecodable form: digest %q, want empty", gs[0].Digest)
+	}
+	doc, err = Open(digestPDF([]formSpec{{"q /X Do Q", 6}, {figure, 0}}, 0, 1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if gs, err = PageGraphics(doc, 1); err != nil || len(gs) != 1 || gs[0].Digest != "" {
+		t.Errorf("wrapper of an undecodable form: got %+v, %v, want an empty digest", gs, err)
 	}
 }
 
