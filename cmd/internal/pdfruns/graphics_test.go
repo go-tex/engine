@@ -53,8 +53,9 @@ func TestPageGraphicsBoxes(t *testing.T) {
 	}
 	want := []Graphic{
 		{X0: 10, Y0: 20, X1: 60, Y1: 50, Kind: "image", ID: "image:1x1"},
-		// a form has no content identity (see Graphic.ID)
-		{X0: 100, Y0: 40, X1: 120, Y1: 80, Kind: "form"},
+		// a form has no content identity (see Graphic.ID), only a digest of its stream
+		// (here the empty stream)
+		{X0: 100, Y0: 40, X1: 120, Y1: 80, Kind: "form", Digest: "e3b0c44298fc1c14"},
 	}
 	if len(gs) != len(want) {
 		t.Fatalf("got %d graphics %+v, want %d (the resolved ones come back with the error)", len(gs), gs, len(want))

@@ -82,6 +82,9 @@ type graphic struct {
 	// id is the graphic's content identity (see pdfruns.Graphic.ID); empty is
 	// unknown and compatible with any id.
 	id string
+	// digest is pdfruns.Graphic.Digest: a hint that confirms a pair or breaks a
+	// tie between equal sizes, never one that forbids a pair.
+	digest string
 }
 
 // subScores is the per-category verdict for one paper.
@@ -175,7 +178,7 @@ func annotate(pl *pdfLayout, runs [][]pdfruns.Run, gfx [][]pdfruns.Graphic) {
 		}
 		h := pl.pages[pg].h
 		for _, g := range gs {
-			pl.graphics = append(pl.graphics, graphic{page: pg, x0: g.X0, x1: g.X1, y0: h - g.Y1, y1: h - g.Y0, id: g.ID})
+			pl.graphics = append(pl.graphics, graphic{page: pg, x0: g.X0, x1: g.X1, y0: h - g.Y1, y1: h - g.Y0, id: g.ID, digest: g.Digest})
 		}
 	}
 	for i := range pl.words {
@@ -483,15 +486,26 @@ func scoreGraphics(refG, gotG []graphic, s *subScores, mark func(cat, label stri
 	// Images carry an id (pixel grid); a form (every included PDF figure) has none,
 	// because hashing the stream of the OUTER form (the wrapper pdflatex adds for a
 	// figure included with trim or clip) was measured to differ between pdflatex
-	// and gotex for the same figure (see pdfruns.Graphic.ID); the inner form was not
-	// hashed. Pinned by
-	// TestGraphicsEqualSizeFormsSwapUndetected.
+	// and gotex for the same figure (see pdfruns.Graphic.ID). A form carries a
+	// DIGEST of the form that really draws the figure (wrappers followed), which
+	// confirms a pair and breaks a tie but never forbids one (two figures of
+	// 2605.13129 still differ for an unknown reason); without a digest on both
+	// sides the limit stands. Pinned by TestGraphicsEqualSizeFormsSwapUndetected
+	// and TestGraphicsDigest*.
 	usedR, usedG := make([]bool, len(refG)), make([]bool, len(gotG))
 	matched := 0
-	for pass := 0; pass < 2; pass++ {
+	// The pairs whose digests agree are taken first (a digest confirms a pair
+	// and breaks a tie between equal sizes), same page then any page; the other
+	// size-compatible pairs follow in the same two passes, so a digest never
+	// forbids a pair.
+	for step := 0; step < 4; step++ {
+		pass, strict := step%2, step < 2
 		ri, gi := unusedIdx(usedR), unusedIdx(usedG)
 		eq := func(i, j int) bool {
 			x, y := refG[i], gotG[j]
+			if strict && (x.digest == "" || x.digest != y.digest) {
+				return false
+			}
 			return same(x, y) && (pass == 1 || x.page == y.page)
 		}
 		for _, p := range orderedPairs(ri, gi, eq) {
