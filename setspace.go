@@ -191,7 +191,7 @@ func parseOK(s string) bool {
 // restores it and a named command used inside composes with it, LIFO, as the
 // package does.
 func (e *Engine) doSpacing() {
-	e.endParagraph() // the \par of \spacing (setspace.sty:526)
+	e.doPar() // the \par of \spacing (setspace.sty:526)
 	e.beginGroupKind(semiSimpleGroup)
 	if arg := e.readBraceName(); parseOK(arg) {
 		e.setLineStretchDec(arg)
@@ -207,12 +207,12 @@ func (e *Engine) doSpacing() {
 // and the last two after it, with the outer one; what stays on the list is the
 // difference, which pdfTeX measures as 28.89pt where the engine left 14.45pt.
 func (e *Engine) endSpacing() {
-	e.endParagraph()
-	parskip := e.namedSkip("parskip")
-	e.contribute(glueNode{spec: parskip})
+	e.doPar()
+	e.contribute(glueNode{spec: e.namedSkip("parskip")})
 	e.contribute(glueNode{spec: glueSpec{width: e.baselineskip}})
 	e.closeSemiSimple()
-	e.contribute(glueNode{spec: negGlue(parskip)})
+	// \vskip-\parskip is read after \endgroup (setspace.sty:521): the OUTER \parskip.
+	e.contribute(glueNode{spec: negGlue(e.namedSkip("parskip"))})
 	e.contribute(glueNode{spec: glueSpec{width: -e.baselineskip}})
 }
 
