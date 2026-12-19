@@ -368,7 +368,7 @@ func nfssSelect(enc nfssEncoding, family, series, shape string, pt float64) (nfs
 	}
 	const lim = float64(1 << 62)
 	v = math.Max(-lim, math.Min(lim, v))
-	size := int64(math.Round(v))
+	size := sizeToInt64(math.Round(v))
 	f, ok := nfssSelectDepth(enc, family+"/"+series+"/"+shape, size, 0)
 	if !ok {
 		return nfssFont{}, false
@@ -379,6 +379,11 @@ func nfssSelect(enc nfssEncoding, family, series, shape string, pt float64) (nfs
 	}
 	return f, true
 }
+
+// sizeToInt64 converts a rounded size to int64. It is a variable only so a test
+// can give it the arm64 answer for NaN (0) on a host where the hardware answers
+// MinInt64: the NaN guard in nfssSelect is observable on arm64 alone.
+var sizeToInt64 = func(v float64) int64 { return int64(v) }
 
 // nfssPrintScaled is tex.web §103 print_scaled: s in sp as a decimal number of
 // points with the fewest digits that read back as the same sp.

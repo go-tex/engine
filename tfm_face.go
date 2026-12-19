@@ -65,11 +65,13 @@ func (o *OpenTypeFont) tfmSized() *tfm.Sized {
 	if name == "" || !(o.pt > 0) || math.IsInf(o.pt, 0) {
 		return nil
 	}
+	// One check for both steps: Scale returns a nil *Sized with its error for
+	// a size outside (0, 2048pt), which is the same answer as a TFM not found.
 	f, err := loadTFM(name)
-	if err != nil {
-		return nil
+	var s *tfm.Sized
+	if err == nil {
+		s, err = f.Scale(tfm.Sp(nfssSp(boundFontPt(o.pt))))
 	}
-	s, err := f.Scale(tfm.Sp(nfssSp(boundFontPt(o.pt))))
 	if err != nil {
 		return nil
 	}

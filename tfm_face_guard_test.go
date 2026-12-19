@@ -50,6 +50,19 @@ func TestTFMSizedNilMemoisedWithoutTFM(t *testing.T) {
 	}
 }
 
+// A name with no "-" is refused before the key is built. The concatenation of
+// a key longer than the compiler's 32-byte scratch buffer allocates, so the
+// early answer is the one that costs nothing.
+func TestLMTFMNameRefusesANameWithoutAStyleAtNoCost(t *testing.T) {
+	const long = "lmromanslantboldextendedunicaseverylongstem10"
+	if got := lmTFMName(long); got != "" {
+		t.Fatalf("lmTFMName(%q) = %q, want \"\"", long, got)
+	}
+	if n := testing.AllocsPerRun(50, func() { lmTFMName(long) }); n != 0 {
+		t.Errorf("a name with no style allocates %v times, want 0", n)
+	}
+}
+
 func TestTFMSizedRefusesSizesTeXCannotScale(t *testing.T) {
 	for _, pt := range []float64{0, -1, math.NaN(), math.Inf(1), math.Inf(-1), 1e-9} {
 		f := tfmFaceOf("lmroman10-regular", pt)
