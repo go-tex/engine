@@ -122,7 +122,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	refDir := fs.String("ref-dir", "", "-layout: a directory holding <paper>.pdf pdflatex references; a paper without one falls back to tectonic")
 	glyphs := fs.Bool("glyphs", false, "with -layout: align the ordered text of each paired page (seqdiff Myers) and list the divergence hunks by kind (hyphenation, word missing/added, ligature, other)")
 	glyphUnit := fs.String("glyph-unit", unitWord, "-glyphs: token unit, line, word or glyph")
-	glyphMaxD := fs.Int("glyph-maxd", 2000, "-glyphs: per-page cap on the edit distance searched; a page past it is reported as degraded (hunks are upper bounds)")
+	glyphMaxD := fs.Int("glyph-maxd", 2000, "-glyphs: per-page cap on the edit distance searched; a page past it is reported as degraded (its hunk count and kinds are not meaningful and are left out of the totals; only its edited-token count is an upper bound)")
 	glyphPrint := fs.Int("glyph-print", 15, "-glyphs: hunks printed per paper (the counts always cover all)")
 	// Declared so -under-load is a known flag and shows in -h; main is what ACTS
 	// on it, before run is reached (see the note on main).

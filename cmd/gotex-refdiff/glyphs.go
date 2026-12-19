@@ -9,10 +9,16 @@ package main
 //
 // Bounds. Myers costs O((N+M)·D); the search is capped by MaxD per page. With
 // Degrade on, a page past the cap still gets a VALID script (the undecided range
-// deleted then inserted, Exact=false). Such a page is reported as degraded and
-// its hunks are upper bounds, never silently counted as exact. A page whose
-// script fails Verify, or whose alignment errors, is counted as unaligned. No
-// path reports a clean page without an exact, verified script.
+// deleted then inserted, Exact=false). Such a page is reported as degraded.
+// ⛔ Only the number of EDITED TOKENS of a degraded page is an upper bound (the
+// script is valid, never shorter than the minimal one). Its HUNK COUNT is not:
+// degrading merges many real hunks into a few large ones (100 isolated
+// substitutions on a 300-word page read 1 hunk), and their kinds collapse. So a
+// degraded page contributes to neither the hunk total nor the per-kind counts; it
+// contributes its edited tokens to degraded-edited-tokens, and its hunks are
+// listed marked degraded. A page whose script fails Verify, or whose alignment
+// errors, is counted as unaligned. No path reports a clean page without an
+// exact, verified script.
 
 import (
 	"errors"
@@ -47,6 +53,9 @@ const (
 	kindAdded    = "word-added"
 	kindLigature = "ligature"
 	kindOther    = "other"
+	// kindDegraded marks a hunk of a degraded page: its boundaries and kind are
+	// not meaningful (see the file comment), so it is never classified.
+	kindDegraded = "degraded"
 )
 
 var hunkKinds = []string{kindHyphen, kindMissing, kindAdded, kindLigature, kindOther}
@@ -71,13 +80,18 @@ type glyphHunk struct {
 }
 
 type glyphReport struct {
-	pages     int // pages compared (paired)
-	unpaired  int // pages present in one PDF only
-	degraded  int // pages past MaxD: hunks there are upper bounds
-	unaligned int // pages whose alignment errored or failed Verify
-	hunks     []glyphHunk
+	pages     int         // pages compared (paired)
+	unpaired  int         // pages present in one PDF only
+	degraded  int         // pages past MaxD: their hunk count and kinds are not meaningful
+	unaligned int         // pages whose alignment errored or failed Verify
+	hunks     []glyphHunk // every hunk, degraded ones marked (for listing)
 	counts    map[string]int
-	err       string
+	// exactHunks is the number of hunks on exact pages (the sum of counts).
+	exactHunks int
+	// degradedEdited is the number of tokens deleted or inserted on degraded
+	// pages: an upper bound on the true edit distance there.
+	degradedEdited int
+	err            string
 }
 
 // glyphConfig is the -glyphs setting carried by the pipeline.
@@ -86,11 +100,6 @@ type glyphConfig struct {
 	maxD  int
 	align aligner
 }
-
-// ligatures folds presentation forms so a ligature glyph and its letters compare.
-var ligatureFold = strings.NewReplacer(
-	"\ufb00", "ff", "\ufb01", "fi", "\ufb02", "fl", "\ufb03", "ffi",
-	"\ufb04", "ffl", "\ufb05", "st", "\ufb06", "st")
 
 // tokenize turns the runs of one page into tokens of the given unit.
 func tokenize(runs []extract.Run, unit string) []token {
@@ -162,7 +171,11 @@ func classify(del, ins []string) string {
 		return kindMissing
 	}
 	rd, ri := strings.Join(del, ""), strings.Join(ins, "")
-	fd, fi := ligatureFold.Replace(rd), ligatureFold.Replace(ri)
+	// The extractor does NOT fold ligatures: a PDF whose fonts have no Unicode map
+	// for fi/fl (pdflatex with \pdfgentounicode=0) extracts them as U+FB01/U+FB02,
+	// and then this kind fires. ligatureFolder (analyze.go) compares them with
+	// their letters.
+	fd, fi := ligatureFolder.Replace(rd), ligatureFolder.Replace(ri)
 	hd, hi := strings.ReplaceAll(fd, "-", ""), strings.ReplaceAll(fi, "-", "")
 	if hd != hi {
 		return kindOther
@@ -193,8 +206,12 @@ func pageHunks(page int, ref, got []token, cfg glyphConfig) (hunks []glyphHunk, 
 	var cur *glyphHunk
 	flush := func() {
 		if cur != nil {
-			cur.kind = classify(cur.del, cur.ins)
 			cur.degraded = degraded
+			if degraded {
+				cur.kind = kindDegraded
+			} else {
+				cur.kind = classify(cur.del, cur.ins)
+			}
 			hunks = append(hunks, *cur)
 			cur = nil
 		}
@@ -263,7 +280,12 @@ func wholePage(page int, ref, got []token) []glyphHunk {
 
 func (r *glyphReport) add(hs []glyphHunk) {
 	for _, h := range hs {
+		if h.degraded {
+			r.degradedEdited += len(h.del) + len(h.ins)
+			continue
+		}
 		r.counts[h.kind]++
+		r.exactHunks++
 	}
 	r.hunks = append(r.hunks, hs...)
 }
@@ -310,11 +332,14 @@ func reportGlyphs(results []layoutResult, w io.Writer, maxPrint int) {
 			fmt.Fprintf(w, "%s: UNREAD (%s)\n", r.id, g.err)
 			continue
 		}
-		fmt.Fprintf(w, "%s: pages=%d hunks=%d", r.id, g.pages, len(g.hunks))
+		fmt.Fprintf(w, "%s: pages=%d hunks=%d", r.id, g.pages, g.exactHunks)
 		for _, k := range hunkKinds {
 			fmt.Fprintf(w, " %s=%d", k, g.counts[k])
 		}
 		fmt.Fprintf(w, " unpaired-pages=%d degraded-pages=%d unaligned-pages=%d\n", g.unpaired, g.degraded, g.unaligned)
+		if g.degraded > 0 {
+			fmt.Fprintf(w, "  hunks and kinds above count exact pages only; the %d degraded page(s) are not counted in them (edited tokens there, an upper bound: %d)\n", g.degraded, g.degradedEdited)
+		}
 		hs := append([]glyphHunk(nil), g.hunks...)
 		sort.SliceStable(hs, func(i, j int) bool { return hs[i].page < hs[j].page })
 		for i, h := range hs {
@@ -331,7 +356,7 @@ func reportGlyphs(results []layoutResult, w io.Writer, maxPrint int) {
 
 func degradedMark(d bool) string {
 	if d {
-		return " (upper bound)"
+		return " (degraded page: boundaries and kind not meaningful)"
 	}
 	return ""
 }

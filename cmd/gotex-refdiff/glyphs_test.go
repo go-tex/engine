@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -116,6 +117,81 @@ func TestPastMaxDDegradesNeverClean(t *testing.T) {
 	rep = diffPages([][]token{ref}, [][]token{got}, testCfg(100))
 	if rep.degraded != 0 {
 		t.Fatalf("exact run degraded: %+v", rep)
+	}
+}
+
+// A degraded page's hunk COUNT is not an upper bound (100 real substitutions read
+// as a handful of merged hunks), so it is left out of the totals and kinds; only
+// the edited-token count is an upper bound and it never undercounts.
+func TestDegradedHunkCountIsNotCounted(t *testing.T) {
+	var ref, got []string
+	for i := 0; i < 300; i++ {
+		ref = append(ref, fmt.Sprintf("w%d", i))
+		if i%3 == 1 {
+			got = append(got, fmt.Sprintf("x%d", i))
+		} else {
+			got = append(got, fmt.Sprintf("w%d", i))
+		}
+	}
+	rt, gt := toks(strings.Join(ref, " ")), toks(strings.Join(got, " "))
+	exact := diffPages([][]token{rt}, [][]token{gt}, testCfg(1000))
+	if exact.degraded != 0 || exact.exactHunks != 100 || exact.counts[kindOther] != 100 {
+		t.Fatalf("exact page: %+v", exact)
+	}
+	deg := diffPages([][]token{rt}, [][]token{gt}, testCfg(150))
+	if deg.degraded != 1 {
+		t.Fatalf("degraded = %d, want 1", deg.degraded)
+	}
+	if deg.exactHunks != 0 || len(deg.counts) != 0 {
+		t.Errorf("a degraded page counted %d hunks, kinds %v; want none", deg.exactHunks, deg.counts)
+	}
+	if len(deg.hunks) >= 100 {
+		t.Fatalf("test premise: degrading must merge hunks, got %d", len(deg.hunks))
+	}
+	if deg.degradedEdited < 200 {
+		t.Errorf("degraded edited tokens = %d, must not undercount the true 200", deg.degradedEdited)
+	}
+	for _, h := range deg.hunks {
+		if h.kind != kindDegraded {
+			t.Errorf("degraded hunk classified %q", h.kind)
+		}
+	}
+	var buf bytes.Buffer
+	reportGlyphs([]layoutResult{{id: "d", glyph: &deg}}, &buf, 1)
+	out := buf.String()
+	for _, want := range []string{"d: pages=1 hunks=0", "exact pages only", "edited tokens there, an upper bound:"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %q in\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "(upper bound)") {
+		t.Errorf("hunks still labelled an upper bound:\n%s", out)
+	}
+}
+
+// The ligature kind fires when the two PDFs disagree on the form (a reference
+// whose fonts have no Unicode map for fi/fl extracts U+FB01/U+FB02), and does not
+// when both decode to plain letters. The extractor does not fold them.
+func TestLigatureKindNeedsDisagreeingForms(t *testing.T) {
+	page := func(text string) [][]token {
+		return [][]token{tokenize([]extract.Run{run1(text, 700)}, unitWord)}
+	}
+	plain := page("The first flow of efficient staff")
+	lig := page("The \ufb01rst \ufb02ow of e\ufb03cient staff")
+	rep := diffPages(lig, plain, testCfg(100))
+	// "first flow" are adjacent, so they form one hunk; "efficient" is the second.
+	if rep.counts[kindLigature] != 2 || rep.exactHunks != 2 {
+		t.Fatalf("ligature reference vs plain: %+v", rep)
+	}
+	if rep := diffPages(plain, plain, testCfg(100)); len(rep.hunks) != 0 {
+		t.Fatalf("both plain: %+v", rep.hunks)
+	}
+	if rep := diffPages(lig, lig, testCfg(100)); len(rep.hunks) != 0 {
+		t.Fatalf("both ligature: %+v", rep.hunks)
+	}
+	// A ligature word next to another change is `other`, not `ligature`.
+	if k := classify([]string{"\ufb01rst", "cat"}, []string{"first", "dog"}); k != kindOther {
+		t.Fatalf("ligature beside another change = %s, want other", k)
 	}
 }
 
