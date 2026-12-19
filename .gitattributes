@@ -7,3 +7,7 @@ texmf/*.clo text eol=lf
 # windows-latest). The same CRLF checkout corrupted article.cls in 2026-08;
 # that fix pinned *.tex and texmf/ but not the goldens, so it came back.
 testdata/**/*.txt text eol=lf
+# The NFSS oracle's golden (pdflatex's answers) is split on "\n" and its last
+# column parsed as a number: a CRLF checkout on windows-latest made row 0 read
+# "5.0pt\r" (go-tex/engine#1044).
+testdata/nfss_pdflatex.golden text eol=lf
