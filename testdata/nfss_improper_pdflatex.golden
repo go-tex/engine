@@ -1,0 +1,10 @@
+2047.99	ec-lmr17 at 2047.99pt	134217073	
+2048	ec-lmr17 at 10.0pt	655360	Improper `at' size (2048.0pt), replaced by 10pt
+2049	ec-lmr17 at 10.0pt	655360	Improper `at' size (2049.0pt), replaced by 10pt
+3000	ec-lmr17 at 10.0pt	655360	Improper `at' size (3000.0pt), replaced by 10pt
+16383	ec-lmr17 at 10.0pt	655360	Improper `at' size (16383.0pt), replaced by 10pt
+16384	cmr10	655360	Dimension too large | LaTeX Error: Font T1/lmr/m/n/16383.99998 not found
+20000	cmr10	655360	Dimension too large
+0	ec-lmr5 at 10.0pt	655360	Improper `at' size (0.0pt), replaced by 10pt
+-5	cmr10	655360	LaTeX Error: Font T1/lmr/m/n/-5 not found
+0.00001	ec-lmr5 at 0.00002pt	1	

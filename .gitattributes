@@ -11,3 +11,5 @@ testdata/**/*.txt text eol=lf
 # column parsed as a number: a CRLF checkout on windows-latest made row 0 read
 # "5.0pt\r" (go-tex/engine#1044).
 testdata/nfss_pdflatex.golden text eol=lf
+testdata/nfss_improper_pdflatex.golden text eol=lf
+testdata/tfm_fontdimen_pdflatex.golden text eol=lf

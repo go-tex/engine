@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/go-opentype/opentype"
+	"github.com/go-tex/tfm"
 )
 
 // OpenTypeFont adapts a go-opentype face for the engine: it measures glyphs (in
@@ -60,6 +61,10 @@ type OpenTypeFont struct {
 	// same few outlines were rebuilt thousands of times each. That single omission
 	// accounted for most of the render's 4.2 GB of allocation and 25 M objects.
 	pathCache map[rune]string
+	// tfmS is the TFM of this face's file scaled to its size, resolved once by
+	// tfmSized (tfmDone says it was tried). See tfm_face.go.
+	tfmS    *tfm.Sized
+	tfmDone bool
 }
 
 // maxFontPt is the bound on a font size: tex.web §1259 accepts an `at' size only
@@ -253,7 +258,10 @@ func (o *OpenTypeFont) italCorrSP(r rune) int {
 		return ic
 	}
 	ic := 0
-	if gid, ok := o.glyphFor(r); ok {
+	if v, ok := o.tfmItalic(r); ok {
+		// The TFM is what TeX reads, so it answers where it can (tfm_face.go).
+		ic = v
+	} else if gid, ok := o.glyphFor(r); ok {
 		_, _, xMax, _, seen := o.fc.GlyphControlBox(gid)
 		if adv := o.fc.AdvanceIndexUnits(gid); seen && xMax > adv {
 			ic = ptToSP((xMax - adv) * o.fc.Scale())

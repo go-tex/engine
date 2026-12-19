@@ -1,0 +1,93 @@
+package engine
+
+import (
+	"math"
+	"strings"
+
+	"github.com/go-tex/tfm"
+)
+
+// A Latin Modern face is drawn from an OpenType file, but TeX measures it from
+// the TFM of the same design, which is what pdflatex reads. This file links the
+// two: the metrics a TeX document can ask a face for (\fontdimen, the italic
+// correction) come from the TFM, the drawing stays with the OpenType program.
+// Stage 2 of go-tex/engine#1044's plan covers \fontdimen and the italic
+// correction; heights, depths, widths and the lig/kern program follow.
+
+// lmTFMStem maps a Latin Modern OpenType file name, less its design size, to the
+// stem of its TFM name (lmroman10-italic is lmri10).
+var lmTFMStem = map[string]string{
+	"lmroman-regular":      "lmr",
+	"lmroman-bold":         "lmbx",
+	"lmroman-italic":       "lmri",
+	"lmromanslant-regular": "lmro",
+	"lmmono-regular":       "lmtt",
+	"lmsans-regular":       "lmss",
+	"lmsans-oblique":       "lmsso",
+	"lmsans-bold":          "lmssbx",
+	"lmsans-boldoblique":   "lmssbo",
+}
+
+// lmTFMName is the T1 TFM ("ec-lmr9") for an OpenType file name
+// ("lmroman9-regular"), or "" when the file has no TFM here. The OT1 TFM of the
+// same design ("rm-lmr9") has the same \fontdimen 1 to 7 (measured on the
+// embedded files), and the same italic correction for the ASCII letters and
+// digits, which are the only characters tfmItalic answers for.
+func lmTFMName(file string) string {
+	stem, style, ok := strings.Cut(file, "-")
+	if !ok {
+		return ""
+	}
+	i := len(stem)
+	for i > 0 && stem[i-1] >= '0' && stem[i-1] <= '9' {
+		i--
+	}
+	if i == len(stem) {
+		return ""
+	}
+	key := stem[:i] + "-" + style
+	tfmStem, ok := lmTFMStem[key]
+	if !ok {
+		return ""
+	}
+	return "ec-" + tfmStem + stem[i:]
+}
+
+// tfmSized is the TFM of this face scaled to its size, or nil when the face has
+// no TFM (a host font, or a file with no TFM of the same design). The size is
+// the face's own, rounded to sp as tex.web §1259 does for an `at' size.
+func (o *OpenTypeFont) tfmSized() *tfm.Sized {
+	if o.tfmDone {
+		return o.tfmS
+	}
+	o.tfmDone = true
+	name := lmTFMName(o.fileName)
+	if name == "" || !(o.pt > 0) || math.IsInf(o.pt, 0) {
+		return nil
+	}
+	f, err := loadTFM(name)
+	if err != nil {
+		return nil
+	}
+	s, err := f.Scale(tfm.Sp(nfssSp(boundFontPt(o.pt))))
+	if err != nil {
+		return nil
+	}
+	o.tfmS = s
+	return s
+}
+
+// tfmItalic is the TFM italic correction of r in sp, and whether the TFM
+// answers. Only ASCII letters and digits: those sit at the same code in OT1 and
+// T1, so the answer does not depend on an encoding this engine does not track.
+func (o *OpenTypeFont) tfmItalic(r rune) (int, bool) {
+	if !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9') {
+		return 0, false
+	}
+	s := o.tfmSized()
+	if s == nil {
+		return 0, false
+	}
+	_, _, _, ic, ok := s.Char(int(r))
+	return int(ic), ok
+}

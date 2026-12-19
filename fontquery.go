@@ -3,7 +3,11 @@
 
 package engine
 
-import "strconv"
+import (
+	"strconv"
+
+	"github.com/go-tex/tfm"
+)
 
 // Reading a font's own quantities back: \the\fontdimen<n><font>,
 // \the\hyphenchar<font> and \fontname<font>.
@@ -46,6 +50,15 @@ func (e *Engine) fontDimenOf(f fontFace, n int) int {
 	}
 	if v, ok := e.fontDimens[f][n]; ok {
 		return v
+	}
+	// A face with a TFM answers from it: TeX reads \fontdimen out of the TFM
+	// (tex.web §575), scaled to the font's size by §571-§575 (tfm.Sized.Param), so
+	// 1 is the slant and 6 the quad that follow from the file, not from the
+	// outline. Only the parameters the file has; the rest read 0 as in §578.
+	if ts, ok := f.(interface{ tfmSized() *tfm.Sized }); ok {
+		if s := ts.tfmSized(); s != nil {
+			return int(s.Param(n))
+		}
 	}
 	g := f.spaceSP()
 	switch n {
