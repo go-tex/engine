@@ -1881,13 +1881,7 @@ func (e *Engine) loadMore() {
 		csTok(" "), // control space: the interword glue
 	}}
 	// In an \hbox, \par does nothing at all (tex.web:21178-21185; see buildBoxList).
-	e.prim("par", func(e *Engine) {
-		if e.restrictedH {
-			return
-		}
-		e.suppressParskip = false
-		e.endParagraph()
-	})
+	e.prim("par", func(e *Engine) { e.doPar() })
 	e.prim("halign", func(e *Engine) { e.doHalign() })
 	e.prim("patterns", func(e *Engine) { e.doPatterns() })
 	e.prim("hyphenation", func(e *Engine) { e.doHyphenation() })
@@ -2064,6 +2058,16 @@ func (e *Engine) loadMore() {
 	e.prim("linespread", func(e *Engine) { e.doSetstretch() })
 	e.prim("spacing", func(e *Engine) { e.doSpacing() })
 	e.prim("endspacing", func(e *Engine) { e.endSpacing() })
+	// The named environments (setspace.sty:489-546); the last two close with
+	// \restore@spacing, which is \endspacing.
+	e.prim("singlespace", func(e *Engine) { e.doSinglespace() })
+	e.prim("endsinglespace", func(e *Engine) { e.endSinglespace() })
+	e.prim("singlespace*", func(e *Engine) { e.doSinglespaceStar() })
+	e.prim("endsinglespace*", func(e *Engine) { e.endSinglespaceStar() })
+	e.prim("onehalfspace", func(e *Engine) { e.doStretchSpace(onehalfStretch(e.ptsizeCode())) })
+	e.prim("endonehalfspace", func(e *Engine) { e.endSpacing() })
+	e.prim("doublespace", func(e *Engine) { e.doStretchSpace(doubleStretch(e.ptsizeCode())) })
+	e.prim("enddoublespace", func(e *Engine) { e.endSpacing() })
 	// Applied once at \begin{document} (see kernelhelpers.go) to honor a native
 	// \renewcommand{\baselinestretch}{f} the way \@setfontsize would.
 	e.prim("gotex@applybaselinestretch", func(e *Engine) { e.applyBaselineStretch() })
@@ -3257,6 +3261,17 @@ func (e *Engine) caseOf(r rune, up bool) rune {
 		return r + 32
 	}
 	return r
+}
+
+// doPar is \par: nothing in an \hbox (tex.web:21178-21185), otherwise the paragraph
+// ends and the \parskip a display suppressed is forgotten. setspace.sty writes this
+// very \par (setspace.sty:521, 526), so \spacing calls it too.
+func (e *Engine) doPar() {
+	if e.restrictedH {
+		return
+	}
+	e.suppressParskip = false
+	e.endParagraph()
 }
 
 // doCharCode implements the \lccode/\uccode assignment: a character code, an

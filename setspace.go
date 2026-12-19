@@ -191,6 +191,7 @@ func parseOK(s string) bool {
 // restores it and a named command used inside composes with it, LIFO, as the
 // package does.
 func (e *Engine) doSpacing() {
+	e.doPar() // the \par of \spacing (setspace.sty:526)
 	e.beginGroupKind(semiSimpleGroup)
 	if arg := e.readBraceName(); parseOK(arg) {
 		e.setLineStretchDec(arg)
@@ -198,8 +199,66 @@ func (e *Engine) doSpacing() {
 	}
 }
 
-// endSpacing is \endspacing: the \endgroup of \restore@spacing.
-func (e *Engine) endSpacing() { e.closeSemiSimple() }
+// endSpacing is \endspacing, \restore@spacing (setspace.sty:516-523):
+//
+//	\par \vskip\parskip \vskip\baselineskip \endgroup \vskip-\parskip \vskip-\baselineskip
+//
+// The first two skips are read inside the group, with the stretched \baselineskip,
+// and the last two after it, with the outer one; what stays on the list is the
+// difference, which pdfTeX measures as 28.89pt where the engine left 14.45pt.
+func (e *Engine) endSpacing() {
+	e.doPar()
+	e.contribute(glueNode{spec: e.namedSkip("parskip")})
+	e.contribute(glueNode{spec: glueSpec{width: e.baselineskip}})
+	e.closeSemiSimple()
+	// \vskip-\parskip is read after \endgroup (setspace.sty:521): the OUTER \parskip.
+	e.contribute(glueNode{spec: negGlue(e.namedSkip("parskip"))})
+	e.contribute(glueNode{spec: glueSpec{width: -e.baselineskip}})
+}
+
+// doStretchSpace implements the begin code of the onehalfspace and doublespace
+// environments (setspace.sty:534-546): \begingroup \onehalfspacing, with no \par.
+// Their end code is \restore@spacing, endSpacing's.
+func (e *Engine) doStretchSpace(f float64) {
+	e.beginGroupKind(semiSimpleGroup)
+	e.setLocalLineStretch(f)
+}
+
+// doSinglespace implements the begin code of the singlespace environment
+// (setspace.sty:489-493): \vskip\baselineskip \setstretch{1} \vskip-\baselineskip.
+// A \vskip in horizontal mode ends the paragraph first, which is doPar here. The
+// two skips differ by what the stretch does to \baselineskip between them.
+func (e *Engine) doSinglespace() {
+	e.doPar()
+	e.contribute(glueNode{spec: glueSpec{width: e.baselineskip}})
+	e.setLocalLineStretch(1)
+	e.contribute(glueNode{spec: glueSpec{width: -e.baselineskip}})
+}
+
+// endSinglespace is the end code of singlespace (setspace.sty:494): \par.
+func (e *Engine) endSinglespace() { e.doPar() }
+
+// doSinglespaceStar implements the begin code of singlespace* (setspace.sty:
+// 499-503): \setstretch{1} \vskip-\baselineskip, with no \par before it.
+func (e *Engine) doSinglespaceStar() {
+	e.setLocalLineStretch(1)
+	e.doPar()
+	e.contribute(glueNode{spec: glueSpec{width: -e.baselineskip}})
+}
+
+// endSinglespaceStar is the end code of singlespace* (setspace.sty:503):
+// \vskip-0.5\baselineskip, read with the single-spaced \baselineskip before the
+// environment's own group closes.
+func (e *Engine) endSinglespaceStar() {
+	e.doPar()
+	e.contribute(glueNode{spec: glueSpec{width: -e.baselineskip / 2}})
+}
+
+// negGlue is \vskip-<glue>: every component changes sign, the orders stay.
+func negGlue(g glueSpec) glueSpec {
+	g.width, g.stretch, g.shrink = -g.width, -g.stretch, -g.shrink
+	return g
+}
 
 // singleSpaceUnderSetspace gives a float or a footnote the single spacing setspace.sty
 // gives it, and only when the document loaded setspace. setspace.sty:425-430 wraps
