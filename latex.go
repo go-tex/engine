@@ -1347,12 +1347,17 @@ const MiniLaTeXKernel = `
 % is the same.
 \def\caption{\@ifnextchar*{\gotex@caption@star}{\gotex@caption@plain}}
 \def\gotex@caption@star*#1{\gotex@caption@untyped{#1}}
-\def\gotex@caption@plain#1{\expandafter\gotex@caption@dispatch\csname c@\@captype\endcsname{#1}}
-\def\gotex@caption@dispatch#1#2{\ifx#1\relax\gotex@caption@untyped{#2}\else\gotex@caption@typed{#2}\fi}
+% \caption[Short]{Long} is \@dblarg{\@caption\@captype} (latex.ltx:12920-12941;
+% \@dblarg, \@xdblarg :1622-1623, \long as these are): Long is typeset under the float, Short is the list entry,
+% and without the optional argument Long serves for both.
+\def\gotex@caption@plain{\@ifnextchar[\gotex@caption@opt\gotex@caption@nopt}
+\long\def\gotex@caption@nopt#1{\gotex@caption@opt[{#1}]{#1}}
+\long\def\gotex@caption@opt[#1]#2{\expandafter\gotex@caption@dispatch\csname c@\@captype\endcsname{#1}{#2}}
+\long\def\gotex@caption@dispatch#1#2#3{\ifx#1\relax\gotex@caption@untyped{#3}\else\gotex@caption@typed{#2}{#3}\fi}
 \def\gotex@caption@untyped#1{\par\vskip\abovecaptionskip{\captionfont #1}\par\vskip\belowcaptionskip}
 \def\gotex@caption@pre{\vskip\abovecaptionskip}
 \def\gotex@caption@post{\vskip\belowcaptionskip}
-\def\gotex@caption@typed#1{\par\gotex@caption@pre\global\expandafter\advance\csname c@\@captype\endcsname by1\relax\edef\@currentlabel{\csname the\@captype\endcsname}\edef\@currentreftype{\@captype}\def\@currentlabelname{#1}\@tocentry{\@captype}{1}{\csname the\@captype\endcsname}{#1}{\captionfont{\captionlabelfont\csname fnum@\@captype\endcsname:} #1}\par\gotex@caption@post}
+\long\def\gotex@caption@typed#1#2{\par\gotex@caption@pre\global\expandafter\advance\csname c@\@captype\endcsname by1\relax\edef\@currentlabel{\csname the\@captype\endcsname}\edef\@currentreftype{\@captype}\def\@currentlabelname{#2}\@tocentry{\@captype}{1}{\csname the\@captype\endcsname}{#1}{\captionfont{\captionlabelfont\csname fnum@\@captype\endcsname:} #2}\par\gotex@caption@post}
 % The typed-reference layer's \@listitem REDEFINES the one above, so it takes the
 % same two arguments or every numbered item loses its label again the moment this
 % layer loads: #1 the counter's NAME (stepped through \refstepcounter, which
