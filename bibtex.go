@@ -11,7 +11,7 @@ package engine
 //
 //	\cite{key} / \citep{key} / \citet{key}   record key as "cited"
 //	\nocite{key}   records key without typesetting; \nocite{*} means "all entries"
-//	\bibliographystyle{plain}   accepted (only a plain-ish style is modelled)
+//	\bibliographystyle{plain}   decides the order only (sorted, or citation order)
 //	\bibliography{refs}   reads refs.bib, parses it, keeps the cited (or all, for
 //	                      \nocite{*}) entries, sorts them plain-style (alphabetical
 //	                      by first author, then year, then key), and splices a
@@ -37,8 +37,13 @@ package engine
 //   - Author names: "Last, First" is reordered to "First Last"; multiple authors
 //     are joined with ", " and a final " and ". No von/Jr particle handling and no
 //     initials abbreviation (a plain, readable approximation, not bst-exact).
-//   - Ordering: plain style — alphabetical by first author surname; numbering
-//     follows that order. (Not citation-order/unsrt.)
+//   - Ordering: the style's .bst is interpreted (bstinterp.go) as far as the
+//     sort.key$ strings: READ, the ITERATE/REVERSE passes (presort), then SORT
+//     (bibtex.web 4814-4950). plain/abbrv sort by author, unsrt-like styles keep
+//     citation order, and a style that sorts by a sequence number (unsrtnat) too.
+//     A .bst the interpreter cannot run falls back to "SORT present" (read as
+//     bibtex.web 3476-3578 reads commands), then to the style name.
+//     alpha's label sort is not modelled (it sorts like plain, labels stay numbers).
 //   - Field values are emitted as LaTeX source, so \'e, {LaTeX}, ~ etc. work; a
 //     value must be valid LaTeX (as in real BibTeX).
 //   - No filesystem in a wasm build: \bibliography needs a real file (server/CLI),
@@ -695,7 +700,7 @@ func (e *Engine) doBibliography() {
 	if len(included) == 0 {
 		return
 	}
-	sortEntriesPlain(included)
+	included = e.orderBibliography(included)
 	if e.bibAuthor == nil {
 		e.bibAuthor = map[string]string{}
 	}
@@ -791,6 +796,68 @@ func (e *Engine) selectEntries(entries []bibEntry) []bibEntry {
 			out = append(out, en)
 		}
 	}
+	return out
+}
+
+// citationOrderStyles names the styles that keep citation order when their .bst
+// cannot be found: they carry no SORT command. Measured with BibTeX 0.99d on
+// four entries cited in the order zeta, mid, alpha, alpha2: unsrt and ieeetr list
+// them as cited, plain, abbrv, acm, siam and apalike alphabetically.
+var citationOrderStyles = map[string]bool{
+	"unsrt": true, "unsrtnat": true, "ieeetr": true, "ieeetran": true,
+	"elsarticle-num": true, "elsarticle-num-names": true,
+}
+
+// orderBibliography lists the entries as the \bibliographystyle in force would.
+// The style's own .bst decides when it is on the search path (a paper often
+// ships one: spmpsci.bst, icml2026.bst): it is interpreted over the cited
+// entries (bstOrder), because the order is what its SORT commands leave, not
+// whether one exists (unsrtnat.bst has SORT and ends in citation order). A .bst
+// the interpreter cannot follow falls back to "has a SORT command, so
+// alphabetical" (bstHasSort), and a style whose .bst is absent to the name
+// table above. No \bibliographystyle, or an unknown style, sorts as plain.
+func (e *Engine) orderBibliography(included []bibEntry) []bibEntry {
+	// \bibliographystyle takes a list; BibTeX reads only the first name.
+	name := strings.TrimSpace(strings.Split(e.bibStyle, ",")[0])
+	cited := inCitationOrder(included, e.citeOrder)
+	keep := false
+	switch {
+	case name == "":
+	default:
+		if data, _, ok := e.findTeXFile(name, []string{".bst"}); ok {
+			src := string(data)
+			if out, ok := bstOrder(src, cited); ok {
+				return out
+			}
+			keep = !bstHasSort(src)
+		} else {
+			keep = citationOrderStyles[strings.ToLower(name)]
+		}
+	}
+	if keep {
+		return cited
+	}
+	sortEntriesPlain(cited)
+	return cited
+}
+
+// inCitationOrder lists entries as the document first cited them; entries only
+// \nocite{*} reached follow, in database order.
+func inCitationOrder(entries []bibEntry, order []string) []bibEntry {
+	rank := make(map[string]int, len(order))
+	for i, k := range order {
+		rank[k] = i
+	}
+	// Uncited entries rank after every cited one; the sort is stable, so they
+	// keep database order.
+	r := func(en bibEntry) int {
+		if i, ok := rank[en.key]; ok {
+			return i
+		}
+		return len(order)
+	}
+	out := append([]bibEntry(nil), entries...)
+	sort.SliceStable(out, func(i, j int) bool { return r(out[i]) < r(out[j]) })
 	return out
 }
 
