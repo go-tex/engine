@@ -119,14 +119,10 @@ func wrapperTarget(doc *reader.Document, s *reader.Stream, data []byte) (reader.
 	if dos != 1 {
 		return nil, false
 	}
-	res, ok := reader.ToDict(resolve(doc, s.Dict["Resources"]))
-	if !ok {
-		return nil, false
-	}
-	xo, ok := reader.ToDict(resolve(doc, res["XObject"]))
-	if !ok {
-		return nil, false
-	}
+	// A missing or malformed /Resources or /XObject is a nil map: the lookup
+	// below then finds nothing, and the form is hashed as it is.
+	res, _ := reader.ToDict(resolve(doc, s.Dict["Resources"]))
+	xo, _ := reader.ToDict(resolve(doc, res["XObject"]))
 	t, ok := xo[name]
 	return t, ok
 }

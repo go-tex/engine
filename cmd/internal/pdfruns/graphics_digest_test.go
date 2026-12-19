@@ -36,8 +36,12 @@ func digestPDF(forms []formSpec, imageAt int, undecodable ...int) []byte {
 				res += " /Filter /FlateDecode"
 			}
 		}
-		if f.x != 0 {
+		if f.x > 0 {
 			res = fmt.Sprintf(" /Resources << /XObject << /X %d 0 R >> >>", f.x)
+		}
+		if f.x < 0 {
+			// The empty name, to tell a Do with no name from a Do of "".
+			res = fmt.Sprintf(" /Resources << /XObject << / %d 0 R >> >>", -f.x)
 		}
 		objs = append(objs, fmt.Sprintf("<< /Type /XObject /Subtype /Form /BBox [0 0 10 10]%s /Length %d >>\nstream\n%s\nendstream", res, len(f.content), f.content))
 	}
@@ -107,6 +111,7 @@ func TestFormDigestNonWrapperIsHashedItself(t *testing.T) {
 		"two Do":       "q /X Do /X Do Q",
 		"long":         "q /X Do Q" + strings.Repeat(" ", maxWrapperBytes),
 		"no operators": "",
+		"unparsable":   "q /X Do Q (unterminated",
 	} {
 		got := digestOf(t, []formSpec{{content, 6}, {figure, 0}}, 0)
 		if got == "" || got == inner {
@@ -123,6 +128,19 @@ func TestFormDigestUnreadableChainIsEmpty(t *testing.T) {
 	// With no resources to name its target it is not a wrapper, only a figure.
 	if got := digestOf(t, []formSpec{{"q /X Do Q", 0}}, 0); got == "" {
 		t.Error("a form with an unresolvable Do is hashed as it is")
+	}
+}
+
+// A Do whose operand is not a name draws nothing nameable: the form is a figure,
+// even when its resources hold an XObject under the empty name.
+func TestFormDigestDoWithoutNameIsNotFollowed(t *testing.T) {
+	inner := digestOf(t, []formSpec{{figure, 0}}, 0)
+	got := digestOf(t, []formSpec{{"q 5 Do Q", -6}, {figure, 0}}, 0)
+	if got == "" || got == inner {
+		t.Errorf("digest %q, want the form's own (not empty, not the target's %q)", got, inner)
+	}
+	if follows := digestOf(t, []formSpec{{"q / Do Q", -6}, {figure, 0}}, 0); follows != inner {
+		t.Errorf("a Do of the empty name is a name: digest %q, want %q", follows, inner)
 	}
 }
 
