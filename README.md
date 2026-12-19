@@ -443,6 +443,14 @@ format and image type, with its status, plus every remaining gap — lives at
   so the body sets inline and its caption carries no number), and the
   XeTeX/LuaTeX Unicode engines / `fontspec`.
 
+## Font metrics: TFM (stage 1 of 4)
+
+v0.335.0 embeds the Latin Modern / Computer Modern TFM files (read with
+[`go-tex/tfm`](https://github.com/go-tex/tfm)) and a model of pdfTeX's NFSS font
+selection and at-size scaling, checked against 2220 `\pdffontsize` rows from
+real pdflatex (`testdata/nfss_pdflatex.golden`, compared in CI). Typesetting
+does not use them yet: this is stage 1 of 4, and stages 2-4 wire them in.
+
 ## Compiling a document you did not write
 
 A `.tex` is a program and this package is its interpreter. Lenient mode is
