@@ -131,6 +131,9 @@ func tokenTexts(ts []token) []string {
 	return out
 }
 
+// pageRuns is the run extractor; a variable so a test can make one page unreadable.
+var pageRuns = extract.Runs
+
 // readPages extracts the per-page token sequences of a PDF. A page whose runs
 // cannot be read yields an error: an unread page must not look like an empty one.
 func readPages(path, unit string) ([][]token, error) {
@@ -141,7 +144,7 @@ func readPages(path, unit string) ([][]token, error) {
 	n := doc.PageCount()
 	pages := make([][]token, 0, n)
 	for p := 1; p <= n; p++ {
-		runs, err := extract.Runs(doc, p)
+		runs, err := pageRuns(doc, p)
 		if err != nil {
 			return nil, fmt.Errorf("page %d: %w", p, err)
 		}

@@ -8,6 +8,7 @@ import (
 
 	"github.com/go-deltasync/seqdiff"
 	"github.com/go-pdfkit/extract"
+	"github.com/go-pdfkit/reader"
 )
 
 func toks(s string) []token {
@@ -121,7 +122,8 @@ func TestPastMaxDDegradesNeverClean(t *testing.T) {
 func TestAlignerErrorIsUnaligned(t *testing.T) {
 	cfg := testCfg(100)
 	cfg.align = func(a, b []string, o *seqdiff.Options) (seqdiff.Script, error) {
-		return seqdiff.Script{}, errors.New("boom")
+		// A plausible script alongside the error: it must not be trusted.
+		return seqdiff.Script{Exact: true, Ops: []seqdiff.Op{{Kind: seqdiff.Equal, A: 0, B: 0}}}, errors.New("boom")
 	}
 	rep := diffPages([][]token{toks("a")}, [][]token{toks("a")}, cfg)
 	if rep.unaligned != 1 || len(rep.hunks) != 0 {
@@ -179,6 +181,24 @@ func TestReadPagesMissingFile(t *testing.T) {
 	}
 	rep := analyzeGlyphs("/nonexistent.pdf", "/nonexistent2.pdf", testCfg(10))
 	if !strings.HasPrefix(rep.err, "reference:") {
+		t.Fatalf("err = %q", rep.err)
+	}
+}
+
+// An unreadable page, or an unreadable gotex PDF, is an error and never an empty page.
+func TestUnreadablePageAndGotSideErrors(t *testing.T) {
+	const pdf = "../../testdata/pdffig/fig.pdf"
+	saved := pageRuns
+	defer func() { pageRuns = saved }()
+	pageRuns = func(d *reader.Document, p int) ([]extract.Run, error) {
+		return nil, errors.New("bad page")
+	}
+	if _, err := readPages(pdf, unitWord); err == nil || !strings.Contains(err.Error(), "page 1") {
+		t.Fatalf("readPages err = %v", err)
+	}
+	pageRuns = saved
+	rep := analyzeGlyphs(pdf, "/nonexistent.pdf", testCfg(10))
+	if !strings.HasPrefix(rep.err, "gotex:") {
 		t.Fatalf("err = %q", rep.err)
 	}
 }
