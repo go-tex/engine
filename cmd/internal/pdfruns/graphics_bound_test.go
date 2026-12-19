@@ -111,4 +111,11 @@ func TestFormDigestPageBudget(t *testing.T) {
 	if len(d) != 4 || d[0] == "" || d[1] == "" || d[2] != "" || d[3] != d[0] {
 		t.Errorf("digests %q, want the third form (past the budget) empty and the repeat cached", d)
 	}
+	// A budget spent to the byte leaves nothing: the next form is refused, not
+	// decoded with a limit of 0 (which could mean "no limit").
+	pageDecodeBudget = 4000
+	d = boundDigests(t, []int{4000, 4000}, "/F0 Do /F1 Do")
+	if len(d) != 2 || d[0] == "" || d[1] != "" {
+		t.Errorf("digests %q, want the form after an exhausted budget empty", d)
+	}
 }
