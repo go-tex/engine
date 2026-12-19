@@ -488,35 +488,68 @@ func scoreGraphics(refG, gotG []graphic, s *subScores, mark func(cat, label stri
 	// figure included with trim or clip) was measured to differ between pdflatex
 	// and gotex for the same figure (see pdfruns.Graphic.ID). A form carries a
 	// DIGEST of the form that really draws the figure (wrappers followed), which
-	// confirms a pair and breaks a tie but never forbids one (two figures of
-	// 2605.13129 still differ for an unknown reason); without a digest on both
-	// sides the limit stands. Pinned by TestGraphicsEqualSizeFormsSwapUndetected
-	// and TestGraphicsDigest*.
+	// confirms a pair and breaks a tie; the digest pairing is used only when it
+	// pairs at least as many figures as the size rule alone, so the score is never
+	// lower than without digests (two figures of 2605.13129 still differ for an
+	// unknown reason); without a digest on both sides the limit stands. Pinned by
+	// TestGraphicsEqualSizeFormsSwapUndetected and TestGraphicsDigest*.
+	type gpair struct{ i, j int }
+	// align pairs the graphics with the two passes above; with digests, the pairs
+	// whose digests agree are taken first (a digest confirms a pair and breaks a
+	// tie between equal sizes), same page then any page, and the size-compatible
+	// pairs follow in the same two passes.
+	align := func(digests bool) []gpair {
+		usedR, usedG := make([]bool, len(refG)), make([]bool, len(gotG))
+		var out []gpair
+		first := 2
+		if digests {
+			first = 0
+		}
+		for step := first; step < 4; step++ {
+			pass, strict := step%2, step < 2
+			ri, gi := unusedIdx(usedR), unusedIdx(usedG)
+			eq := func(i, j int) bool {
+				x, y := refG[i], gotG[j]
+				if strict && (x.digest == "" || x.digest != y.digest) {
+					return false
+				}
+				return same(x, y) && (pass == 1 || x.page == y.page)
+			}
+			for _, p := range orderedPairs(ri, gi, eq) {
+				usedR[p[0]], usedG[p[1]] = true, true
+				out = append(out, gpair{p[0], p[1]})
+			}
+		}
+		return out
+	}
+	pairs := align(false)
+	for _, g := range append(append([]graphic(nil), refG...), gotG...) {
+		if g.digest != "" {
+			// ⛔ The 10 % size rule is not transitive, so a pair taken because its
+			// digests agree can take the partner another figure needed. The digest
+			// result is used only when it pairs at least as many figures as the
+			// size rule alone, so the score never falls below the one without digests.
+			if d := align(true); len(d) >= len(pairs) {
+				pairs = d
+			}
+			break
+		}
+	}
 	usedR, usedG := make([]bool, len(refG)), make([]bool, len(gotG))
-	matched := 0
-	// The pairs whose digests agree are taken first (a digest confirms a pair
-	// and breaks a tie between equal sizes), same page then any page; the other
-	// size-compatible pairs follow in the same two passes, so a digest never
-	// forbids a pair.
-	for step := 0; step < 4; step++ {
-		pass, strict := step%2, step < 2
-		ri, gi := unusedIdx(usedR), unusedIdx(usedG)
-		eq := func(i, j int) bool {
-			x, y := refG[i], gotG[j]
-			if strict && (x.digest == "" || x.digest != y.digest) {
-				return false
-			}
-			return same(x, y) && (pass == 1 || x.page == y.page)
+	matched := len(pairs)
+	var moved []gpair
+	for _, p := range pairs {
+		usedR[p.i], usedG[p.j] = true, true
+		if refG[p.i].page != gotG[p.j].page {
+			moved = append(moved, p)
 		}
-		for _, p := range orderedPairs(ri, gi, eq) {
-			i, j := p[0], p[1]
-			usedR[i], usedG[j] = true, true
-			matched++
-			if pass == 1 {
-				s.gfxMoved++
-				mark("graphics", fmt.Sprintf("page %d (moved to page %d)", refG[i].page+1, gotG[j].page+1))
-			}
-		}
+	}
+	// The moved figures are reported in DOCUMENT order, whatever pass found them, so
+	// the first divergence is the earliest one.
+	sort.Slice(moved, func(a, b int) bool { return moved[a].i < moved[b].i })
+	for _, p := range moved {
+		s.gfxMoved++
+		mark("graphics", fmt.Sprintf("page %d (moved to page %d)", refG[p.i].page+1, gotG[p.j].page+1))
 	}
 	for i, x := range refG {
 		if !usedR[i] {

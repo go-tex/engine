@@ -32,10 +32,15 @@ type Graphic struct {
 	// draws the figure: a wrapper (a stream that only does q, cm, Do, Q) is
 	// followed to the form it draws, so the same figure wrapped differently by two
 	// engines hashes alike. It is a hint, never an identity: it is empty for an
-	// image, for a form whose chain is unreadable, too deep or cyclic, and a
-	// comparison may use it to confirm a pair or to break a tie between equal
-	// sizes, never to forbid a pair (two figures of one paper still differ for an
-	// unknown reason).
+	// image, for a form that does not decode within the bounds, for a wrapper
+	// chain that is too deep, cyclic or leads to a non-form (a wrapper whose Do
+	// names nothing in its resources is hashed as itself), and past the page's
+	// decode budget. It is NOT a hash of the figure: the wrapper's /BBox, /Matrix
+	// and cm operands and the resources are not hashed, so two forms with the same
+	// short stream that draw different figures share a digest. A comparison may
+	// use it to confirm a pair or to break a tie between equal sizes, and must
+	// keep the size rule, so a collision only loses the tie-break; two figures of
+	// one paper still differ for an unknown reason.
 	Digest string
 }
 
@@ -54,9 +59,43 @@ const (
 // stopped the walk, not just that the answer was empty).
 var wrapperHops atomic.Int64
 
+// pageDecodeBudget bounds the bytes decoded for digests on ONE page, however
+// many times the page paints forms (a 35 KB PDF can paint one 4 MiB form a
+// thousand times): past it a form has no digest. Each form object is also
+// decoded once per page (digests are cached by reference, a refusal too), so the
+// work of a page is at most pageDecodeBudget bytes plus one small read per Do.
+var pageDecodeBudget = 32 << 20
+
+// digester computes the digests of one page: the cache and the budget live and
+// die with the call to PageGraphics.
+type digester struct {
+	cache  map[reader.Ref]string
+	budget int
+}
+
+func newDigester() *digester {
+	return &digester{cache: map[reader.Ref]string{}, budget: pageDecodeBudget}
+}
+
+// digest is formDigest through the page's cache.
+func (d *digester) digest(doc *reader.Document, s *reader.Stream, obj reader.Object) string {
+	r, isRef := obj.(reader.Ref)
+	if isRef {
+		if v, ok := d.cache[r]; ok {
+			return v
+		}
+	}
+	v := formDigest(doc, s, obj, &d.budget)
+	if isRef {
+		d.cache[r] = v
+	}
+	return v
+}
+
 // formDigest is Graphic.Digest of the form stream s, reached as obj (a Ref when
-// the PDF names it so; the Ref is what detects a cycle).
-func formDigest(doc *reader.Document, s *reader.Stream, obj reader.Object) string {
+// the PDF names it so; the Ref is what detects a cycle). Every decode is charged
+// to *budget, and is limited to what is left of it.
+func formDigest(doc *reader.Document, s *reader.Stream, obj reader.Object, budget *int) string {
 	seen := map[reader.Ref]bool{}
 	for depth := 0; ; depth++ {
 		if depth > maxWrapperDepth {
@@ -68,8 +107,13 @@ func formDigest(doc *reader.Document, s *reader.Stream, obj reader.Object) strin
 			}
 			seen[r] = true
 		}
+		limit := min(maxFormBytes, *budget)
+		if limit <= 0 {
+			return ""
+		}
 		wrapperHops.Add(1)
-		dec := doc.DecodeStreamRecoveringLimit(s, maxFormBytes)
+		dec := doc.DecodeStreamRecoveringLimit(s, int64(limit))
+		*budget -= max(len(dec.Data), 1)
 		if dec.Recovered || dec.Undecoded != nil {
 			return ""
 		}
@@ -167,6 +211,7 @@ func PageGraphics(doc *reader.Document, page int) ([]Graphic, error) {
 	var stack []matrix
 	var out []Graphic
 	unresolved := 0
+	dg := newDigester()
 	for _, op := range ops {
 		switch op.Operator {
 		case "q":
@@ -200,7 +245,7 @@ func PageGraphics(doc *reader.Document, page int) ([]Graphic, error) {
 				out = append(out, g)
 			case "Form":
 				g := formBox(doc, s, ctm)
-				g.Digest = formDigest(doc, s, xobjs[n])
+				g.Digest = dg.digest(doc, s, xobjs[n])
 				out = append(out, g)
 			}
 		}

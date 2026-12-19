@@ -224,7 +224,8 @@ func TestGraphicsEqualSizeFormsSwapUndetected(t *testing.T) {
 
 // TestGraphicsDigestConfirmsAndNeverForbids: a digest that agrees takes its pair
 // first (the swap of two equal-size forms across pages is then seen, as moved),
-// and a digest that disagrees forbids nothing (the pair is still made by size).
+// and a digest that disagrees forbids nothing here (the pair is still made by
+// size; the general guarantee is TestGraphicsDigestNeverLowersTheScore).
 func TestGraphicsDigestConfirmsAndNeverForbids(t *testing.T) {
 	mk := func(page int, digest string) graphic {
 		return graphic{page: page, x0: 100, y0: 100, x1: 400, y1: 300, digest: digest}
@@ -243,6 +244,61 @@ func TestGraphicsDigestConfirmsAndNeverForbids(t *testing.T) {
 	s = subsOf(subDoc(), []graphic{mk(0, "a")}, []graphic{mk(0, "")})
 	if s.gfxMoved != 0 || !near(s.graphics, 1) {
 		t.Errorf("one side without digest: moved %d graphics %v, want 0 and 1", s.gfxMoved, s.graphics)
+	}
+}
+
+// TestGraphicsDigestNeverLowersTheScore: the 10 % size rule is not transitive, so
+// a pair taken because its digests agree can take the partner another figure
+// needed. One page, equal heights: reference widths 100 (a) and 117 (b), ours 92
+// (z) and 109 (a). By size alone 100~92 and 117~109 pair (1.0); by digest first,
+// 100~109 pairs and 117~92 cannot (0.5). The digest result must not be used.
+func TestGraphicsDigestNeverLowersTheScore(t *testing.T) {
+	mk := func(w float64, digest string) graphic {
+		return graphic{page: 0, x0: 100, y0: 100, x1: 100 + w, y1: 150, digest: digest}
+	}
+	ref := []graphic{mk(100, "a"), mk(117, "b")}
+	got := []graphic{mk(92, "z"), mk(109, "a")}
+	plain := []graphic{mk(100, ""), mk(117, "")}
+	gotPlain := []graphic{mk(92, ""), mk(109, "")}
+	without := subsOf(subDoc(), plain, gotPlain).graphics
+	if !near(without, 1) {
+		t.Fatalf("probe without digests = %v, want 1", without)
+	}
+	if with := subsOf(subDoc(), ref, got).graphics; with < without {
+		t.Errorf("with digests %v < without %v: a digest forbade a pair that matched", with, without)
+	}
+}
+
+// TestGraphicsFirstDivergenceIsInDocumentOrder: the moved figures are named in
+// document order whichever pass paired them. The figure on page 6, paired first
+// by its digest, must not hide the earlier one on page 1.
+func TestGraphicsFirstDivergenceIsInDocumentOrder(t *testing.T) {
+	mk := func(page int, w float64, digest string) graphic {
+		return graphic{page: page, x0: 100, y0: 100, x1: 100 + w, y1: 150, digest: digest}
+	}
+	ref := []graphic{mk(0, 100, ""), mk(5, 300, "d")}
+	got := []graphic{mk(1, 100, ""), mk(6, 300, "d")}
+	s := subsOf(subDoc(), ref, got)
+	if s.gfxMoved != 2 || !near(s.graphics, 1) {
+		t.Fatalf("moved %d graphics %v, want 2 and 1", s.gfxMoved, s.graphics)
+	}
+	if want := "page 1 (moved to page 2)"; !strings.Contains(s.first["graphics"], want) {
+		t.Errorf("first graphics = %q, want %q", s.first["graphics"], want)
+	}
+}
+
+// TestGraphicsSamePageReorderIsNotMoved: two figures painted in the opposite
+// order on one page are paired across, but neither changed page.
+func TestGraphicsSamePageReorderIsNotMoved(t *testing.T) {
+	mk := func(digest string) graphic {
+		return graphic{page: 0, x0: 100, y0: 100, x1: 400, y1: 300, digest: digest}
+	}
+	s := subsOf(subDoc(), []graphic{mk("a"), mk("b")}, []graphic{mk("b"), mk("a")})
+	if s.gfxMoved != 0 || !near(s.graphics, 1) {
+		t.Errorf("same-page reorder: moved %d graphics %v, want 0 and 1", s.gfxMoved, s.graphics)
+	}
+	if f := s.first["graphics"]; f != "" {
+		t.Errorf("first graphics = %q, want none", f)
 	}
 }
 
