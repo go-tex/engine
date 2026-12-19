@@ -228,6 +228,10 @@ jobs:
       - name: install qemu user-mode emulators
         timeout-minutes: 10
         run: sudo apt-get update && sudo apt-get install -y qemu-user qemu-user-binfmt
+      # Pinned: v0.245.0 is the first go-fleettools/fleettools release that ships
+      # cmd/testshard.
+      - name: install testshard
+        run: GOBIN="$RUNNER_TEMP/bin" go install github.com/go-fleettools/fleettools/cmd/testshard@v0.245.0 && echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
       - name: test under qemu
         run: |
           arch="${{ matrix.goarch }}"
@@ -257,7 +261,17 @@ jobs:
           # A lane that reds on variance teaches people to ignore reds, which costs
           # more than the lane is worth. The native job above already carries
           # `-timeout 30m` for the same reason on windows.
-          GOARCH="$arch" go test -timeout 30m -exec="$q" ./...
+          #
+          # ⛔ The root package alone outgrew that bound under emulation (riscv64:
+          # killed at 1800 s with no assertion failure, run 50537173296), and the
+          # bound is not raised: the root test binary is compiled once and run as 4
+          # processes, each with the same 30m. `testshard` splits the test list
+          # (`-test.list`), runs every shard, and PROVES that each listed test ran
+          # exactly once — a lost or doubled test fails the lane. The remaining
+          # packages run as before.
+          GOARCH="$arch" go test -c -o engine.test .
+          testshard --count 4 --exec "$q" --timeout 30m ./engine.test
+          GOARCH="$arch" go test -timeout 30m -exec="$q" ./cmd/... ./internal/...
   wasm:
     name: wasm (${{ matrix.goos }}/wasm)
     runs-on: ubuntu-latest
