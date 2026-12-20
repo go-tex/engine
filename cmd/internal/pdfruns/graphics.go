@@ -145,12 +145,6 @@ func (g *GraphicsReader) digest(s *reader.Stream, obj reader.Object) (digest, wh
 
 // read decodes the form stream s once and settles what it is.
 func (g *GraphicsReader) read(s *reader.Stream) step {
-	if s == nil {
-		// Not a stream: nothing to read. The callers never pass one (they refuse a
-		// target that is not a form), so this answers "undecodable" rather than
-		// crash if one ever does.
-		return step{why: WhyUndecodable}
-	}
 	if min(maxFormBytes, g.budget) <= 0 {
 		return step{why: WhyBudget}
 	}
