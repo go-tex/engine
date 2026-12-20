@@ -6,6 +6,11 @@ import "testing"
 // error it returns.
 
 func TestSizedTFMRefusesAnUnknownName(t *testing.T) {
+	defer func() {
+		if r := recover(); r != nil {
+			t.Errorf("sizedTFM panicked on a name with no embedded TFM: %v", r)
+		}
+	}()
 	s, err := sizedTFM("ec-nonesuch10", 10)
 	if s != nil || err == nil {
 		t.Fatalf("sizedTFM(unknown) = (%v, %v), want (nil, error)", s, err)
