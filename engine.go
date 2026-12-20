@@ -3419,6 +3419,9 @@ func (e *Engine) scanDimenValue(inf bool) (int, int) {
 	if !ok {
 		return 0, 0
 	}
+	if v, ok := e.columnDimenParam(t); ok {
+		return v, 0
+	}
 	if t.cs_ {
 		if m := e.eq[t.cs]; m != nil {
 			switch {
@@ -3459,16 +3462,6 @@ func (e *Engine) scanDimenValue(inf bool) (int, int) {
 				return e.vsize, 0
 			case m.kind == mPrim && m.name == "parindent":
 				return e.parindent, 0
-			// \columnsep and \columnseprule are \newdimen's in LaTeX, so they are
-			// readable wherever a <dimen> is. Unread, the name stayed in the input and
-			// RAN as an assignment: IEEEtran compsoc's `\advance\textwidth by \columnsep`
-			// followed by `\IEEEsetsidemargin{c}{0pt}` made \columnsep swallow the
-			// macro's `\@IEEEtrantmpdimenA`, and its "0pt" was typeset on a page of its
-			// own (pdflatex: 1 page).
-			case m.kind == mPrim && m.name == "columnsep":
-				return e.columnsep, 0
-			case m.kind == mPrim && m.name == "columnseprule":
-				return e.columnseprule, 0
 			// The glue engine-parameters coerce to their natural width when read as
 			// a rigid <dimen> — TeX's glue→dimen coercion. Without this a bare
 			// \baselineskip where a dimension is wanted (the divisor of
@@ -3527,6 +3520,29 @@ func (e *Engine) scanDimenValue(inf bool) (int, int) {
 	}
 	e.back(t)
 	return 0, 0
+}
+
+// columnDimenParam reads \columnsep and \columnseprule, which are \newdimen's in
+// LaTeX and so readable wherever a <dimen> is. Unread, the name stayed in the
+// input and RAN as an assignment: IEEEtran compsoc's `\advance\textwidth by
+// \columnsep` followed by `\IEEEsetsidemargin{c}{0pt}` made \columnsep swallow the
+// macro's `\@IEEEtrantmpdimenA`, and its "0pt" was typeset on a page of its own
+// (pdflatex: 1 page).
+func (e *Engine) columnDimenParam(t tok) (int, bool) {
+	if !t.cs_ {
+		return 0, false
+	}
+	m := e.eq[t.cs]
+	if m == nil || m.kind != mPrim {
+		return 0, false
+	}
+	switch m.name {
+	case "columnsep":
+		return e.columnsep, true
+	case "columnseprule":
+		return e.columnseprule, true
+	}
+	return 0, false
 }
 
 // isInternalInteger reports whether a control sequence denotes an integer, so it
