@@ -538,6 +538,9 @@ var mathInvisibleCommands = map[string]bool{
 	"normalfont": true, "rmfamily": true, "sffamily": true, "ttfamily": true,
 	"bfseries": true, "mdseries": true, "itshape": true, "upshape": true, "scshape": true,
 	"limits": true, "nolimits": true,
+	// \mbox, \makebox and \fbox open with \leavevmode (latex.ltx:14457): a macro that
+	// wraps one in a formula flattens to a phrase that names it, and nothing is drawn.
+	"leavevmode": true,
 }
 
 // stripMathLayout removes from a formula's phrase the two things that are neither
