@@ -48,3 +48,18 @@ func TestAdvanceByColumnsepReadsIt(t *testing.T) {
 		t.Errorf("body text missing: %q", firstN(text, 120))
 	}
 }
+
+// Both sides of scanDimenValue's control-sequence guard: a name that reads as a
+// dimension (\columnsep, \columnseprule) and a literal that does not start with one.
+func TestDimenFromNameAndFromLiteral(t *testing.T) {
+	text := fsizeText(t, `\documentclass{article}\makeatletter\begin{document}`+
+		`\columnsep 12pt \columnseprule 0.5pt \textwidth 7pt `+
+		`\dimen0=\columnsep \dimen1=3pt \dimen2=\columnseprule `+
+		`\advance\textwidth by \columnsep `+
+		`[A=\the\dimen0][B=\the\dimen1][C=\the\dimen2][D=\the\textwidth]\end{document}`)
+	for _, want := range []string{"A=12.0pt", "B=3.0pt", "C=0.5pt", "D=19.0pt"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("missing %q in %q", want, firstN(text, 160))
+		}
+	}
+}
