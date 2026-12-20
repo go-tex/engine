@@ -2014,9 +2014,10 @@ func (e *Engine) loadMore() {
 	// \baselineskip the caption should have received.
 	e.prim("rule", func(e *Engine) { e.leaveVMode(); e.place(e.doRuleNode()) })
 	e.prim("parbox", func(e *Engine) { e.place(e.doParbox()) })
-	e.prim("fbox", func(e *Engine) { e.place(e.doFbox()) })
+	// \fbox, \framebox and \makebox open with \leavevmode (latex.ltx:14558, 14571, 14453).
+	e.prim("fbox", func(e *Engine) { e.leaveVMode(); e.place(e.doFbox()) })
 	e.prim("gotex@tightframe", func(e *Engine) { e.place(e.doTightFrame()) })
-	e.prim("framebox", func(e *Engine) { e.place(e.doFramebox()) })
+	e.prim("framebox", func(e *Engine) { e.leaveVMode(); e.place(e.doFramebox()) })
 	// Text decorations: a rule under (\underline), through (\sout) or over the text.
 	e.prim("underline", func(e *Engine) { e.place(e.makeDeco('u')) })
 	e.prim("sout", func(e *Engine) { e.place(e.makeDeco('s')) })
@@ -2097,6 +2098,8 @@ func (e *Engine) loadMore() {
 	e.prim("eqref", func(e *Engine) { e.doEqref() })
 	e.prim("cite", func(e *Engine) { e.doCite() })
 	e.prim("@tocentry", func(e *Engine) { e.doTOCEntry() })
+	e.prim("gotex@tocshort", func(e *Engine) { e.doTOCShort() })
+	e.prim("gotex@tocshortclear", func(e *Engine) { e.tocShort = nil })
 	e.prim("@tocadd", func(e *Engine) { e.doAddContentsLine() })
 	e.prim("tableofcontents", func(e *Engine) { e.doTableOfContents() })
 	e.prim("listoffigures", func(e *Engine) { e.doListOfFigures() })
