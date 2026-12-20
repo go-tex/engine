@@ -267,7 +267,8 @@ format and image type, with its status, plus every remaining gap — lives at
   `capitalise` and `noabbrev` options, `\crefname`/`\Crefname` and
   `\crefformat`), `caption`'s `\captionsetup{name=}`, `longtable`, `url`,
   paragraph columns (`p{}`, with `m`/`b` treated as `p`),
-  `numprint`, `makeidx`, `verbatim`, BibTeX. `\nameref` names the heading,
+  `numprint`, `makeidx`, `verbatim`, BibTeX. In `article`, `report` and `book`,
+  `\nameref` names the heading,
   caption or contents list that the `\label` follows (the short title when there
   is one, and a bare `Contents` for `\tableofcontents`, without the running-head
   marks), `\captionof` takes its optional short title for the list of figures or

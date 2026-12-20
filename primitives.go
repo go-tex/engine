@@ -2866,36 +2866,43 @@ func (e *Engine) loadStomach() {
 	// appears at the START of the next line, and no corpus use has one. The pre-break
 	// list is kept as TEXT, which is what makes {}{}{} break WITHOUT the hyphen a
 	// Liang break carries.
+	e.prim("gotex@discretionaryend", func(e *Engine) {}) // see "discretionary"
 	e.prim("discretionary", func(e *Engine) {
-		// The pre-break list is EXECUTED, as an \hbox's body is (tex.web §1119 builds
-		// it with push_nest in restricted horizontal mode): \char takes its number
-		// from a conditional or \hyphenchar, groups and macros expand, and a brace the
-		// list's own tokens consume (\char`}) leaves the list open, which is reported
-		// as it is for any box. Its characters are what a taken break sets, its width
-		// what the breaker charges the line (§840-842).
-		var b strings.Builder
-		var pre []node
-		if !e.discPreCloses() {
-			// The input ends inside the list: the opening brace has no partner
-			// (\char`} takes the brace as its number). TeX reports it and the
-			// document is lost into the list; here the report is made and the rest
-			// is set as ordinary text, so nothing is dropped without a word.
-			e.groupError("File ended inside a \\discretionary pre-break list (an unmatched brace, e.g. \\char`})")
-			return
-		}
-		if list, ok := e.grabHboxList(); ok {
-			pre = list
-		}
-		for _, n := range pre {
-			if c, isChar := n.(charNode); isChar {
-				b.WriteRune(c.ch)
-			}
-		}
+		pre := e.grabUndelimited()
 		e.grabUndelimited() // post-break: see above
 		nobreak := e.grabUndelimited()
+		var b strings.Builder
+		// A pre-break list of \char<number> (what \- is: latex.ltx:1777) names its
+		// character by a number that may itself be \hyphenchar\font or a conditional,
+		// so it is scanned as a number, not skipped as a control sequence.
+		if len(pre) > 0 && pre[0].cs_ && pre[0].cs == "char" {
+			// The rest of the list stays in the input after the number: a sentinel
+			// marks where the list ends, and what is left before it is the rest of
+			// the pre-break text (\discretionary{\char45 x}{}{} is "-x").
+			e.push(append(append([]tok(nil), pre[1:]...), csTok("gotex@discretionaryend")))
+			b.WriteRune(rune(e.scanInt()))
+			pre = nil
+			for {
+				t, ok := e.getNext()
+				if !ok || (t.cs_ && t.cs == "gotex@discretionaryend") {
+					break
+				}
+				if !t.cs_ {
+					b.WriteRune(t.ch)
+				}
+			}
+		}
+		for _, t := range pre {
+			if !t.cs_ {
+				b.WriteRune(t.ch)
+			}
+		}
 		d := discNode{penalty: e.hyphenPenalty(), pre: b.String()}
-		if len(pre) > 0 {
-			d.preWidth = hpackSP(pre, packNatural, 0).width
+		if e.curFont != nil {
+			for _, r := range d.pre {
+				w, _, _ := e.curFont.charDimsSP(r)
+				d.preWidth += w
+			}
 		}
 		e.place(d)
 		if len(nobreak) > 0 {
