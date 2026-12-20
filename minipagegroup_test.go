@@ -235,3 +235,61 @@ Lead text.
 			got["alpha"].y, got["beta"].y, got["gamma"].y)
 	}
 }
+
+// \wf@caption sets \hsize to \wd0 with no cap and no floor. pdflatex (same preamble):
+// a {r}{0pt} wrapfigure whose part before \caption is a 500pt box keeps the whole
+// caption on one line (Figure 1: alpha ... zeta at one y); with nothing before
+// \caption the box is 0pt wide, "Figure 2:" stays on its line and the words follow one
+// per line (al- / pha / beta / gamma / delta / ep- / silon / zeta).
+func TestWrapfloatNaturalWidthIsNeitherCappedNorFloored(t *testing.T) {
+	for _, c := range []struct {
+		name, body string
+		oneLine    bool
+	}{
+		{"wide", `\centering\hbox to 500pt{GGG\hfill}`, true},
+		{"empty", ``, false},
+	} {
+		src := `\documentclass{article}\pagestyle{empty}\usepackage{wrapfig}
+\begin{document}
+Lead text.
+\begin{wrapfigure}{r}{0pt}` + c.body + `\caption{alpha beta gamma delta epsilon zeta}\end{wrapfigure}
+\end{document}`
+		pages, err := CompileToSVGPages([]byte(src), Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := map[string]svgWord{}
+		for _, w := range svgWords(t, pages[0]) {
+			if _, dup := got[w.text]; !dup {
+				got[w.text] = w
+			}
+		}
+		same := got["Figure"].y == got["zeta"].y
+		if same != c.oneLine {
+			t.Errorf("%s: Figure y=%.3f zeta y=%.3f; pdflatex has the caption on one line = %v", c.name, got["Figure"].y, got["zeta"].y, c.oneLine)
+		}
+		if !c.oneLine && got["beta"].y >= got["gamma"].y {
+			t.Errorf("%s: beta y=%.3f gamma y=%.3f; pdflatex sets one word per line", c.name, got["beta"].y, got["gamma"].y)
+		}
+	}
+}
+
+// \gotex@wrapput is the internal tail of a wrapfigure; run bare it must not take the
+// document down.
+func TestWrapputWithoutAWrapfloatIsHarmless(t *testing.T) {
+	src := `\documentclass{article}\pagestyle{empty}\usepackage{wrapfig}
+\begin{document}
+Before \makeatletter\gotex@wrapput\makeatother after
+\end{document}`
+	pages, err := CompileToSVGPages([]byte(src), Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, w := range svgWords(t, pages[0]) {
+		found = found || w.text == "after"
+	}
+	if !found {
+		t.Error("text after a bare \\gotex@wrapput is missing")
+	}
+}

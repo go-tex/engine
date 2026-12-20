@@ -74,7 +74,8 @@ func (e *Engine) doWrapput() {
 
 // wrapNaturalWidth is the width of what precedes the first top-level \caption of body,
 // set on one line (wrapfig.sty's \hbox): the widest line of that part measured without
-// its glue, capped at the current \hsize. It falls back to \hsize when nothing precedes.
+// its glue. Neither capped nor floored, as in wrapfig.sty (\hsize\wd0): an empty part
+// is a zero-width box and a part wider than the page overflows it.
 func (e *Engine) wrapNaturalWidth(body []tok) int {
 	pre := body
 	depth := 0
@@ -112,9 +113,6 @@ func (e *Engine) wrapNaturalWidth(body []tok) int {
 		if sum > widest {
 			widest = sum
 		}
-	}
-	if widest <= 0 || widest > e.hsize {
-		return e.hsize
 	}
 	return widest
 }
