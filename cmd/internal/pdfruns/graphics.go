@@ -175,27 +175,29 @@ func (g *GraphicsReader) read(s *reader.Stream) step {
 			d["DecodeParms"] = parms[i]
 		}
 		dec := g.doc.DecodeStreamRecoveringLimit(&reader.Stream{Dict: d, Raw: data}, int64(limit))
-		charge := max(len(dec.Data), 1)
-		if dec.Recovered && dec.Cause != nil && strings.Contains(dec.Cause.Error(), "decoded stream exceeds") {
-			// Refused for its size: it may have inflated up to the limit before the
-			// refusal, and the empty Data says nothing about that.
-			g.budget -= limit
-			g.charged += limit
-			if limit < maxFormBytes {
-				return step{why: WhyBudget}
-			}
-			return step{why: WhyLimit}
-		}
-		if dec.Recovered && len(dec.Data) == 0 && expands(f) {
-			// A filter that can expand its input and failed with nothing to show
-			// may have run to the limit first (Flate inflates before the predictor
-			// is applied and refuses it): the empty Data says nothing about that,
-			// whatever the cause.
-			charge = limit
+		// ⛔ CLOSED BY DEFAULT. Only a stage that ran to its end and said so is
+		// charged what it really produced (at least what it was handed, which it
+		// had to scan). EVERY other outcome is charged the whole limit: an error,
+		// a salvage, a truncation, a filter nobody implements, whatever Data holds
+		// and whatever the error says, because none of those tells how much work
+		// the decoder did before it stopped (Flate inflates before the predictor
+		// refuses it, and keeps the longest of two readings; CCITT walks columns
+		// a row at a time). No list of filters, no reading of an error text.
+		clean := !dec.Recovered && dec.Cause == nil && dec.Undecoded == nil
+		charge := limit
+		if clean {
+			charge = max(len(dec.Data), len(data), 1)
 		}
 		g.budget -= charge
 		g.charged += charge
-		if dec.Recovered || dec.Undecoded != nil {
+		if !clean {
+			// The label only names what happened; it never decides the charge.
+			if dec.Recovered && dec.Cause != nil && strings.Contains(dec.Cause.Error(), "decoded stream exceeds") {
+				if limit < maxFormBytes {
+					return step{why: WhyBudget}
+				}
+				return step{why: WhyLimit}
+			}
 			return step{why: WhyUndecodable}
 		}
 		data = dec.Data
@@ -221,16 +223,6 @@ func (g *GraphicsReader) read(s *reader.Stream) step {
 		return step{why: WhyChain}
 	}
 	return step{next: next, nextObj: nextObj}
-}
-
-// expands reports whether filter f can produce more bytes than it was given:
-// Flate, LZW and RunLength, by name or abbreviation.
-func expands(f reader.Name) bool {
-	switch f {
-	case "FlateDecode", "Fl", "LZWDecode", "LZW", "RunLengthDecode", "RL":
-		return true
-	}
-	return false
 }
 
 // isFormStream reports whether s is a form XObject; the zero stream is not.

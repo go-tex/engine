@@ -253,7 +253,8 @@ func TestWrapperToANonStreamIsAChain(t *testing.T) {
 }
 
 // A filter nobody implements has no digest because it is undecodable, and costs
-// the budget one byte, not the limit: nothing was inflated.
+// the budget the whole limit: the rule is closed by default, and a stage that did
+// not run clean says nothing about the work it did.
 func TestUndecodableFormIsNamedAndCheap(t *testing.T) {
 	objs := []string{
 		"<< /Type /Catalog /Pages 2 0 R >>",
@@ -266,8 +267,8 @@ func TestUndecodableFormIsNamedAndCheap(t *testing.T) {
 	if len(pages[0]) != 1 || pages[0][0].Digest != "" || pages[0][0].DigestWhy != WhyUndecodable {
 		t.Fatalf("graphics %+v, want one form without digest, why %q", pages[0], WhyUndecodable)
 	}
-	if gr.decodes != 1 || gr.charged > 10 {
-		t.Errorf("%d decodes charging %d bytes, want 1 decode and a token charge", gr.decodes, gr.charged)
+	if gr.decodes != 1 || gr.charged != maxFormBytes {
+		t.Errorf("%d decodes charging %d bytes, want 1 decode and the limit", gr.decodes, gr.charged)
 	}
 }
 
