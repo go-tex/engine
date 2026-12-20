@@ -1,0 +1,209 @@
+// Copyright (c) the go-tex/engine authors.
+// SPDX-License-Identifier: BSD-3-Clause
+
+package engine
+
+import (
+	"fmt"
+	"regexp"
+	"strings"
+	"testing"
+)
+
+// The values below are pdfTeX's, measured with pdflatex (TeX Live 2025, placeins 2.2) on
+// the very sources built here. They pin what the first #1072 review found: a barrier with
+// nothing to flush leaves no node in the vertical list (so the glue after it stays a legal
+// break), a deferred float goes to the top of the next page that holds text (placeins
+// ends the page with \newpage first), and the [below] / [above] / [section] options act.
+
+// placeinsSty is placeins.sty 2.2 (lines 9-47) with the options chosen by hand, so the
+// test does not depend on a TeX tree: below empties \@fb@botlist, above empties
+// \@fb@topbarrier, section is the \section renewal of the [section] option.
+func placeinsSty(below, above, section bool) string {
+	s := `\def\@fb@botlist{\@botlist}\def\@fb@topbarrier{\suppressfloats[t]}`
+	if below {
+		s += `\def\@fb@botlist{}`
+	}
+	if above {
+		s += `\def\@fb@topbarrier{}`
+	}
+	s += `\def\FloatBarrier{\par\begingroup \let\@elt\relax` +
+		`\edef\@tempa{\@fb@botlist\@deferlist\@dbldeferlist}` +
+		`\ifx\@tempa\@empty\else` +
+		`\ifx\@fltovf\relax\if@firstcolumn \clearpage\else \null\newpage\FloatBarrier \fi` +
+		`\else \newpage \let\@fltovf\relax \FloatBarrier` +
+		`\fi\fi \endgroup \@fb@topbarrier }` + "\n"
+	if section {
+		s += `\AtBeginDocument{\let\@fb@osec\section` +
+			`\renewcommand\section{\FloatBarrier` +
+			`\gdef\@fb@afterHHook{\@fb@topbarrier \gdef\@fb@afterHHook{}}\@fb@osec}` +
+			`\g@addto@macro\@afterheading{\@fb@afterHHook}\gdef\@fb@afterHHook{}}` + "\n"
+	}
+	return s + "\\endinput\n"
+}
+
+var lastWordRE = regexp.MustCompile(`W[0-9]+Z`)
+
+// lastWords returns, for each page, the number of the last W<n> word on it (0: none).
+func lastWords(e *Engine) []int {
+	var out []int
+	for _, p := range e.Pages() {
+		var b strings.Builder
+		collectChars([]node{p}, &b)
+		n := 0
+		if m := lastWordRE.FindAllString(b.String(), -1); len(m) > 0 {
+			fmt.Sscanf(m[len(m)-1], "W%dZ", &n)
+		}
+		out = append(out, n)
+	}
+	return out
+}
+
+func wlines(from, to int, sep string) string {
+	var b strings.Builder
+	for i := from; i <= to; i++ {
+		fmt.Fprintf(&b, "W%dZ\\par%s\n", i, sep)
+	}
+	return b.String()
+}
+
+func TestFloatBarrierKeepsTheBreakAfterIt(t *testing.T) {
+	const pre = `\usepackage{placeins}\begin{document}` + "\n"
+	cases := []struct {
+		name string
+		head string // \documentclass line
+		body string
+		want []int // last W<n> of each page
+	}{
+		// One-line paragraphs each followed by \FloatBarrier: the barrier leaves nothing in
+		// the list, so the page breaks where it does without it (pdflatex: 3 pages).
+		{"paragraphs", `\documentclass{article}`, wlines(1, 95, `\FloatBarrier`), []int{46, 92, 95}},
+		// A single barrier after 46 lines: the page still breaks after W46, not W45.
+		{"oneBarrier", `\documentclass{article}`, wlines(1, 46, "") + `\FloatBarrier` + "\n" + wlines(47, 60, ""), []int{46, 60}},
+		// pdflatex breaks these after W92 and W86; the engine's column height is one line
+		// short there with or without the barrier (a separate gap), so only the barrier's
+		// own effect is pinned: the same pages as without it, 2 as in pdflatex.
+		{"twocolumn", `\documentclass[twocolumn]{article}`, wlines(1, 95, `\FloatBarrier`), []int{91, 95}},
+		{"twocolumnRegion", `\documentclass{article}`, `\twocolumn[\section*{T}]` + "\n" + wlines(1, 95, `\FloatBarrier`), []int{85, 95}},
+		{"amsart", `\documentclass{amsart}`, wlines(1, 95, `\FloatBarrier`), []int{48, 95}},
+	}
+	run := func(t *testing.T, head, body string) []int {
+		var got []int
+		withTempDir(t, map[string]string{"placeins.sty": placeinsSty(false, false, false)}, func() {
+			e, err := compile([]byte(head+pre+body+`\end{document}`), Options{Lenient: true})
+			if err != nil {
+				t.Fatal(err)
+			}
+			got = lastWords(e)
+		})
+		return got
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			got := run(t, c.head, c.body)
+			if fmt.Sprint(got) != fmt.Sprint(c.want) {
+				t.Errorf("last word per page %v, want %v", got, c.want)
+			}
+			// pdflatex's pages are the same without the barrier: it is not a break.
+			if base := run(t, c.head, strings.ReplaceAll(c.body, `\FloatBarrier`, "")); fmt.Sprint(got) != fmt.Sprint(base) {
+				t.Errorf("with the barrier %v, without %v", got, base)
+			}
+		})
+	}
+}
+
+// A float deferred to the next page by \FloatBarrier goes to the TOP of the page that
+// holds the text after it (placeins: \newpage, then the float is placed, then the text),
+// not alone on a float page. pdflatex: [t] and [ht] give 2 pages, [htbp] 3 (a [p] float
+// is a float page of its own, with or without the barrier).
+func TestFloatBarrierDeferredFloatJoinsTheNextTextPage(t *testing.T) {
+	for _, c := range []struct {
+		place string
+		want  []int
+	}{
+		{"t", []int{40, 50}},
+		{"ht", []int{40, 50}},
+		{"htbp", []int{40, 0, 50}},
+	} {
+		t.Run(c.place, func(t *testing.T) {
+			withTempDir(t, map[string]string{"placeins.sty": placeinsSty(false, false, false)}, func() {
+				src := `\documentclass{article}\usepackage{placeins}\begin{document}` + "\n" + wlines(1, 30, "") +
+					`\begin{figure}[` + c.place + `]\rule{1cm}{300pt}\caption{f}\end{figure}` + "\n" +
+					wlines(31, 40, "") + `\FloatBarrier` + "\n" + wlines(41, 50, "") + `\end{document}`
+				e, err := compile([]byte(src), Options{Lenient: true})
+				if err != nil {
+					t.Fatal(err)
+				}
+				if got := lastWords(e); fmt.Sprint(got) != fmt.Sprint(c.want) {
+					t.Errorf("last word per page %v, pdflatex gives %v", got, c.want)
+				}
+			})
+		})
+	}
+}
+
+// The package options: [below] keeps the barrier from flushing bottom floats (pdflatex:
+// 1 page, 2 without the option), [above] keeps it from closing the top of the page to
+// new floats (1 page, 2 without the option).
+func TestFloatBarrierOptions(t *testing.T) {
+	const line = " one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty.\\par\n"
+	doc := func(fig string, second bool) string {
+		s := `\documentclass{article}\usepackage{placeins}\begin{document}` + "\n" +
+			"Alpha" + line + `\begin{figure}[` + fig + `]\rule{1cm}{60pt}\caption{one}\end{figure}` + "\n" +
+			"Beta" + line + `\FloatBarrier` + "\n"
+		if second {
+			s += `\begin{figure}[t]\rule{1cm}{60pt}\caption{two}\end{figure}` + "\n"
+		}
+		return s + "Gamma" + line + `\end{document}`
+	}
+	for _, c := range []struct {
+		name         string
+		fig          string
+		second       bool
+		below, above bool
+		pages        int
+	}{
+		{"below", "b", false, true, false, 1},
+		{"belowOff", "b", false, false, false, 2},
+		{"above", "t", true, false, true, 1},
+		{"aboveOff", "t", true, false, false, 2},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			withTempDir(t, map[string]string{"placeins.sty": placeinsSty(c.below, c.above, false)}, func() {
+				e, err := compile([]byte(doc(c.fig, c.second)), Options{Lenient: true})
+				if err != nil {
+					t.Fatal(err)
+				}
+				if n := len(e.Pages()); n != c.pages {
+					t.Errorf("%d pages, pdflatex gives %d", n, c.pages)
+				}
+			})
+		})
+	}
+}
+
+// The [section] option: each \section starts with a barrier and, once its heading is
+// set, closes the top of the page to new floats. pdflatex: 3 pages; without the option
+// the second section's [t] float takes the top of page 1 and there are 2.
+func TestFloatBarrierSectionOption(t *testing.T) {
+	src := `\documentclass{article}\usepackage{placeins}\begin{document}` + "\n" + `\section{A}` + "\n" + wlines(1, 20, "") +
+		`\begin{figure}[t]\rule{1cm}{60pt}\caption{one}\end{figure}` + "\n" + `\section{B}` + "\n" +
+		`\begin{figure}[t]\rule{1cm}{60pt}\caption{two}\end{figure}` + "\n" + wlines(21, 30, "") + `\end{document}`
+	for _, c := range []struct {
+		name    string
+		section bool
+		pages   int
+	}{{"section", true, 3}, {"off", false, 2}} {
+		t.Run(c.name, func(t *testing.T) {
+			withTempDir(t, map[string]string{"placeins.sty": placeinsSty(false, false, c.section)}, func() {
+				e, err := compile([]byte(src), Options{Lenient: true})
+				if err != nil {
+					t.Fatal(err)
+				}
+				if n := len(e.Pages()); n != c.pages {
+					t.Errorf("%d pages, pdflatex gives %d", n, c.pages)
+				}
+			})
+		})
+	}
+}

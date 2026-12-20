@@ -38,7 +38,7 @@ func TestFloatBarrierFollowsPlaceins(t *testing.T) {
 		{"deferred", "p", false, 3, 2},
 	}
 	// placeins.sty as shipped (2.2), so the test does not depend on a TeX tree.
-	sty := `\def\@fb@botlist{\@botlist}\def\@fb@topbarrier{}` +
+	sty := `\def\@fb@botlist{\@botlist}\def\@fb@topbarrier{\suppressfloats[t]}` +
 		`\def\FloatBarrier{\par\begingroup \let\@elt\relax` +
 		`\edef\@tempa{\@fb@botlist\@deferlist\@dbldeferlist}` +
 		`\ifx\@tempa\@empty\else` +

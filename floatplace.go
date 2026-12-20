@@ -104,25 +104,73 @@ type floatNode struct {
 func (*floatNode) isNode() {}
 
 // floatBarrierNode marks a \FloatBarrier (placeins) in the main vertical list. Only
-// pagesWithFloats gives it a meaning; every other route calls neutraliseBarriers first.
-type floatBarrierNode struct{}
+// pagesWithFloats gives it a meaning; pagesPlain strips it for every other route.
+//
+// The flags are placeins' package options, read when the barrier is met: below keeps a
+// bottom float from counting (\@fb@botlist empty), above drops the closing
+// \suppressfloats[t] (\@fb@topbarrier empty), and topOnly is that \suppressfloats[t] on
+// its own, which the [section] option runs after a heading.
+type floatBarrierNode struct{ below, above, topOnly bool }
 
 func (floatBarrierNode) isNode() {}
 
-// neutraliseBarriers replaces each floatBarrierNode of the main list by a zero kern, in
-// place so that the indices the region and landscape routes keep stay valid. A zero kern
-// is neither a box nor discardable glue, so no page break moves.
-func neutraliseBarriers(list []node) {
+// stripBarriers removes every floatBarrierNode from list and moves the column regions that
+// index it back accordingly. It returns the list and regions unchanged (no copy) when there
+// is no barrier. With nothing held back, placeins' \FloatBarrier is `\par` and
+// `\suppressfloats[t]` (placeins.sty:30-47): it leaves no node in the list, so the glue
+// that follows a line keeps the legal break it had. A kern in its place would have
+// removed that break (legalPageBreak accepts glue only after a box, kern-less).
+func stripBarriers(list []node, regs []colRegion) ([]node, []colRegion) {
+	first := -1
 	for i, n := range list {
 		if _, ok := n.(floatBarrierNode); ok {
-			list[i] = kernNode{}
+			first = i
+			break
 		}
 	}
+	if first < 0 {
+		return list, regs
+	}
+	out := make([]node, 0, len(list))
+	// removed[i] is how many barriers lie before index i.
+	removed := make([]int, len(list)+1)
+	for i, n := range list {
+		removed[i+1] = removed[i]
+		if _, ok := n.(floatBarrierNode); ok {
+			removed[i+1]++
+			continue
+		}
+		out = append(out, n)
+	}
+	var nr []colRegion
+	if len(regs) > 0 {
+		nr = make([]colRegion, len(regs))
+		for i, r := range regs {
+			if r.at >= 0 && r.at <= len(list) {
+				r.at -= removed[r.at]
+			}
+			nr[i] = r
+		}
+	}
+	return out, nr
 }
 
 // barrierAt is a \FloatBarrier met in the text stream: at is the text index it sits at and
 // seq how many floats were captured before it, the same two conventions anchoredFloat uses.
-type barrierAt struct{ at, seq int }
+type barrierAt struct {
+	at, seq               int
+	below, above, topOnly bool
+}
+
+// flushes reports whether the barrier has floats to dump: placeins tests \@fb@botlist
+// (the bottom list, left out by the [below] option), \@deferlist and \@dbldeferlist
+// (placeins.sty:34). A topOnly barrier never does.
+func (b barrierAt) flushes(bottom, deferred int) bool {
+	if b.topOnly {
+		return false
+	}
+	return deferred > 0 || (!b.below && bottom > 0)
+}
 
 // doFloatBegin implements the redefined \@float (kind = the caption type, "figure" or
 // "table"). It runs only when the placer is enabled. The placer is single-column, so
@@ -387,8 +435,9 @@ func (e *Engine) pagesWithFloats() []*boxNode {
 	for _, n := range e.mvl {
 		if fn, ok := n.(*floatNode); ok {
 			floats = append(floats, anchoredFloat{f: fn, c: classifyFloat(fn.place), at: len(text), seq: len(floats)})
-		} else if _, ok := n.(floatBarrierNode); ok {
-			barriers = append(barriers, barrierAt{at: len(text), seq: len(floats)})
+		} else if fb, ok := n.(floatBarrierNode); ok {
+			barriers = append(barriers, barrierAt{at: len(text), seq: len(floats),
+				below: fb.below, above: fb.above, topOnly: fb.topOnly})
 		} else {
 			text = append(text, n)
 		}
@@ -743,9 +792,10 @@ pageLoop:
 		// deferred float goes onto float pages before the text goes on. Otherwise it only
 		// ends with \suppressfloats[t], the top of this page being closed to new floats.
 		for bi < len(barriers) && barriers[bi].at <= start {
+			bar := barriers[bi]
 			bi++
 			flTrace("\\FloatBarrier at page %d start: %d bottom, %d deferred", len(pages)+1, len(bottom), len(deferred))
-			if len(bottom) > 0 || len(deferred) > 0 {
+			if bar.flushes(len(bottom), len(deferred)) {
 				if len(top) > 0 || len(bottom) > 0 {
 					pages = append(pages, e.assembleMixedPage(top, nil, bottom, len(pages)+1))
 					if len(pages) >= maxPages {
@@ -758,7 +808,9 @@ pageLoop:
 				}
 				continue pageLoop
 			}
-			suppressTop = true
+			if !bar.above {
+				suppressTop = true
+			}
 		}
 
 		// Break the text at the height left between the floats, using the real page breaker
@@ -1057,13 +1109,18 @@ pageLoop:
 				break
 			}
 			flTrace("\\FloatBarrier inside page %d: %d bottom, %d deferred", len(pages)+1, len(bottom), len(deferred))
-			if len(bottom) > 0 || len(deferred) > 0 {
-				forced = true // \clearpage at the barrier: this page ends here
+			if cb.flushes(len(bottom), len(deferred)) {
+				// placeins' first pass: \newpage. The page ends here; the barrier stays
+				// ahead and is evaluated again at the top of the next page, where the
+				// floats it held back have been tried (second pass: \clearpage).
+				forced = true
 				break
 			}
 			// Nothing to flush: \FloatBarrier only closes the top of the page.
 			bi++
-			suppressTop = true
+			if !cb.above {
+				suppressTop = true
+			}
 			e.vsize = pageVsize
 			end = e.findPageBreak(text, start)
 			e.vsize = savedVsize
@@ -1081,12 +1138,9 @@ pageLoop:
 			}
 		}
 		if forced {
-			// The \FloatBarrier found something to flush: \clearpage, as the barrier's
-			// own code does in one column. The barrier is consumed with its page.
-			bi++
-			if flushDeferred() {
-				break
-			}
+			// The \FloatBarrier found something to flush: \newpage, as the barrier's own
+			// code does first. The barrier is NOT consumed: it runs again at the next
+			// page start, after the deferred floats have been tried at its top.
 			lim := end
 			for lim < len(text) && !isClearBarrierAt(text, lim) {
 				lim++

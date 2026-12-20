@@ -2960,9 +2960,22 @@ func (e *Engine) loadStomach() {
 	// \gotex@floatbarriernode is what placeins' \FloatBarrier becomes once the package is
 	// loaded (packages.go): it marks the barrier in the main vertical list for
 	// pagesWithFloats, and only there (never inside a \vbox or minipage).
+	// Its braced argument carries the package options: "b" = [below] (the bottom list
+	// is not consulted), "a" = [above] (the top is not closed afterwards).
 	e.prim("gotex@floatbarriernode", func(e *Engine) {
+		opts := e.readBraceNameX()
 		if floatsEnabled() && e.internalVertical == 0 {
-			e.contribute(floatBarrierNode{})
+			e.contribute(floatBarrierNode{
+				below: strings.Contains(opts, "b"),
+				above: strings.Contains(opts, "a"),
+			})
+		}
+	})
+	// \gotex@suppresstopnode is \suppressfloats[t] as placeins' [section] option runs it
+	// after a heading: it closes the top of the current page to new floats.
+	e.prim("gotex@suppresstopnode", func(e *Engine) {
+		if floatsEnabled() && e.internalVertical == 0 {
+			e.contribute(floatBarrierNode{topOnly: true})
 		}
 	})
 	e.loadBoxCmds()
