@@ -61,7 +61,9 @@ func (p *pageSoFar) pageTotals() string {
 // maxPageTrace bounds the trace. TeX's own log is quadratic in a pathological case
 // (every item of a long unbreakable list prints a line, 23 MB for one thousand
 // items), so a cap is the only protection a caller has against a hostile input.
-const maxPageTrace = 64 << 20
+//
+// It is a variable only so a test can lower it.
+var maxPageTrace = 64 << 20
 
 // tracePageLine appends one line to the trace of the shipping pagination, which
 // Diagnostics hands to the caller after the \message text. It is never written to

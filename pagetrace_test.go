@@ -114,6 +114,54 @@ func TestTracingPagesIsBounded(t *testing.T) {
 	}
 }
 
+// Once the cap is hit the marker is written once and every later line is dropped.
+func TestTracingPagesTruncationMarkerIsWrittenOnce(t *testing.T) {
+	old := maxPageTrace
+	maxPageTrace = 12
+	defer func() { maxPageTrace = old }()
+	e := &Engine{}
+	for _, l := range []string{"aaaa", "bbbb", "cccc", "dddd", "e"} {
+		e.tracePageLine(l)
+	}
+	if got, want := string(e.pageTrace), "aaaa\nbbbb\n% [page trace truncated]"; got != want {
+		t.Errorf("trace %q, want %q", got, want)
+	}
+}
+
+// A page-counter write that is not a trace marker says nothing about \tracingpages.
+func TestTraceStateAtSkipsOtherCounterWrites(t *testing.T) {
+	list := []node{pageCounterSetNode{value: 2, trace: true}, pageCounterSetNode{value: 0}, textNodeForTraceTest()}
+	if got := traceStateAt(list, 2, 7); got != 2 {
+		t.Errorf("traceStateAt = %d, want 2", got)
+	}
+	if got := traceStateAt(list, 0, 7); got != 7 {
+		t.Errorf("traceStateAt before any marker = %d, want the base 7", got)
+	}
+}
+
+func textNodeForTraceTest() node { return glueNode{} }
+
+// The \message text and the trace are joined by one newline, and by none when
+// either is empty.
+func TestMessagesWithPageTrace(t *testing.T) {
+	e := &Engine{}
+	if got := e.messagesWithPageTrace(); got != "" {
+		t.Errorf("empty: %q", got)
+	}
+	e.out.WriteString("msg")
+	if got := e.messagesWithPageTrace(); got != "msg" {
+		t.Errorf("message only: %q", got)
+	}
+	e.pageTrace = []byte("% t=1.0")
+	if got := e.messagesWithPageTrace(); got != "msg\n% t=1.0" {
+		t.Errorf("both: %q", got)
+	}
+	e.out.Reset()
+	if got := e.messagesWithPageTrace(); got != "% t=1.0" {
+		t.Errorf("trace only: %q", got)
+	}
+}
+
 // print_scaled (§103) is the shortest decimal that reads back to the same sp.
 func TestPrintScaled(t *testing.T) {
 	for _, c := range []struct {
