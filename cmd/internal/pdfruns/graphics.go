@@ -207,13 +207,22 @@ func (g *GraphicsReader) read(s *reader.Stream) step {
 		return step{digest: hex.EncodeToString(sum[:8])}
 	}
 	next, ok := reader.ToStream(resolve(g.doc, nextObj))
-	if !ok {
-		return step{why: WhyChain}
-	}
-	if sub, _ := reader.ToName(resolve(g.doc, next.Dict["Subtype"])); sub != "Form" {
+	// A target that is not a stream, or not a form, ends the chain. One
+	// condition, so that dropping it is a wrong answer the tests see and not
+	// a crash on the zero stream.
+	if !ok || !isFormStream(g.doc, next) {
 		return step{why: WhyChain}
 	}
 	return step{next: next, nextObj: nextObj}
+}
+
+// isFormStream reports whether s is a form XObject; the zero stream is not.
+func isFormStream(doc *reader.Document, s *reader.Stream) bool {
+	if s == nil || s.Dict == nil {
+		return false
+	}
+	sub, _ := reader.ToName(resolve(doc, s.Dict["Subtype"]))
+	return sub == "Form"
 }
 
 // maxFilters bounds the length of a filter chain that is run for a digest.
