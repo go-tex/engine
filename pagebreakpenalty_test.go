@@ -10,8 +10,9 @@ import (
 )
 
 // pdflatex oracle for the probe below, measured with \tracingpages=1 on
-// TeX Live (pdfTeX): page 1 ends after Line41, the minipage and "Tail one"/"Tail
-// two" (ONE two-line paragraph) go to page 2. The cause was tex.web:17445: the
+// TeX Live (pdfTeX): page 1 ends after Line41; the minipage and "Tail one" (ONE
+// two-line paragraph: the minipage line and "Tail one") go to page 2, and "Tail
+// two" is a paragraph of its own. The cause was tex.web:17445: the
 // two-line paragraph carries \clubpenalty+\widowpenalty (300) between its lines,
 // so the break after "Tail one" costs 300 and the champion is before the minipage
 // (pdflatex: "% t=559.8872 ... b=* p=0 c=*" fires with c=12 at t=490). Without the
@@ -23,7 +24,7 @@ func TestTwoLineParagraphAfterAMinipageBreaksBeforeIt(t *testing.T) {
 	for i := 1; i <= 41; i++ {
 		fmt.Fprintf(&sb, "Line%d\\par\n", i)
 	}
-	sb.WriteString(`\noindent\begin{minipage}[c]{\textwidth}\centering\rule{1pt}{30pt}\par` +
+	sb.WriteString(`\noindent\begin{minipage}[c]{\textwidth}\rule{1pt}{30pt}\par` +
 		`\rule{1pt}{30pt}\end{minipage}` + "\nTail one\\par Tail two\\par\\end{document}")
 	e, err := buildEngine(Options{Lenient: true}, true)
 	if err != nil {
