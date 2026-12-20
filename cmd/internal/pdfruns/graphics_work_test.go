@@ -344,6 +344,39 @@ func TestAliasesOfADoubleFlateFormAreReadOnceAndChargedPerStage(t *testing.T) {
 
 // final leaves an object that is not a reference as it is, and ends a chain of
 // references at the last one (a missing object ends it too).
+// TestZeroValuesAreNotForms holds the guards on a missing object and on the
+// zero stream: resolve of nothing is nothing, and no zero stream is a form.
+func TestZeroValuesAreNotForms(t *testing.T) {
+	doc, err := Open(objectsPDF([]string{
+		"<< /Type /Catalog /Pages 2 0 R >>",
+		"<< /Type /Pages /Kids [] /Count 0 >>",
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	noPanic(t, "resolve(nil)", func() {
+		if got := resolve(doc, nil); got != nil {
+			t.Errorf("resolve(nil) = %#v, want nil", got)
+		}
+	})
+	noPanic(t, "isFormStream", func() {
+		if isFormStream(doc, nil) {
+			t.Error("a nil stream is a form")
+		}
+		if isFormStream(doc, &reader.Stream{}) {
+			t.Error("a stream with no dictionary is a form")
+		}
+		form := &reader.Stream{Dict: reader.Dict{"Subtype": reader.Name("Form")}}
+		if !isFormStream(doc, form) {
+			t.Error("a form stream is not a form")
+		}
+		img := &reader.Stream{Dict: reader.Dict{"Subtype": reader.Name("Image")}}
+		if isFormStream(doc, img) {
+			t.Error("an image stream is a form")
+		}
+	})
+}
+
 func TestFinalOfAReferenceChain(t *testing.T) {
 	doc, err := Open(objectsPDF([]string{
 		"<< /Type /Catalog /Pages 2 0 R >>",
