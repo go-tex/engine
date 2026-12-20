@@ -63,3 +63,42 @@ func TestParsepKeyIsHonoured(t *testing.T) {
 		t.Errorf("parsep=0pt alone and with an explicit itemsep differ")
 	}
 }
+
+// ⛔ A list closes the way ITS OPENER said, not the way the current \itemize looks.
+// \enditemize used to compare \itemize with the kernel's copy, so any wrapper of the
+// opener (\renewcommand{\itemize}{\olditemize...}, \renewenvironment, \appto) sent the
+// kernel's list to \endlist: the gap after the list was 11.96pt where pdflatex has
+// 19.93pt, and the outer item of a nested enumerate printed as a bullet.
+func TestWrappedListOpenersStillCloseTheKernelList(t *testing.T) {
+	wrappers := map[string]string{
+		"renewcommand": `\let\olditemize\itemize\let\endolditemize\enditemize
+\renewcommand{\itemize}{\olditemize\setlength{\itemsep}{0pt}}`,
+		"renewenvironment": `\let\olditemize\itemize\let\endolditemize\enditemize
+\renewenvironment{itemize}{\olditemize\setlength{\itemsep}{0pt}}{\endolditemize}`,
+		"appto": `\usepackage{etoolbox}\appto\itemize{\setlength{\itemsep}{0pt}}`,
+	}
+	doc := func(pre string) *Engine {
+		return runEI(t, `\documentclass{article}`+pre+`\begin{document}Intro.
+
+\begin{itemize}\item Alfa\end{itemize}Charlie.\end{document}`)
+	}
+	want := glueBefore(doc("").mvl, 3)
+	if want <= 0 {
+		t.Fatalf("control: the plain list leaves %.2fpt after it", spToPt(want))
+	}
+	for name, pre := range wrappers {
+		if got := glueBefore(doc(pre).mvl, 3); got != want {
+			t.Errorf("%s: glue after the list %.2fpt, want the plain list's %.2fpt (an identity wrapper changes nothing in pdflatex)", name, spToPt(got), spToPt(want))
+		}
+	}
+}
+
+func TestWrappedEnumerateKeepsTheOuterLabelOfANestedList(t *testing.T) {
+	e := runEI(t, `\documentclass{article}\let\oldenumerate\enumerate\let\endoldenumerate\endenumerate
+\renewcommand{\enumerate}{\oldenumerate\setlength{\itemsep}{0pt}}
+\begin{document}\begin{enumerate}\item A \begin{enumerate}\item a\end{enumerate}\item B\end{enumerate}\end{document}`)
+	got := treeText(e)
+	if !strings.Contains(got, "2.") || strings.Contains(got, "\u2022") {
+		t.Errorf("outer label of item B lost: %q (pdflatex prints 1. (a) 2.)", got)
+	}
+}

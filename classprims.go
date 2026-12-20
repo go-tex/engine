@@ -542,6 +542,7 @@ const LaTeX2eClassLead = `
 \def\@mklab#1{\hfil #1}% ltlists.dtx:902
 \let\makelabel\@mklab
 \def\list#1#2{%
+  \def\gotex@listclose{\endlist}% what closes it: a \list-opened list inside a kernel one
   \ifnum \@listdepth >5\relax \@toodeep \else \global\advance\@listdepth\@ne \fi
   \rightmargin\z@ \listparindent\z@ \itemindent\z@
   \csname @list\romannumeral\the\@listdepth\endcsname

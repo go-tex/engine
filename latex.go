@@ -511,25 +511,26 @@ const MiniLaTeXKernel = `
 % 19.93 here, 23.91 in pdflatex; open.) Adding it for center opened a
 % centred block 6pt too far under \parskip .5pc. (Not a cure for the lost Figure 1
 % caption of 2604.01487: that is a page-packing defect, the page box ignoring \maxdepth.)
-\def\itemize{\gotex@listlevel\gotex@listtopsp\parskip\@listfirsttrue\advance\leftskip by24pt\advance\c@itemdepth by1\relax\ifcase\c@itemdepth\or\def\item{\par\gotex@iteminterspace\@ifnextbracket{\@itemopt}{\@bulletitem\labelitemi}}\or\def\item{\par\gotex@iteminterspace\@ifnextbracket{\@itemopt}{\@bulletitem\labelitemii}}\or\def\item{\par\gotex@iteminterspace\@ifnextbracket{\@itemopt}{\@bulletitem\labelitemiii}}\else\def\item{\par\gotex@iteminterspace\@ifnextbracket{\@itemopt}{\@bulletitem\labelitemiv}}\fi\parskip\parsep\@enumitemopt{itemize}}
+\def\itemize{\def\gotex@listclose{\par\gotex@endparenv\gotex@listend}\gotex@listlevel\gotex@listtopsp\parskip\@listfirsttrue\advance\leftskip by24pt\advance\c@itemdepth by1\relax\ifcase\c@itemdepth\or\def\item{\par\gotex@iteminterspace\@ifnextbracket{\@itemopt}{\@bulletitem\labelitemi}}\or\def\item{\par\gotex@iteminterspace\@ifnextbracket{\@itemopt}{\@bulletitem\labelitemii}}\or\def\item{\par\gotex@iteminterspace\@ifnextbracket{\@itemopt}{\@bulletitem\labelitemiii}}\else\def\item{\par\gotex@iteminterspace\@ifnextbracket{\@itemopt}{\@bulletitem\labelitemiv}}\fi\parskip\parsep\@enumitemopt{itemize}}
 % ⛔ A class may redefine \itemize through \list and keep this \enditemize (ceurart
 % does): latex.ltx's \enditemize IS \endlist, which closes the group \list opened, and
-% this one closes the kernel's own. So the closing follows the opening: while \itemize
-% is still the kernel's, close the kernel's list; once a class has replaced it, \endlist.
+% this one closes the kernel's own. So the closing follows the OPENING: whichever opener
+% ran last (the kernel's \itemize, \enumerate, \description, or \list) left in its group
+% the macro \gotex@listclose that closes what it opened, and \end... runs that. It used
+% to compare \itemize with the kernel's copy, which any wrapper
+% (\renewcommand{\itemize}{\olditemize...}, \renewenvironment, \appto) breaks.
 % (Without it every such list leaked its group, \@itemdepth stayed raised, and the
 % second list printed the second-level bullet: 2508.00738, 2508.00749.)
-\def\enditemize{\ifx\itemize\gotex@kernitemize\par\gotex@endparenv\gotex@listend\else\endlist\fi}
-\def\enumerate{\gotex@listlevel\gotex@listtopsp\parskip\@listfirsttrue\advance\leftskip by24pt\advance\c@enumdepth by1\relax\ifcase\c@enumdepth\or\c@enumi=0\relax\def\item{\par\gotex@iteminterspace\@ifnextbracket{\@itemopt}{\@listitem{enumi}\labelenumi}}\or\c@enumii=0\relax\def\item{\par\gotex@iteminterspace\@ifnextbracket{\@itemopt}{\@listitem{enumii}\labelenumii}}\or\c@enumiii=0\relax\def\item{\par\gotex@iteminterspace\@ifnextbracket{\@itemopt}{\@listitem{enumiii}\labelenumiii}}\else\c@enumiv=0\relax\def\item{\par\gotex@iteminterspace\@ifnextbracket{\@itemopt}{\@listitem{enumiv}\labelenumiv}}\fi\parskip\parsep\@enumitemopt{enumerate}}
-\def\endenumerate{\ifx\enumerate\gotex@kernenumerate\par\@enumitemrec\gotex@endparenv\gotex@listend\else\endlist\fi}
+\def\gotex@listclose{\endlist}
+\def\enditemize{\gotex@listclose}
+\def\enumerate{\def\gotex@listclose{\par\@enumitemrec\gotex@endparenv\gotex@listend}\gotex@listlevel\gotex@listtopsp\parskip\@listfirsttrue\advance\leftskip by24pt\advance\c@enumdepth by1\relax\ifcase\c@enumdepth\or\c@enumi=0\relax\def\item{\par\gotex@iteminterspace\@ifnextbracket{\@itemopt}{\@listitem{enumi}\labelenumi}}\or\c@enumii=0\relax\def\item{\par\gotex@iteminterspace\@ifnextbracket{\@itemopt}{\@listitem{enumii}\labelenumii}}\or\c@enumiii=0\relax\def\item{\par\gotex@iteminterspace\@ifnextbracket{\@itemopt}{\@listitem{enumiii}\labelenumiii}}\else\c@enumiv=0\relax\def\item{\par\gotex@iteminterspace\@ifnextbracket{\@itemopt}{\@listitem{enumiv}\labelenumiv}}\fi\parskip\parsep\@enumitemopt{enumerate}}
+\def\endenumerate{\gotex@listclose}
 % description: each \item[term] sets the bold term in the left margin, with the
 % following text indented like the other list environments. \item here always
 % takes a [label]; the label may overflow the 24pt margin (not reflowed onto a
 % separate line as full LaTeX would) — acceptable for this kernel.
-\long\def\description{\gotex@listtopsp\parskip\begingroup\@listfirsttrue\advance\leftskip by24pt\def\item{\@descitem}\@enumitemopt{description}}
-\long\def\enddescription{\ifx\description\gotex@kerndescription\par\endgroup\gotex@endparenv\else\endlist\fi}
-\let\gotex@kernitemize\itemize
-\let\gotex@kernenumerate\enumerate
-\let\gotex@kerndescription\description
+\long\def\description{\gotex@listtopsp\parskip\begingroup\def\gotex@listclose{\par\endgroup\gotex@endparenv}\@listfirsttrue\advance\leftskip by24pt\def\item{\@descitem}\@enumitemopt{description}}
+\long\def\enddescription{\gotex@listclose}
 \newcount\c@bibitem
 \def\thebibitem{\the\c@bibitem}
 \long\def\thebibliography#1{\par\bigskip\noindent\bf References\rm\par\smallskip\c@bibitem=0\begingroup\leftskip=24pt}
