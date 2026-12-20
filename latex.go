@@ -128,7 +128,15 @@ const MiniLaTeXKernel = `
 \def\LARGE{\gotexsize1728\relax}
 \def\huge{\gotexsize2074\relax}
 \def\Huge{\gotexsize2488\relax}
-\def\mbox#1{\hbox{#1}}
+% \long: latex.ltx:14457 declares \mbox with \DeclareRobustCommand (no star), and
+% \@star@or@long (latex.ltx:1173) makes the unstarred form \long, so a \par in its
+% argument is NOT a runaway (§392). The \par then lands in the \hbox, where it does
+% nothing (tex.web §1094, restricted horizontal mode): pdflatex sets \mbox{a\par b}
+% as "ab" with no error.
+% \leavevmode first, as latex.ltx:14457 (\leavevmode\hbox{#1}): an \mbox that opens
+% a paragraph starts it (indented, tex.web §1090 new_graf) instead of sitting alone
+% on the vertical list in the margin.
+\long\def\mbox#1{\leavevmode\hbox{#1}}
 \newcount\c@section
 \newcount\c@subsection
 \newcount\c@equation
@@ -138,13 +146,19 @@ const MiniLaTeXKernel = `
 \def\@currentlabel{}
 \long\def\thesection{\the\c@section}
 \long\def\thesubsection{\the\c@section.\the\c@subsection}
-\long\def\section{\@ifstar\@ssection\@nsection}
+% ⛔ The optional [Short] argument. latex.ltx reads it through \@dblarg in every class;
+% without it, \section[Short]{Long} handed "[" to the one-argument \@nsection and
+% typeset "[Short]Long" on the page, in every class this base serves (IEEEtran,
+% revtex4-2, llncs, acmart, scrartcl, memoir: article, report and book load their real
+% class). Short goes to the contents entry and the bookmark, Long is typeset.
+\long\def\gotex@secopt#1[#2]#3{\gotex@tocshort{#2}#1{#3}\gotex@tocshortclear}
+\long\def\section{\@ifstar\@ssection{\@ifnextchar[{\gotex@secopt\@nsection}\@nsection}}
 \def\@nsection#1{\par\medskip\advance\c@section by1 \c@subsection=0 \edef\@currentlabel{\thesection}\sectionmark{#1}\noindent{\Large\bf\thesection\quad#1}\par\nobreak\smallskip}
 \def\@ssection#1{\par\medskip\noindent{\Large\bf#1}\par\nobreak\smallskip}
-\long\def\subsection{\@ifstar\@ssubsection\@nsubsection}
+\long\def\subsection{\@ifstar\@ssubsection{\@ifnextchar[{\gotex@secopt\@nsubsection}\@nsubsection}}
 \def\@nsubsection#1{\par\smallskip\advance\c@subsection by1 \edef\@currentlabel{\thesubsection}\noindent{\large\bf\thesubsection\quad#1}\par\nobreak}
 \def\@ssubsection#1{\par\smallskip\noindent{\large\bf#1}\par\nobreak}
-\long\def\subsubsection{\@ifstar\@ssubsubsection\@nsubsubsection}
+\long\def\subsubsection{\@ifstar\@ssubsubsection{\@ifnextchar[{\gotex@secopt\@nsubsubsection}\@nsubsubsection}}
 \def\@nsubsubsection#1{\par\smallskip\noindent#1\par\nobreak}
 \def\@ssubsubsection#1{\par\smallskip\noindent#1\par\nobreak}
 \long\def\paragraph#1{\par\noindent#1\quad}
@@ -1357,12 +1371,17 @@ const MiniLaTeXKernel = `
 % is the same.
 \def\caption{\@ifnextchar*{\gotex@caption@star}{\gotex@caption@plain}}
 \def\gotex@caption@star*#1{\gotex@caption@untyped{#1}}
-\def\gotex@caption@plain#1{\expandafter\gotex@caption@dispatch\csname c@\@captype\endcsname{#1}}
-\def\gotex@caption@dispatch#1#2{\ifx#1\relax\gotex@caption@untyped{#2}\else\gotex@caption@typed{#2}\fi}
+% \caption[Short]{Long} is \@dblarg{\@caption\@captype} (latex.ltx:12920-12941;
+% \@dblarg, \@xdblarg :1622-1623, \long as these are): Long is typeset under the float, Short is the list entry,
+% and without the optional argument Long serves for both.
+\def\gotex@caption@plain{\@ifnextchar[\gotex@caption@opt\gotex@caption@nopt}
+\long\def\gotex@caption@nopt#1{\gotex@caption@opt[{#1}]{#1}}
+\long\def\gotex@caption@opt[#1]#2{\expandafter\gotex@caption@dispatch\csname c@\@captype\endcsname{#1}{#2}}
+\long\def\gotex@caption@dispatch#1#2#3{\ifx#1\relax\gotex@caption@untyped{#3}\else\gotex@caption@typed{#2}{#3}\fi}
 \def\gotex@caption@untyped#1{\par\vskip\abovecaptionskip{\captionfont #1}\par\vskip\belowcaptionskip}
 \def\gotex@caption@pre{\vskip\abovecaptionskip}
 \def\gotex@caption@post{\vskip\belowcaptionskip}
-\def\gotex@caption@typed#1{\par\gotex@caption@pre\global\expandafter\advance\csname c@\@captype\endcsname by1\relax\edef\@currentlabel{\csname the\@captype\endcsname}\edef\@currentreftype{\@captype}\def\@currentlabelname{#1}\@tocentry{\@captype}{1}{\csname the\@captype\endcsname}{#1}{\captionfont{\captionlabelfont\csname fnum@\@captype\endcsname:} #1}\par\gotex@caption@post}
+\long\def\gotex@caption@typed#1#2{\par\gotex@caption@pre\global\expandafter\advance\csname c@\@captype\endcsname by1\relax\edef\@currentlabel{\csname the\@captype\endcsname}\edef\@currentreftype{\@captype}\def\@currentlabelname{#2}\@tocentry{\@captype}{1}{\csname the\@captype\endcsname}{#1}{\captionfont{\captionlabelfont\csname fnum@\@captype\endcsname:} #2}\par\gotex@caption@post}
 % The typed-reference layer's \@listitem REDEFINES the one above, so it takes the
 % same two arguments or every numbered item loses its label again the moment this
 % layer loads: #1 the counter's NAME (stepped through \refstepcounter, which

@@ -1249,7 +1249,7 @@ const LaTeX2eClassKernel = `
 % bodies are ltpictur's own (latex.ltx:11673-11689, 11786-11789).
 \let\gotex@origmakebox\makebox
 \let\gotex@origframebox\framebox
-\def\makebox{\@ifnextchar(\@makepicbox\gotex@origmakebox}
+\def\makebox{\leavevmode\@ifnextchar(\@makepicbox\gotex@origmakebox}
 \def\framebox{\@ifnextchar(\@framepicbox\gotex@origframebox}
 \def\@makepicbox(#1,#2){%
   \@ifnextbracket{\@imakepicbox(#1,#2)}{\@imakepicbox(#1,#2)[]}}
