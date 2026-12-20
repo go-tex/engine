@@ -60,16 +60,29 @@ func TestBgroupEgroupImplicitBraces(t *testing.T) {
 	}
 }
 
-// \makebox[50pt]{x} forces the box to exactly 50pt regardless of the content's
-// natural 5pt width.
-func TestMakeboxWidth(t *testing.T) {
+// makeboxIn sets src (a \makebox) inside an \hbox and returns the boxes it holds.
+// A \makebox met in vertical mode opens with \leavevmode (latex.ltx:14453) and so
+// starts a paragraph: the line it sits on is the box on the vertical list, and the
+// \makebox is inside it. In an \hbox the box is the one the tests measure.
+func makeboxIn(t *testing.T, src string) []*boxNode {
+	t.Helper()
 	e := New()
 	e.LoadLaTeX()
 	e.SetFont(spMock{})
-	if _, err := e.Run(`\makebox[50pt]{x}`); err != nil {
+	if _, err := e.Run(`\hbox{` + src + `}`); err != nil {
 		t.Fatal(err)
 	}
-	boxes := topBoxes(e.mvl)
+	outer := topBoxes(e.mvl)
+	if len(outer) != 1 {
+		t.Fatalf("got %d outer boxes, want 1", len(outer))
+	}
+	return topBoxes(outer[0].list)
+}
+
+// \makebox[50pt]{x} forces the box to exactly 50pt regardless of the content's
+// natural 5pt width.
+func TestMakeboxWidth(t *testing.T) {
+	boxes := makeboxIn(t, `\makebox[50pt]{x}`)
 	if len(boxes) != 1 {
 		t.Fatalf("got %d boxes, want 1", len(boxes))
 	}
@@ -80,13 +93,7 @@ func TestMakeboxWidth(t *testing.T) {
 
 // \makebox{x} with no [width] is a natural-width hbox (the single 5pt letter).
 func TestMakeboxNatural(t *testing.T) {
-	e := New()
-	e.LoadLaTeX()
-	e.SetFont(spMock{})
-	if _, err := e.Run(`\makebox{x}`); err != nil {
-		t.Fatal(err)
-	}
-	boxes := topBoxes(e.mvl)
+	boxes := makeboxIn(t, `\makebox{x}`)
 	if len(boxes) != 1 {
 		t.Fatalf("got %d boxes, want 1", len(boxes))
 	}
@@ -105,13 +112,7 @@ func TestMakeboxAlignLeftRight(t *testing.T) {
 		{"l", 0},
 		{"r", 45 * unity},
 	} {
-		e := New()
-		e.LoadLaTeX()
-		e.SetFont(spMock{})
-		if _, err := e.Run(`\makebox[50pt][` + tc.pos + `]{x}`); err != nil {
-			t.Fatalf("[%s]: %v", tc.pos, err)
-		}
-		boxes := topBoxes(e.mvl)
+		boxes := makeboxIn(t, `\makebox[50pt][`+tc.pos+`]{x}`)
 		if len(boxes) != 1 {
 			t.Fatalf("[%s]: got %d boxes, want 1", tc.pos, len(boxes))
 		}
@@ -128,13 +129,7 @@ func TestMakeboxAlignLeftRight(t *testing.T) {
 // \makebox[50pt][c]{x} (the default) centres: a 45pt gap split as fil on both
 // sides puts the letter at offset 22.5pt.
 func TestMakeboxAlignCenter(t *testing.T) {
-	e := New()
-	e.LoadLaTeX()
-	e.SetFont(spMock{})
-	if _, err := e.Run(`\makebox[50pt][c]{x}`); err != nil {
-		t.Fatal(err)
-	}
-	b := topBoxes(e.mvl)[0]
+	b := makeboxIn(t, `\makebox[50pt][c]{x}`)[0]
 	if want := 45 * unity / 2; leadingOffset(b) != want {
 		t.Errorf("centred offset = %d sp, want %d", leadingOffset(b), want)
 	}
