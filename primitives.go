@@ -2868,6 +2868,14 @@ func (e *Engine) loadStomach() {
 		e.grabUndelimited() // post-break: see above
 		nobreak := e.grabUndelimited()
 		var b strings.Builder
+		// A pre-break list of \char<number> (what \- is: latex.ltx:1777) names its
+		// character by a number that may itself be \hyphenchar\font or a conditional,
+		// so it is scanned as a number, not skipped as a control sequence.
+		if len(pre) > 0 && pre[0].cs_ && pre[0].cs == "char" {
+			e.push(pre[1:])
+			b.WriteRune(rune(e.scanInt()))
+			pre = nil
+		}
 		for _, t := range pre {
 			if !t.cs_ {
 				b.WriteRune(t.ch)

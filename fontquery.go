@@ -92,11 +92,17 @@ func (e *Engine) doTheFontDimen() string {
 
 // doTheHyphenChar handles `\the\hyphenchar<font>`, which is an integer.
 func (e *Engine) doTheHyphenChar() string {
+	return strconv.Itoa(e.scanHyphenChar())
+}
+
+// scanHyphenChar reads `<font>` after \hyphenchar and returns its value; it is
+// the integer \hyphenchar\font stands for inside a number (\char\hyphenchar\font).
+func (e *Engine) scanHyphenChar() int {
 	f, ok := e.scanFontIdent()
 	if !ok {
 		f = e.curFont
 	}
-	return strconv.Itoa(e.hyphenCharOf(f))
+	return e.hyphenCharOf(f)
 }
 
 // doFontName implements \fontname<font>, a convert primitive (tex.web §468-472).
