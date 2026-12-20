@@ -229,9 +229,11 @@ jobs:
         timeout-minutes: 10
         run: sudo apt-get update && sudo apt-get install -y qemu-user qemu-user-binfmt
       # Pinned: v0.245.0 is the first go-fleettools/fleettools release that ships
-      # cmd/testshard.
+      # cmd/testshard. That release requires Go 1.27.5, and setup-go exports
+      # GOTOOLCHAIN=local, so the toolchain is named for this one command: only the
+      # tool is built with it, the engine's tests keep the version set above.
       - name: install testshard
-        run: GOBIN="$RUNNER_TEMP/bin" go install github.com/go-fleettools/fleettools/cmd/testshard@v0.245.0 && echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+        run: GOTOOLCHAIN=go1.27.5 GOBIN="$RUNNER_TEMP/bin" go install github.com/go-fleettools/fleettools/cmd/testshard@v0.245.0 && echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
       - name: test under qemu
         run: |
           arch="${{ matrix.goarch }}"
