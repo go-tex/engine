@@ -1767,7 +1767,7 @@ func (e *Engine) collectMathUntilCS(close string) string {
 // on its own line; inline math joins the current line (starting one if needed).
 func (e *Engine) placeMath(m mathNode, display bool) {
 	if display {
-		e.endParagraph()
+		e.endParagraphAtDisplay()
 		fil := glueNode{spec: glueSpec{stretch: unity, stretchOrder: 1}}
 		e.placeDisplay([]*boxNode{hpackSP([]node{fil, m, fil}, packTo, e.hsize)})
 		return
