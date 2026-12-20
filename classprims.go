@@ -485,7 +485,13 @@ const LaTeX2eClassLead = `
 % \ifgotex@wfhbox: the 0pt-width \hbox is still open (wrapfig.sty tests \hsize for
 % this; a part of zero width makes \hsize 0 again once it is closed).
 \newif\ifgotex@wfhbox
-\def\gotex@wrapB#1[#2]#3{\@float{#1}\setbox\gotex@wfbox\vbox\bgroup\linewidth\linewidth\hsize#3\relax
+% \gotex@wfhsize and \gotex@wflw keep the surrounding \hsize and \linewidth: material
+% with an unbalanced brace (a listing whose body was read as tokens) closes the wrong
+% group, and the box's \hsize would otherwise outlive the float (a paper went from 31
+% to 491 pages). They are put back after \end@float.
+\newdimen\gotex@wfhsize\newdimen\gotex@wflw
+\def\gotex@wrapB#1[#2]#3{\@float{#1}\global\gotex@wfhsize\hsize\global\gotex@wflw\linewidth
+  \setbox\gotex@wfbox\vbox\bgroup\linewidth\linewidth\hsize#3\relax
   \ifdim\hsize>\z@\gotex@wfrestore\else\global\gotex@wfhboxtrue
   \setbox\z@\hbox\bgroup\global\let\gotex@wfcap\caption\let\caption\gotex@wfcaption
   \ignorespaces\fi}
@@ -493,7 +499,8 @@ const LaTeX2eClassLead = `
   \unskip\egroup\global\gotex@wfhboxfalse\hsize\wd\z@\gotex@wfrestore\box\z@\fi\fi
   \let\caption\gotex@wfcap\caption}
 \def\endwrapfigure{\ifgotex@wfhbox\unskip\egroup\global\gotex@wfhboxfalse\box\z@\else
-  \par\hrule width\hsize height\z@\fi\egroup\gotex@wrapput\gotex@wfbox\end@float}
+  \par\hrule width\hsize height\z@\fi\egroup\gotex@wrapput\gotex@wfbox\end@float
+  \hsize\gotex@wfhsize\linewidth\gotex@wflw}
 \let\endwraptable\endwrapfigure
 % \usecounter makes a \list NUMBERED (ltlists.dtx:1083): its items step #1 through
 % \refstepcounter (see \gotex@listitem). It was a no-op, so thebibliography's
