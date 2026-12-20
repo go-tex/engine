@@ -180,3 +180,17 @@ func TestNewcommandAtEndOfInput(t *testing.T) {
 		t.Errorf("want just %q; got %q", "x", txt)
 	}
 }
+
+// At the end of input the name scan reads nothing and hands nothing back: a
+// phantom token pushed back would be read again by the next getNext.
+func TestScanKernelCmdNameEmptyInput(t *testing.T) {
+	for _, renew := range []bool{false, true} {
+		e := New()
+		if got := e.scanKernelCmdName(renew); got != "" {
+			t.Fatalf("renew=%v: name = %q, want empty", renew, got)
+		}
+		if tk, ok := e.getNext(); ok {
+			t.Fatalf("renew=%v: a token %+v was left behind at end of input", renew, tk)
+		}
+	}
+}
