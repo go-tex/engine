@@ -12,6 +12,15 @@ func tfmFaceOf(file string, pt float64) *OpenTypeFont {
 	return &OpenTypeFont{fileName: file, pt: pt}
 }
 
+// recoverAsError turns a panic into a failed assertion, so a removed check
+// fails the test that asserts it instead of killing the test binary.
+func recoverAsError(t *testing.T) {
+	t.Helper()
+	if r := recover(); r != nil {
+		t.Errorf("panicked: %v", r)
+	}
+}
+
 func TestTFMSizedAnswersForAnEmbeddedDesign(t *testing.T) {
 	f := tfmFaceOf("lmroman10-regular", 10)
 	a := f.tfmSized()
@@ -29,6 +38,7 @@ func TestTFMSizedAnswersForAnEmbeddedDesign(t *testing.T) {
 }
 
 func TestTFMSizedNilMemoisedWithoutTFM(t *testing.T) {
+	defer recoverAsError(t)
 	for _, file := range []string{
 		"",                   // no file name
 		"nodash",             // no style part
@@ -61,6 +71,7 @@ func TestLMTFMNameRefusesANameWithoutAStyleAtNoCost(t *testing.T) {
 }
 
 func TestTFMSizedRefusesSizesTeXCannotScale(t *testing.T) {
+	defer recoverAsError(t)
 	for _, pt := range []float64{0, -1, math.NaN(), math.Inf(1), math.Inf(-1), 1e-9} {
 		f := tfmFaceOf("lmroman10-regular", pt)
 		if s := f.tfmSized(); s != nil {
