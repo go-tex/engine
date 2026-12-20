@@ -66,7 +66,25 @@ type pageSoFar struct {
 	depth   int    // page_depth: NOT charged, capped at \maxdepth
 	stretch [4]int // page_so_far[2..5]: finite, fil, fill, filll
 	shrink  int    // page_so_far[6]
+	// cut is what the page's insertions have taken off page_goal (tex.web:19638,
+	// 19652): \skip\footins once, then the height+depth of every note. The goal
+	// moves, page_total does not.
+	cut int
 }
+
+// addNote is "Create a page insertion node" and the insert case of tex.web:19636-19655:
+// the first note of a page also pays \skip\footins; every note lowers the goal by its
+// height and depth. page_total and page_depth are left alone.
+func (p *pageSoFar) addNote(fn footnoteNode, first bool, footinsSkip int) {
+	if first {
+		p.cut += footinsSkip
+	}
+	p.cut += fn.body.height + fn.body.depth
+}
+
+// goalFor is page_goal for a page whose \vsize is vsize: the goal TeX prints in
+// \tracingpages ("%% goal height=...") and compares page_total against.
+func (p *pageSoFar) goalFor(vsize int) int { return vsize - p.cut }
 
 // add moves the pair for one node, exactly as tex.web:19519-19529 and 19550 do.
 func (p *pageSoFar) add(n node, maxDepth int) {
@@ -111,7 +129,8 @@ func (p *pageSoFar) add(n node, maxDepth int) {
 // ⛔ AND OVERFULL IS NOT "TALLER THAN \vsize". It is taller by more than the page's
 // glue can SHRINK. Refusing every h > vsize, as this did, throws away pages TeX
 // accepts by tightening them.
-func (p *pageSoFar) badnessOf(goal int) float64 {
+func (p *pageSoFar) badnessOf(vsize int) float64 {
+	goal := p.goalFor(vsize)
 	if p.total < goal {
 		if p.stretch[1] != 0 || p.stretch[2] != 0 || p.stretch[3] != 0 {
 			return 0
@@ -460,19 +479,27 @@ func (e *Engine) findPageBreak(list []node, start int) int {
 				least, best = c, i
 			}
 		}
-		page.add(list[i], maxDepth)
-		// \skip\footins is what the FIRST footnote of a page costs beyond its own
-		// height, and it is charged once for the page (tex.web:19638: page_goal is
-		// reduced by width(skip n) inside "Create a page insertion node", which runs
-		// only when the first \insert n of a page is seen). Charging it per note —
-		// a flat 16pt each, as this did — reserved room nobody used: measured
+		// ⛔ A NOTE LOWERS THE GOAL; IT IS NOT PAGE_TOTAL. tex.web:19638 and
+		// 19652-19655: "Create a page insertion node" does
+		// page_goal:=page_goal-h-width(skip n), and each later insert does
+		// page_goal:=page_goal-h, with h the note's height (plus depth, an ins node
+		// holds the vpacked box). page_total and page_depth do not move, so a note
+		// neither reaches the page's depth nor can shrink-stretch the page's glue.
+		// Charging the note to the total, as this did, gave the same badness but
+		// printed g=550.0 where TeX prints g=531.45999 on a page with one note
+		// (\tracingpages), and handed a note's depth to the page_depth rule.
+		//
+		// \skip\footins is what the FIRST note of a page costs beyond its own height,
+		// charged once (a flat 16pt per note reserved room nobody used: measured
 		// against tectonic on a page of four footnotes, our foot area ended 45pt
-		// above the bottom of the text block where the reference's ends flush with
-		// it, and the body gave up 88.9pt against the reference's 35.9.
-		if _, isFn := list[i].(footnoteNode); isFn && !sawFootnote {
+		// above the bottom of the text block, and the body gave up 88.9pt against
+		// the reference's 35.9).
+		if fn, isFn := list[i].(footnoteNode); isFn {
+			page.addNote(fn, !sawFootnote, e.footinsSkip())
 			sawFootnote = true
-			page.total += e.footinsSkip()
+			continue
 		}
+		page.add(list[i], maxDepth)
 	}
 	// ⛔⛔ THE END OF THE LIST IS A BREAKPOINT, AND IT IS WHAT FIRES THE LAST PAGE.
 	// This is not an afterthought to the change above: with build_page's own firing

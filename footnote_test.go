@@ -256,3 +256,31 @@ Corps.
 		t.Errorf("le contrôle positif ne passe pas: %.120q", got)
 	}
 }
+
+// A note lowers page_goal and leaves page_total and page_depth alone (tex.web:19638,
+// 19652-19655). pdfTeX prints "%% goal height=531.45999" on a 550pt page holding one
+// note where the engine used to print 550.0, charging the note to the total instead.
+func TestFootnoteLowersTheGoalNotTheTotal(t *testing.T) {
+	note := func(h, d int) footnoteNode {
+		return footnoteNode{body: &boxNode{kind: vbox, height: h * unity, depth: d * unity}}
+	}
+	var p pageSoFar
+	p.total, p.depth = 100*unity, 3*unity
+	p.addNote(note(10, 2), true, 7*unity)
+	if p.total != 100*unity || p.depth != 3*unity {
+		t.Errorf("total/depth = %d/%d, want unchanged 100/3 pt", p.total, p.depth)
+	}
+	if got, want := p.goalFor(550*unity), (550-7-12)*unity; got != want {
+		t.Errorf("goal after one note = %d, want %d (vsize - skip - height - depth)", got, want)
+	}
+	p.addNote(note(10, 0), false, 7*unity)
+	if got, want := p.goalFor(550*unity), (550-7-12-10)*unity; got != want {
+		t.Errorf("goal after two notes = %d, want %d (the skip is paid once)", got, want)
+	}
+	// The badness reads the lowered goal: 531 pt of goal against 531 pt of total is
+	// perfect, 550 would be a page 19 pt short.
+	q := pageSoFar{total: 531 * unity, cut: 19 * unity, stretch: [4]int{unity}}
+	if b := q.badnessOf(550 * unity); b != 0 {
+		t.Errorf("badness = %v, want 0 at the lowered goal", b)
+	}
+}
