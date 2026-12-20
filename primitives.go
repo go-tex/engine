@@ -2866,6 +2866,7 @@ func (e *Engine) loadStomach() {
 	// appears at the START of the next line, and no corpus use has one. The pre-break
 	// list is kept as TEXT, which is what makes {}{}{} break WITHOUT the hyphen a
 	// Liang break carries.
+	e.prim("gotex@discretionaryend", func(e *Engine) {}) // see "discretionary"
 	e.prim("discretionary", func(e *Engine) {
 		pre := e.grabUndelimited()
 		e.grabUndelimited() // post-break: see above
@@ -2875,9 +2876,21 @@ func (e *Engine) loadStomach() {
 		// character by a number that may itself be \hyphenchar\font or a conditional,
 		// so it is scanned as a number, not skipped as a control sequence.
 		if len(pre) > 0 && pre[0].cs_ && pre[0].cs == "char" {
-			e.push(pre[1:])
+			// The rest of the list stays in the input after the number: a sentinel
+			// marks where the list ends, and what is left before it is the rest of
+			// the pre-break text (\discretionary{\char45 x}{}{} is "-x").
+			e.push(append(append([]tok(nil), pre[1:]...), csTok("gotex@discretionaryend")))
 			b.WriteRune(rune(e.scanInt()))
 			pre = nil
+			for {
+				t, ok := e.getNext()
+				if !ok || (t.cs_ && t.cs == "gotex@discretionaryend") {
+					break
+				}
+				if !t.cs_ {
+					b.WriteRune(t.ch)
+				}
+			}
 		}
 		for _, t := range pre {
 			if !t.cs_ {

@@ -170,16 +170,22 @@ func (e *Engine) readTitleGroupBoth() (detok, plain string) {
 	return titleToString(toks), e.tokensToPlainText(toks)
 }
 
-// titleToString is toksToString for a title that is retokenised later: a control
-// sequence whose name holds an @ (an engine internal such as \gotex@vspace that a
-// robust command expanded to) is written \csname…\endcsname, because the plain
-// \name form re-reads as \gotex followed by "@vspace" and is undefined. The
-// numberline marker is the one internal left raw: splitNumberline cuts on it.
+// titleToString is toksToString for a title that is retokenised later: an engine
+// internal (\gotex@vspace, which a robust command expanded to) is written
+// \csname…\endcsname, because the plain \name form re-reads as \gotex followed by
+// "@vspace" and is undefined. The numberline marker is the one internal left raw:
+// splitNumberline cuts on it.
+//
+// ONLY the engine's own names: any other @ name (natbib's \NAT@ctype, \z@) is
+// written as toksToString writes it. A \csname there turns a replayed
+// \let\NAT@ctype\z@ into \let\csname…, which printed five more characters than
+// main on 2402.04711. Those names are LaTeX internals that only expansion of a robust
+// command exposes; the cure is to keep robust commands from expanding there.
 func titleToString(ts []tok) string {
 	var b strings.Builder
 	for _, t := range ts {
 		switch {
-		case t.cs_ && strings.ContainsRune(t.cs, '@') && `\`+t.cs != numberlineEnd:
+		case t.cs_ && strings.HasPrefix(t.cs, "gotex@") && `\`+t.cs != numberlineEnd:
 			b.WriteString("\\csname " + t.cs + "\\endcsname ")
 		case t.cs_:
 			b.WriteString("\\" + t.cs)

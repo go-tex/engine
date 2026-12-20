@@ -64,6 +64,64 @@ func TestCaptionNameDoesNotLeakOutOfFloat(t *testing.T) {
 	}
 }
 
+// \discretionary{\char45 x}{}{} has the pre-break list "-x" (tex.web §1117, the
+// list is read whole): the x belongs to the break, it is not set in the unbroken
+// text. pdflatex typesets "ab" for \discretionary{\char45 x}{}{}ab.
+func TestDiscretionaryPreBreakRestStaysOut(t *testing.T) {
+	e, err := compile([]byte(`\documentclass{article}\begin{document}`+
+		`\noindent ab\discretionary{\char45 x}{}{}cd\end{document}`), Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(lineTexts(e.mvl), "|"); got != "abcd" {
+		t.Errorf("line %q, want %q", got, "abcd")
+	}
+}
+
+// natbib's robust \cite in a caption reaches \listoffigures through the title
+// expansion. Only the engine's own \gotex@ names are written \csname…\endcsname: a
+// LaTeX @ name (\NAT@ctype, \z@) written that way turned the replayed
+// \let\NAT@ctype\z@ into \let\csname… and printed "AT@ctypeNz@" (five characters
+// more than before). The full cure is to keep robust commands from expanding in
+// moving text; until then the text must not be longer than it was.
+func TestListOfFiguresDoesNotWrapAtNames(t *testing.T) {
+	e, err := compile([]byte(`\documentclass{article}\usepackage[sort&compress,numbers]{natbib}`+
+		`\begin{document}\begin{figure}\caption{Cap \cite[Figure 6]{k} end}\end{figure}`+
+		`\clearpage\listoffigures\end{document}`), Options{Lenient: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := mvlText(e.mvl); strings.Contains(got, "AT@ctypeNz@") || !strings.Contains(got, "Cap") {
+		t.Errorf("page text %q", got)
+	}
+}
+
+// nameref.sty patches \@sect, \@ssect, \@part, \@spart, \@chapter and \@schapter
+// to run \NR@gettitle, so every heading sets \@currentlabelname, numbered or not,
+// starred or not (nameref.sty:150-211). A \label after one names THAT heading and
+// never the previous one. pdflatex (TeX Live 2025) \nameref gives these strings.
+func TestNamerefNamesEveryHeading(t *testing.T) {
+	for _, tc := range []struct{ name, class, body, want string }{
+		{"numbered", "article", `\section{Methods}\label{a}`, "Methods"},
+		{"starred", "article", `\section{Methods}\section*{Acknowledgments}\label{a}`, "Acknowledgments"},
+		{"unnumbered level", "article", `\subsection{Sub}\paragraph{Para}\label{a}`, "Para"},
+		{"short title", "article", `\section[Short]{Long}\label{a}`, "Short"},
+		{"book chapter", "book", `\section{Sec}\chapter{App}\label{a}`, "App"},
+		{"starred chapter", "book", `\chapter{One}\chapter*{Preface}\label{a}`, "Preface"},
+		{"part", "book", `\chapter{One}\part{Parts}\label{a}`, "Parts"},
+		{"starred part", "book", `\chapter{One}\part*{Starred}\label{a}`, "Starred"},
+	} {
+		e, err := compile([]byte(`\documentclass{`+tc.class+`}\begin{document}`+tc.body+`\end{document}`), Options{Lenient: true})
+		if err != nil {
+			t.Errorf("%s: %v", tc.name, err)
+			continue
+		}
+		if got := strings.Join(strings.Fields(e.refNames["a"]), " "); got != tc.want {
+			t.Errorf("%s: \\nameref{a} = %q, want %q", tc.name, got, tc.want)
+		}
+	}
+}
+
 // A \label that reaches a title through a macro is dropped like a literal one.
 // pdflatex: \pageref{a} is 1 (the heading), not the page of \tableofcontents;
 // and for \section[Short \ml{} y]{Long}, \ref{a} is undefined.
