@@ -2802,8 +2802,29 @@ func (e *Engine) scanCmdName() string {
 		if ok && n.cs_ {
 			name = n.cs
 		}
-		if c, ok := e.getNext(); ok && !(c.cat == catEnd && !c.cs_) {
-			e.back(c)
+		// The braces are only the argument delimiters of \new@command: they
+		// vanish when #1 is substituted, so whatever follows the name inside them
+		// is read as the rest of the call. \newcommand{\pnumber[1]}{…} is thus
+		// \newcommand\pnumber[1]{…}, a one-argument macro (2607.17075 writes it
+		// so). Hand the tokens up to the matching } back, in order.
+		var rest []tok
+		for depth := 0; ; {
+			c, ok := e.getNext()
+			if !ok {
+				break
+			}
+			if !c.cs_ && c.cat == catBegin {
+				depth++
+			} else if !c.cs_ && c.cat == catEnd {
+				if depth == 0 {
+					break
+				}
+				depth--
+			}
+			rest = append(rest, c)
+		}
+		for i := len(rest) - 1; i >= 0; i-- {
+			e.back(rest[i])
 		}
 		return name
 	}
