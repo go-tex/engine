@@ -281,9 +281,18 @@ func TestWrapputWithoutAWrapfloatIsHarmless(t *testing.T) {
 \begin{document}
 Before \makeatletter\gotex@wrapput\makeatother after
 \end{document}`
-	pages, err := CompileToSVGPages([]byte(src), Options{})
-	if err != nil {
-		t.Fatal(err)
+	var pages []string
+	var err error
+	func() {
+		defer func() {
+			if r := recover(); r != nil {
+				t.Errorf("a bare \\gotex@wrapput panicked: %v", r)
+			}
+		}()
+		pages, err = CompileToSVGPages([]byte(src), Options{})
+	}()
+	if err != nil || len(pages) == 0 {
+		t.Fatalf("no page: %v", err)
 	}
 	found := false
 	for _, w := range svgWords(t, pages[0]) {
