@@ -133,7 +133,10 @@ const MiniLaTeXKernel = `
 % argument is NOT a runaway (§392). The \par then lands in the \hbox, where it does
 % nothing (tex.web §1094, restricted horizontal mode): pdflatex sets \mbox{a\par b}
 % as "ab" with no error.
-\long\def\mbox#1{\hbox{#1}}
+% \leavevmode first, as latex.ltx:14457 (\leavevmode\hbox{#1}): an \mbox that opens
+% a paragraph starts it (indented, tex.web §1090 new_graf) instead of sitting alone
+% on the vertical list in the margin.
+\long\def\mbox#1{\leavevmode\hbox{#1}}
 \newcount\c@section
 \newcount\c@subsection
 \newcount\c@equation

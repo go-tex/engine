@@ -166,6 +166,7 @@ type Engine struct {
 
 	// paragraph-builder state (horizontal mode at top level)
 	inPar            bool   // a paragraph is being accumulated
+	atDisplay        bool   // the paragraph being ended is cut by a display (\displaywidowpenalty)
 	restrictedH      bool   // an \hbox's list is being built (TeX's -hmode); \par does nothing
 	parList          []node // the current paragraph's horizontal list
 	everypar         []tok  // \everypar hook, fired at each paragraph start
