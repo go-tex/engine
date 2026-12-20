@@ -421,7 +421,7 @@ const AMSClassSubstrate = `
 \def\f@shape{n}
 \def\f@series{m}
 \def\f@family{}
-\def\fontsize#1#2{\edef\f@size{#1}\def\gotex@pendingsize{\gotex@fontsizeat{#1}\gotex@notefontsize{#2}\gotex@setstrutbox\let\gotex@pendingsize\relax}}
+\def\fontsize#1#2{\gotex@setfsize{#1}\def\gotex@pendingsize{\gotex@fontsizeat{#1}\gotex@notefontsize{#2}\gotex@setstrutbox\let\gotex@pendingsize\relax}}
 % \@setfontsize keeps the exact shape it always had — a macro with three
 % undelimited arguments — so nothing about how a class's tokens are consumed
 % changes. It puts the font at the size the class states (\gotex@fontsizeat) AND
@@ -445,7 +445,7 @@ const AMSClassSubstrate = `
 % nothing but "pt==-=pt==-=pt==-=…" — the leftovers of eighty such assignments.
 % \f@baselineskip is deliberately NOT set here: its argument comes in several
 % shapes (12, 11\p@, {12pt}) and nothing in the corpus asks for it.
-\def\@setfontsize#1#2#3{\ifx#1\normalsize\gotex@classnormalsize{#2}\fi\@defaultunits\@tempdimb#2pt\relax\@nnil\edef\f@size{\strip@pt\@tempdimb}\gotex@fontsizeat{#2}\gotex@notefontsize{#3}\gotex@setstrutbox}
+\def\@setfontsize#1#2#3{\ifx#1\normalsize\gotex@classnormalsize{#2}\fi\gotex@setfsize{#2}\gotex@fontsizeat{#2}\gotex@notefontsize{#3}\gotex@setstrutbox}
 % \fontencoding and \fontfamily RECORD their argument, because amsart.cls:380
 % asks \try@load@fontshape for the family they named and then tests
 % \@ifundefined{U/msa/m/n}: latex.ltx:8190 defines that name only when the font

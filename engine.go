@@ -3867,6 +3867,10 @@ func (e *Engine) coerceInternalDimen() (int, bool) {
 				return e.lineWidthValue(), true
 			case m.kind == mPrim && m.name == "vsize":
 				return e.vsize, true
+			case m.kind == mPrim && m.name == "columnsep":
+				return e.columnsep, true
+			case m.kind == mPrim && m.name == "columnseprule":
+				return e.columnseprule, true
 			case m.kind == mPrim && m.name == "parindent":
 				return e.parindent, true
 			case m.kind == mPrim && m.name == "baselineskip":

@@ -63,3 +63,48 @@ func TestDimenFromNameAndFromLiteral(t *testing.T) {
 		}
 	}
 }
+
+// A size command inside an expanded argument keeps its text. latex.ltx's \large is
+// robust, so \markboth, \edef and \write never run the conversion of \f@size; here
+// \@setfontsize is a macro, and a conversion done in expandable macros
+// (\@defaultunits…\remove@to@nnil) deleted the size and left "1212" in the head
+// (2402.04711: \contentsname{\large …} printed "14.414.4").
+func TestSizeCommandInAnExpandedArgumentKeepsItsText(t *testing.T) {
+	text := fsizeText(t, `\documentclass[12pt]{book}\pagestyle{headings}\begin{document}`+
+		`\markboth{\large MARKHEAD}{\large MARKHEAD}BODY\clearpage`+
+		`\edef\x{\large EDEFTEXT}[E=\x]\end{document}`)
+	if !strings.Contains(text, "MARKHEAD") || strings.Contains(text, "1212") {
+		t.Errorf("the running head should read MARKHEAD, not the size: %q", firstN(text, 200))
+	}
+	if !strings.Contains(text, "EDEFTEXT") {
+		t.Errorf("the \\edef lost the text after \\large: %q", firstN(text, 200))
+	}
+}
+
+// \fontsize states the size as \@setfontsize does: 10bp is 10.03749, 12pt is 12.
+func TestFontsizeStatesItsSizeAsABareNumber(t *testing.T) {
+	text := fsizeText(t, `\documentclass{article}\makeatletter\begin{document}`+
+		`\fontsize{10bp}{12bp}[A=\f@size]\fontsize{12pt}{14pt}[B=\f@size]`+
+		`\fontsize{9.5}{11}[C=\f@size]\fontsize{\@xipt}{13}[D=\f@size]\end{document}`)
+	for _, want := range []string{"A=10.03749", "B=12]", "C=9.5]", "D=10.95]"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("missing %q in %q", want, firstN(text, 200))
+		}
+	}
+}
+
+// \columnsep and \columnseprule are a full <dimen> as an internal quantity: a
+// factor multiplies them, and an assignment is undone at the end of its group.
+func TestColumnsepIsAFactorAndIsGrouped(t *testing.T) {
+	text := fsizeText(t, `\documentclass{article}\makeatletter\begin{document}`+
+		`\columnsep 10pt \columnseprule 0.4pt \dimen0=0.5\columnsep \dimen1=2\columnseprule `+
+		`[A=\the\dimen0][B=\the\dimen1]`+
+		`{\advance\columnsep by 5pt [C=\the\columnsep]\columnseprule 3pt }`+
+		`[D=\the\columnsep][E=\the\columnseprule]`+
+		`{\global\advance\columnsep by 1pt }[F=\the\columnsep]\end{document}`)
+	for _, want := range []string{"A=5.0pt", "B=0.79999pt", "C=15.0pt", "D=10.0pt", "E=0.4pt", "F=11.0pt"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("missing %q in %q", want, firstN(text, 240))
+		}
+	}
+}

@@ -184,7 +184,7 @@ func (e *Engine) isInternalDimen(t tok) bool {
 	case mPrim:
 		switch m.name {
 		case "dimen", "skip", "wd", "ht", "dp", "hsize", "textwidth", "columnwidth", "linewidth", "vsize",
-			"parindent", "baselineskip", "leftskip", "rightskip", "lastskip", "dimexpr":
+			"columnsep", "columnseprule", "parindent", "baselineskip", "leftskip", "rightskip", "lastskip", "dimexpr":
 			return true
 		}
 		// The glyph-metric primitives are internal dimensions too: lmcs.cls writes

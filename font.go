@@ -6,6 +6,7 @@ package engine
 import (
 	"math"
 	"strings"
+	"unicode"
 
 	"github.com/go-opentype/opentype"
 )
@@ -728,6 +729,31 @@ func (e *Engine) doClassNormalsize() {
 			e.setClassBasePt(v)
 		}
 	}
+}
+
+// doSetFSize implements \gotex@setfsize{size}: \f@size as latex.ltx:11033-11034
+// (\set@fontsize) leaves it, the size in points as a bare number whatever unit the
+// class wrote — 10bp is 10.03749 — so IEEEtran.cls:1043's \f@size pt reads it. It
+// is one unexpandable primitive, not the \@defaultunits\@tempdimb…\strip@pt
+// sequence latex.ltx runs, because that sequence is expandable here and a size
+// command inside a \markboth or an \edef (LaTeX's are robust) would have its
+// size deleted by \remove@to@nnil. A size that is not a dimension is kept as
+// written, as before.
+func (e *Engine) doSetFSize() {
+	raw := e.expandList(e.grabUndelimited())
+	body := raw
+	arg := trimSpaces(e.toksToString(raw))
+	if v, ok := parsePtArg(arg); ok {
+		// tex.web §458: a decimal in points is rounded (round_decimals), a physical
+		// unit's product is truncated (xn_over_d): 10bp is 657817sp, not 657818.
+		sp := math.Round(v * unity)
+		if physical := strings.IndexFunc(arg, unicode.IsLetter) >= 0 && !strings.HasSuffix(arg, "pt"); physical {
+			sp = math.Floor(v*unity + 1e-6)
+		}
+		s := strings.TrimSuffix(formatPt(int(sp)), "pt")
+		body = stringToToks(strings.TrimSuffix(s, ".0"))
+	}
+	e.define("f@size", &meaning{kind: mMacro, body: body}, false)
 }
 
 // scanPtArg reads one brace group, expands it and reads a point value from it.
