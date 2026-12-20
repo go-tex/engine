@@ -315,6 +315,11 @@ type Engine struct {
 	// \listoffigures / \listoftables — LaTeX's .toc/.lof/.lot two-pass mechanism.
 	tocEntries []tocEntry // recorded during the current run
 	tocSource  []tocEntry // entries carried from the aux pass, rendered by \tableofcontents
+	// tocShort is the [Short] title of the sectioning command being run, waiting for
+	// the \@tocentry that records its heading (toc.go, \gotex@tocshort).
+	tocShort *tocEntry
+	// tocLongOnly: the class lists the LONG title and ignores [Short] (revtex4-2).
+	tocLongOnly bool
 
 	// index (see index.go): \makeindex enables collection, \index records entries
 	// (carried from the aux pass into the render pass exactly like tocEntries),

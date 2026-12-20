@@ -56,6 +56,10 @@ func (e *Engine) doTOCEntry() {
 	level, _ := strconv.Atoi(trimSpaces(e.readBraceGroupString()))
 	number := e.readBraceGroupString()
 	title, plain := e.readTitleGroupBoth()
+	if kind == "toc" && e.tocShort != nil {
+		title, plain = e.tocShort.title, e.tocShort.plainTitle
+		e.tocShort = nil
+	}
 	e.tocEntries = append(e.tocEntries, tocEntry{
 		kind:       kind,
 		level:      level,
@@ -64,6 +68,18 @@ func (e *Engine) doTOCEntry() {
 		plainTitle: plain,
 		marker:     len(e.mvl),
 	})
+}
+
+// doTOCShort implements \gotex@tocshort{Short}: the optional argument of the base
+// \section/\subsection (latex.go, \gotex@secopt) is what the contents list and the
+// bookmark show, while the mandatory one is what is typeset. The next toc \@tocentry
+// takes it in place of its own title, and \gotex@tocshortclear drops one a heading
+// that records nothing left behind.
+func (e *Engine) doTOCShort() {
+	title, plain := e.readTitleGroupBoth()
+	if !e.tocLongOnly {
+		e.tocShort = &tocEntry{title: title, plainTitle: plain}
+	}
 }
 
 // tocAddLevels are the only names \addcontentsline records, and the levels they
