@@ -31,7 +31,14 @@ func (e *Engine) doMinipage() {
 
 	// \noindent prefix: like \parbox, the body's first paragraph has no \parindent
 	// box (which would overflow a narrow box and defeat line breaking).
-	content := append([]tok{csTok("noindent")}, body...)
+	//
+	// The body runs in a group of its own, its last paragraph ended inside it:
+	// latex.ltx:11855 opens the box with \vbox\bgroup, so \centering, \raggedright,
+	// \parindent, \parskip, \leftskip... set inside the minipage end with it.
+	// Without the group they outlived it, and the paragraph holding the minipage
+	// and every one after it were set centred.
+	content := append([]tok{csTok("noindent"), csTok("begingroup")}, body...)
+	content = append(content, csTok("par"), csTok("endgroup"))
 
 	// A minipage is the one place where \textwidth legitimately stops being the page
 	// measure. latex.ltx:11855-11861, \@iiiminipage:
