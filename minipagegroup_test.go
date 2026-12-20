@@ -86,3 +86,82 @@ LL after figure
 		t.Errorf("FF2 is %.3fpt under FF, pdflatex 11.955 (\\parskip leaked out of the minipage)", d)
 	}
 }
+
+// \begin{wrapfigure}{r}{w} opened its box with \parbox{w}\bgroup: a \parbox takes one
+// token for its text, so the box held a lone \bgroup. Once the box body runs in a
+// group of its own, that \bgroup opened a group the closing \endgroup then closed,
+// and everything after the figure ran inside a group that never ended: on a corpus
+// paper every \cite after the figure printed its key (`[][]key`). pdflatex prints
+// the number whatever precedes the figure.
+func TestWrapfigureLeavesNoGroupOpen(t *testing.T) {
+	src := `\documentclass{article}\pagestyle{empty}\usepackage{wrapfig}
+\begin{document}
+\begin{thebibliography}{9}\bibitem{k} Someone.\end{thebibliography}
+Some text
+\begin{wrapfigure}{r}{0.3\textwidth}\centering FIG\end{wrapfigure}
+more text cited \cite{k}.
+\end{document}`
+	pages, err := CompileToSVGPages([]byte(src), Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]bool{}
+	for _, w := range svgWords(t, pages[0]) {
+		got[w.text] = true
+	}
+	if !got["[1]."] && !got["[1]"] {
+		t.Errorf("\\cite after a wrapfigure did not resolve to [1]: words %v", got)
+	}
+}
+
+// \@parboxrestore (latex.ltx:14647-14663, called by \parbox and \@iiiminipage) resets
+// \parindent, \parskip, \leftskip, \rightskip, \everypar and sets \linewidth\hsize: the
+// outer paragraph parameters do not reach the box's text.
+//
+// pdflatex (article, \pagestyle{empty}, then \parindent=20pt \parskip=5pt
+// \leftskip=10pt \rightskip=7pt) on `\noindent\parbox{100pt}{PA one\par PA two\par
+// \hspace*{\linewidth}PZ}` and the same text in a minipage gives (pdftotext xMin, yMin):
+//
+//	PA 143.731 124.696   PA(2) 143.731 136.651   PZ 243.357 148.606
+//	MA 143.731 161.392   MA(2) 143.731 173.347   MZ 243.357 185.302
+func TestParboxRestoreResetsTheParagraphParameters(t *testing.T) {
+	src := `\documentclass{article}\pagestyle{empty}
+\begin{document}
+\parindent=20pt \parskip=5pt \leftskip=10pt \rightskip=7pt
+\noindent\parbox{100pt}{PA one\par PA two\par\hspace*{\linewidth}PZ}
+
+\noindent\begin{minipage}{100pt}MA one\par MA two\par\hspace*{\linewidth}MZ\end{minipage}
+\end{document}`
+	pages, err := CompileToSVGPages([]byte(src), Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var pa, ma []svgWord
+	var pz, mz svgWord
+	for _, w := range svgWords(t, pages[0]) {
+		switch w.text {
+		case "PA":
+			pa = append(pa, w)
+		case "MA":
+			ma = append(ma, w)
+		case "PZ":
+			pz = w
+		case "MZ":
+			mz = w
+		}
+	}
+	if len(pa) != 2 || len(ma) != 2 {
+		t.Fatalf("PA x%d, MA x%d, want 2 each", len(pa), len(ma))
+	}
+	near := func(what string, got, want float64) {
+		if math.Abs(got-want) > 1.3 {
+			t.Errorf("%s = %.3f, pdflatex %.3f", what, got, want)
+		}
+	}
+	near("PA(2).x", pa[1].x, 143.731)
+	near("PA(2) - PA", pa[1].y-pa[0].y, 11.955)
+	near("PZ.x", pz.x, 243.357)
+	near("MA(2).x", ma[1].x, 143.731)
+	near("MA(2) - MA", ma[1].y-ma[0].y, 11.955)
+	near("MZ.x", mz.x, 243.357)
+}

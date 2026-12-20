@@ -25,7 +25,7 @@ func (e *Engine) doParbox() *boxNode {
 	// The body runs in a group of its own, its last paragraph ended inside it
 	// (latex.ltx \@iiiparbox opens the box with \vbox\bgroup): \centering,
 	// \raggedright, \parskip... set inside the \parbox end with it.
-	content := append([]tok{csTok("noindent"), csTok("begingroup")}, e.grabUndelimited()...)
+	content := append([]tok{csTok("noindent"), csTok("begingroup"), csTok("gotex@parboxreset")}, e.grabUndelimited()...)
 	content = append(content, csTok("par"), csTok("endgroup"))
 
 	savedHsize := e.hsize

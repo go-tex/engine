@@ -37,7 +37,7 @@ func (e *Engine) doMinipage() {
 	// \parindent, \parskip, \leftskip... set inside the minipage end with it.
 	// Without the group they outlived it, and the paragraph holding the minipage
 	// and every one after it were set centred.
-	content := append([]tok{csTok("noindent"), csTok("begingroup")}, body...)
+	content := append([]tok{csTok("noindent"), csTok("begingroup"), csTok("gotex@parboxreset")}, body...)
 	content = append(content, csTok("par"), csTok("endgroup"))
 
 	// A minipage is the one place where \textwidth legitimately stops being the page
