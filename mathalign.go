@@ -61,7 +61,7 @@ func eqnarrayCols(j int) byte {
 // shared set of column widths so the alignment points coincide across rows.
 func (e *Engine) doAlignEnv(name string, numbered bool, colAlign alignColumn) {
 	rows := e.collectAlignBody(name)
-	e.endParagraph()
+	e.endParagraphAtDisplay()
 
 	type builtRow struct {
 		cells    []mathNode
@@ -230,7 +230,7 @@ func (e *Engine) doAlignEnv(name string, numbered bool, colAlign alignColumn) {
 // placed when numbered.
 func (e *Engine) doMultline(name string, numbered bool) {
 	rows := e.collectAlignBody(name)
-	e.endParagraph()
+	e.endParagraphAtDisplay()
 
 	// Flatten to one cell per row (multline has no &); render each as display math.
 	var lines []mathNode

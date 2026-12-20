@@ -45,7 +45,7 @@ func (e *Engine) doEquationBody() {
 		e.recordRefMeta(k) // keep the typed-reference metadata (\autoref/\cref)
 	}
 
-	e.endParagraph()
+	e.endParagraphAtDisplay()
 	fil := glueNode{spec: glueSpec{stretch: unity, stretchOrder: 1}}
 	row := []node{fil, m, fil}
 	if box := e.eqNumberBox(meta, number); box != nil {
@@ -75,7 +75,7 @@ func (e *Engine) doEquationStar(name string) {
 			e.recordRefMeta(k)
 		}
 	}
-	e.endParagraph()
+	e.endParagraphAtDisplay()
 	fil := glueNode{spec: glueSpec{stretch: unity, stretchOrder: 1}}
 	row := []node{fil, m, fil}
 	if box := e.eqNumberBox(meta, ""); box != nil { // only a \tag prints for a starred env

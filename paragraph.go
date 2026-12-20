@@ -15,6 +15,15 @@ package engine
 // rule).
 var ignoreDepth = ptToSP(-1000)
 
+// endParagraphAtDisplay ends a paragraph that a display interrupts: tex.web §1145
+// calls line_break(display_widow_penalty), so its last line before the display is
+// charged \displaywidowpenalty, not \widowpenalty (§890 final_widow_penalty).
+func (e *Engine) endParagraphAtDisplay() {
+	e.atDisplay = true
+	defer func() { e.atDisplay = false }()
+	e.endParagraph()
+}
+
 // endParagraph finishes the current paragraph: it appends \parfillskip and a
 // forced break, runs the line breaker, and contributes the packed lines to the
 // main vertical list. A no-op when no paragraph is in progress.
@@ -206,8 +215,8 @@ func (e *Engine) layoutSegment(hlist []node) {
 // before the final line"), and the two call sites choose it — :21181 passes
 // widow_penalty for an ordinary paragraph, :21764 passes display_widow_penalty
 // for one that ends at a display. This engine breaks paragraphs in one place and
-// does not yet distinguish the display case, so \widowpenalty is used and
-// \displaywidowpenalty stays unread; that is a known narrowing, not an oversight.
+// takes the display case from e.atDisplay, set by endParagraphAtDisplay at the
+// five display call sites (equation.go twice, math.go, mathalign.go twice).
 func (e *Engine) appendInterlinePenalty(i int, lines []Line, list []node, ln Line) {
 	if i+1 >= len(lines) { // cur_line+1 = best_line: the final line
 		return
@@ -217,7 +226,11 @@ func (e *Engine) appendInterlinePenalty(i int, lines []Line, list []node, ln Lin
 		pen += e.namedInt("clubpenalty")
 	}
 	if i+2 == len(lines) {
-		pen += e.namedInt("widowpenalty")
+		if e.atDisplay {
+			pen += e.namedInt("displaywidowpenalty")
+		} else {
+			pen += e.namedInt("widowpenalty")
+		}
 	}
 	// disc_break: this line ended AT a discretionary, which is the same test the
 	// hyphen-appending code above makes on list[ln.End].
