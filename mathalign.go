@@ -16,7 +16,10 @@ package engine
 // pairs) sharing one set of column widths so every row lines up. gather has a single
 // centred column.
 
-import "strings"
+import (
+	"strings"
+	"unicode"
+)
 
 // alignRow is one line of an align/gather body: its & -separated cells (already
 // reconstructed to math source strings), whether \nonumber suppressed its number,
@@ -382,6 +385,22 @@ func (e *Engine) collectAlignBody(name string) []alignRow {
 			if n := e.readBraceName(); n == name {
 				endRow()
 				e.endEnvGroup() // this \end was read here, so \end's \endgroup will not run
+				return rows
+			} else if cur, _ := e.currentEnvir(); cur == n {
+				// The environment the document opened is a wrapper around this
+				// primitive (\newenvironment{talign*}{\csname align*\endcsname}{...}):
+				// its \end closes the body. Put it back so the wrapper's own end code
+				// and \endgroup run, and leave the \begin group to it.
+				endRow()
+				ts := []tok{csTok("end"), chTok('{', catBegin)}
+				for _, r := range n {
+					c := catLetter
+					if !unicode.IsLetter(r) {
+						c = catOther
+					}
+					ts = append(ts, chTok(r, c))
+				}
+				e.push(append(ts, chTok('}', catEnd)))
 				return rows
 			} else {
 				// Somebody else's \end. Consumed and dropped, as it used to be, it left
