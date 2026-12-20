@@ -82,4 +82,13 @@ func isRevtexClass(name string) bool {
 }
 
 // loadRevtexEmulation injects the revtex title-block emulation.
-func (e *Engine) loadRevtexEmulation() error { return e.LoadFormat(RevtexAuthorBlock) }
+func (e *Engine) loadRevtexEmulation() error {
+	if err := e.LoadFormat(RevtexAuthorBlock); err != nil {
+		return err
+	}
+	// revtex4-2.cls lists the LONG title: measured against pdflatex, its .toc holds
+	// "\contentsline {section}{\numberline {I}Long title}" for \section[Short]{Long
+	// title}, where every other class lists Short. So the [Short] is read and not used.
+	e.tocLongOnly = true
+	return nil
+}
