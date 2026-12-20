@@ -491,8 +491,8 @@ const LaTeX2eClassLead = `
 % to 491 pages). They are put back after \end@float.
 \newdimen\gotex@wfhsize\newdimen\gotex@wflw
 \def\gotex@wrapB#1[#2]#3{\@float{#1}\global\gotex@wfhsize\hsize\global\gotex@wflw\linewidth
-  \setbox\gotex@wfbox\vbox\bgroup\linewidth\linewidth\hsize#3\relax
-  \ifdim\hsize>\z@\gotex@wfrestore\else\global\gotex@wfhboxtrue
+  \setbox\gotex@wfbox\vbox\bgroup\setlength\hsize{#3}
+  \ifdim\hsize>\z@\gotex@wfrestore\else\linewidth\gotex@wflw\global\gotex@wfhboxtrue
   \setbox\z@\hbox\bgroup\global\let\gotex@wfcap\caption\let\caption\gotex@wfcaption
   \ignorespaces\fi}
 \def\gotex@wfcaption{\relax\ifdim\hsize>\z@\else\ifgotex@wfhbox

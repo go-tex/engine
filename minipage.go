@@ -70,10 +70,10 @@ func (e *Engine) doMinipage() {
 // all three are restored afterwards. The subfigure environment is a minipage too
 // (subcaption.sty and subfig build it on \minipage) and shares this one definition.
 func (e *Engine) typesetMinipageVbox(content []tok, width int) *boxNode {
-	savedHsize, savedTW, savedOne := e.hsize, e.textWidth, e.oneColHsize
-	e.hsize, e.textWidth, e.oneColHsize = width, width, 0
+	savedHsize, savedTW, savedOne, savedLW := e.hsize, e.textWidth, e.oneColHsize, e.lineWidth
+	e.hsize, e.textWidth, e.oneColHsize, e.lineWidth = width, width, 0, width
 	vbox := e.typesetGroupToVbox(content) // breaks the paragraphs to e.hsize == width
-	e.hsize, e.textWidth, e.oneColHsize = savedHsize, savedTW, savedOne
+	e.hsize, e.textWidth, e.oneColHsize, e.lineWidth = savedHsize, savedTW, savedOne, savedLW
 	return vbox
 }
 
