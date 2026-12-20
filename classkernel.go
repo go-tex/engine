@@ -753,7 +753,27 @@ const LaTeX2eClassKernel = `
    \fi\protect#1%
 }
 \def\CheckCommand{\@star@or@long\newcommand}
-\def\MakeRobust#1{}
+% \MakeRobust\cs (latex.ltx 2020 and later): what \DeclareRobustCommand does to a
+% command that is already defined, without redefining it. The old meaning moves to
+% \cs<space> and \cs becomes \protect\cs<space>. A command that already has a
+% \cs<space> is robust and is left alone.
+\def\MakeRobust#1{%
+   \expandafter\ifx\csname\expandafter\@gobble\string#1 \endcsname\relax
+      \edef\reserved@a{\string#1}%
+      \def\reserved@b{#1}%
+      \edef\reserved@b{\expandafter\strip@prefix\meaning\reserved@b}%
+      \expandafter\let\csname\expandafter\@gobble\string#1 \endcsname#1%
+      \edef#1{%
+         \ifx\reserved@a\reserved@b
+            \noexpand\x@protect
+            \noexpand#1%
+         \fi
+         \noexpand\protect
+         \expandafter\noexpand\csname
+            \expandafter\@gobble\string#1 \endcsname
+      }%
+   \fi
+}
 % \NeedsTeXFormat{fmt}[date] / \ProvidesFile/\ProvidesClass/\ProvidesPackage
 % {name}[date]: eat the required group then, only when a '[' actually follows,
 % the optional [date]. \@gobbleoptonly (\def\@gobbleoptonly[#1]{}) comes from the
@@ -882,7 +902,8 @@ const LaTeX2eClassKernel = `
 % \numberline{N} is how a class hands the entry's NUMBER inside its title text.
 % It expands to the number followed by a marker the recorder splits on, so the
 % number lands in its own box instead of running into the title.
-\def\numberline#1{#1\gotex@numberlineend}% \addtocontents{ext}{text} puts \@writefile{ext}{text} in the .aux, written as
+\def\numberline#1{#1\gotex@numberlineend}
+% \addtocontents{ext}{text} puts \@writefile{ext}{text} in the .aux, written as
 % \protected@write writes it (latex.ltx:12889-12892, :6749-6758). The engine's own
 % contents, figure and table lists do not come from there, and both readings of the
 % .aux leave such a line alone unless a package opened \tf@ext (kernelhelpers.go):

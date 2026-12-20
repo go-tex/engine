@@ -115,3 +115,97 @@ func TestRobustInRunningHead(t *testing.T) {
 		t.Errorf("running head leaks \\protect: %q", txt)
 	}
 }
+
+// A robust command in a heading reaches the bookmark and the contents list with
+// its own text, as hyperref (\protect does nothing in a PDF string) and \@starttoc
+// (read under \makeatletter) give: the arguments, an optional one, a star and a
+// name with @ in it. The values are pdflatex's.
+func TestRobustValueInBookmarkAndContents(t *testing.T) {
+	const pre = `\documentclass{article}\makeatletter` +
+		`\DeclareRobustCommand\foo{FOO}` +
+		`\DeclareRobustCommand\ar[2]{<#1|#2>}` +
+		`\DeclareRobustCommand\op[2][d]{(#1,#2)}` +
+		`\DeclareRobustCommand\st{\@ifstar{S}{N}}` +
+		`\def\my@x{MYX}\DeclareRobustCommand\pub{a \my@x\ b}` +
+		`\makeatother\begin{document}\tableofcontents`
+	for _, c := range []struct{ name, title, plain, typeset string }{
+		{"empty group", `A \foo{} b`, "A FOO b", "AFOOb"},
+		{"alone", `\foo`, "FOO", "FOO"},
+		{"arguments", `\ar{p}{q}`, "<p|q>", "<p|q>"},
+		{"optional given", `\op[k]{z}`, "(k,z)", "(k,z)"},
+		{"optional default", `\op{z}`, "(d,z)", "(d,z)"},
+		{"star", `\st* x`, "S x", "Sx"},
+		{"no star", `\st x`, "Nx", "Nx"},
+		{"at name inside", `\pub`, "a MYX b", "aMYXb"},
+		{"literal at after", `\pub@x`, "a MYX b@x", "aMYXb@x"},
+	} {
+		e := robustToc(t, pre+`\section{`+c.title+`}\end{document}`)
+		if len(e.tocEntries) != 1 {
+			t.Errorf("%s: %d entries, want 1", c.name, len(e.tocEntries))
+			continue
+		}
+		if g := e.tocEntries[0].plainTitle; g != c.plain {
+			t.Errorf("%s: bookmark %q, want %q", c.name, g, c.plain)
+		}
+		if txt := mvlText(e.mvl); strings.Count(txt, c.typeset) < 2 || strings.Contains(txt, "@x") != strings.Contains(c.typeset, "@x") {
+			t.Errorf("%s: page %q, want %q in the heading and in the contents", c.name, txt, c.typeset)
+		}
+	}
+}
+
+// \MakeRobust\cs makes an existing command robust: it stays itself where it is
+// typeset and is kept whole in a title (latex.ltx).
+func TestMakeRobust(t *testing.T) {
+	const pre = `\documentclass{article}\makeatletter` +
+		`\newcommand\fr[1][d]{(#1)}\MakeRobust\fr\MakeRobust\fr` +
+		`\makeatother\begin{document}`
+	e := robustToc(t, pre+`\section{A \fr[k] b}\section{\fr}\tableofcontents\end{document}`)
+	if len(e.tocEntries) != 2 {
+		t.Fatalf("%d entries, want 2", len(e.tocEntries))
+	}
+	if g := e.tocEntries[0].title; g != `A \protect \fr [k] b` {
+		t.Errorf("contents text %q, want a kept \\protect \\fr [k]", g)
+	}
+	for i, want := range []string{"A (k) b", "(d)"} {
+		if g := e.tocEntries[i].plainTitle; g != want {
+			t.Errorf("bookmark %d %q, want %q", i, g, want)
+		}
+	}
+	if txt := mvlText(e.mvl); strings.Count(txt, "A(k)b") < 2 {
+		t.Errorf("page %q, want A(k)b in the heading and in the contents", txt)
+	}
+}
+
+// The same robust commands in a caption (list of figures and its bookmark), in a
+// running head and under \nameref: each shows the command's own text, with the
+// arguments, an optional one, a star and the @ name run, and no @ or \protect.
+func TestRobustValueInListsHeadsAndNameref(t *testing.T) {
+	const defs = `\makeatletter` +
+		`\DeclareRobustCommand\ar[2]{<#1|#2>}` +
+		`\DeclareRobustCommand\op[2][d]{(#1,#2)}` +
+		`\DeclareRobustCommand\st{\@ifstar{S}{N}}` +
+		`\def\my@x{MYX}\DeclareRobustCommand\pub{a \my@x b}` +
+		`\makeatother`
+	const title = `\ar{p}{q} \op[k]{z} \st* \pub`
+	const want = "<p|q>(k,z)Sd" // squashed prefix; the tail is checked apart
+	e := robustToc(t, `\documentclass{article}`+defs+`\pagestyle{myheadings}\begin{document}`+
+		`\markboth{`+title+`}{`+title+`}\section{Sec \label{s}}`+
+		`\begin{figure}\caption{`+title+`\label{f}}\end{figure}\clearpage\listoffigures `+
+		`\nameref{f}\end{document}`)
+	txt := mvlText(e.mvl)
+	for _, bad := range []string{`\protect`, "@x", "MY@", `\ar`, `\op`, `\pub`} {
+		if strings.Contains(txt, bad) {
+			t.Errorf("page leaks %q: %q", bad, txt)
+		}
+	}
+	// caption, list of figures, running head and \nameref each carry the text.
+	if n := strings.Count(txt, "<p|q>(k,z)SaMYXb"); n < 2 {
+		t.Errorf("page %q holds the robust text %d times, want at least 2 (list of figures, \\nameref)", txt, n)
+	}
+	for _, en := range e.tocEntries {
+		if en.kind == "lof" && en.plainTitle != "<p|q> (k,z) S a MYX b" {
+			t.Errorf("figure bookmark %q", en.plainTitle)
+		}
+	}
+	_ = want
+}

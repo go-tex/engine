@@ -28,11 +28,26 @@ func (e *Engine) expandMoving(toks []tok) []tok {
 		}
 		kept = append(kept, t)
 	}
+	return e.expandUnderProtect(kept, "@unexpandable@protect")
+}
+
+// expandForBookmark expands the \protect\cs<space> a moving title still holds, as
+// hyperref's \pdfstringdef does: \protect does nothing in a PDF string, so the
+// robust command's own \cs<space> runs and its text is what the outline shows.
+func (e *Engine) expandForBookmark(toks []tok) []tok {
+	return e.expandUnderProtect(toks, "@typeset@protect")
+}
+
+// expandUnderProtect expands toks with \protect let to the named meaning.
+func (e *Engine) expandUnderProtect(toks []tok, as string) []tok {
 	saved, had := e.eq["protect"]
-	if m := e.eq["@unexpandable@protect"]; m != nil {
+	if m := e.eq[as]; m != nil {
 		e.eq["protect"] = m
 	}
-	out := e.expandList(kept)
+	savedLook := e.lookaheadExpands
+	e.lookaheadExpands = as == "@typeset@protect"
+	out := e.expandList(toks)
+	e.lookaheadExpands = savedLook
 	if had {
 		e.eq["protect"] = saved
 	} else {

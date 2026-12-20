@@ -1804,6 +1804,15 @@ func (e *Engine) expandList(ts []tok) []tok {
 		if !ok || (t.cs_ && t.cs == sentinel.cs) {
 			break
 		}
+		if e.lookaheadExpands && t.cs_ && !t.noexp {
+			// \@ifstar and \@ifnextchar only choose between two branches by the next
+			// token: they are expandable in TeX, and the body of a robust command run
+			// where \protect does nothing needs them to be (robust.go).
+			if m := e.eq[t.cs]; m != nil && m.kind == mPrim && (m.name == "@ifstar" || m.name == "@ifnextchar") {
+				m.prim(e)
+				continue
+			}
+		}
 		out = append(out, t)
 		// Checked INSIDE the loop: after it, the list is already built and the
 		// memory already spent — the point of the ceiling is that it is never

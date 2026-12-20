@@ -167,7 +167,7 @@ func (e *Engine) readTitleGroupBoth() (detok, plain string) {
 	// Twice: a \label written in the title is dropped before expansion; one that a
 	// macro brings in (\ml{} = \label{a}) only shows up after it, as \gotex@rawlabel.
 	toks := dropLabels(e.expandMoving(dropLabels(e.grabGroup())))
-	return titleToString(toks), e.tokensToPlainText(toks)
+	return titleToString(toks), e.tokensToPlainText(e.expandForBookmark(toks))
 }
 
 // titleToString is toksToString for a title that is retokenised later: an engine
@@ -189,7 +189,7 @@ func titleToString(ts []tok) string {
 			b.WriteString("\\csname " + t.cs + "\\endcsname ")
 		case t.cs_:
 			b.WriteString("\\" + t.cs)
-			if isWord(t.cs) {
+			if isWord(strings.ReplaceAll(t.cs, "@", "")) {
 				b.WriteByte(' ')
 			}
 		case t.cat == catParam:
@@ -669,10 +669,20 @@ func (b *tocTokens) text(s string) {
 			continue
 		}
 		j := i + 1
-		if b.e.catOf(rs[j]) == catLetter {
-			for j < len(rs) && b.e.catOf(rs[j]) == catLetter {
-				j++
+		// @ is a letter here whatever the live catcode: the entry is read as
+		// \@starttoc reads a .toc, under \makeatletter (latex.ltx), and a robust command
+		// of a package (\my@x) is written into the title by name. A run of @ alone is
+		// the control symbol \@ (the sentence-space command).
+		k := j
+		hasLetter := false
+		for k < len(rs) && (rs[k] == '@' || b.e.catOf(rs[k]) == catLetter) {
+			if rs[k] != '@' {
+				hasLetter = true
 			}
+			k++
+		}
+		if hasLetter {
+			j = k
 			b.cs(string(rs[i+1 : j]))
 			for j < len(rs) && rs[j] == ' ' { // a control word eats its trailing spaces
 				j++
