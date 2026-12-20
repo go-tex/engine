@@ -465,22 +465,12 @@ const LaTeX2eClassLead = `
 % The width is honoured through a \parbox rather than ignored, because a wrapfigure is
 % narrow by construction (0.3-0.5\textwidth is the norm) and a full-width float would
 % make every one of them cost more vertical space than the real one does.
-\def\wrapfigure{\@ifnextbracket\gotex@wrapfloatopt\gotex@wrapfloat}
-\def\wraptable{\@ifnextbracket\gotex@wraptabopt\gotex@wraptab}
+% \wrapfigure and \wraptable are Go primitives (wrapfig.go): the box sets \hsize and
+% nothing else, and a width of 0pt is the box's natural width.
 % What \@arrayparboxrestore (latex.ltx:14647) resets that matters to the text of a
 % \parbox or a minipage; run inside the box's group, by doParbox and doMinipage.
 \def\gotex@parboxreset{\parindent\z@\parskip\z@skip\leftskip\z@skip
   \rightskip\z@skip\parfillskip 0pt plus 1fil\relax\everypar{}}
-% The box is a minipage, not \parbox{#3}\bgroup: a \parbox takes ONE token, \bgroup, as
-% its text, so the box was empty and the body ran outside it; and once \parbox wraps
-% its text in a group of its own (\begingroup … \par \endgroup), that \bgroup opened a
-% group the \endgroup then closed, leaving the document inside one.
-\def\gotex@wrapfloatopt[#1]#2#3{\@float{figure}\begin{minipage}{#3}}
-\def\gotex@wrapfloat#1#2{\@float{figure}\begin{minipage}{#2}}
-\def\gotex@wraptabopt[#1]#2#3{\@float{table}\begin{minipage}{#3}}
-\def\gotex@wraptab#1#2{\@float{table}\begin{minipage}{#2}}
-\def\endwrapfigure{\end{minipage}\end@float}
-\def\endwraptable{\end{minipage}\end@float}
 % \usecounter makes a \list NUMBERED (ltlists.dtx:1083): its items step #1 through
 % \refstepcounter (see \gotex@listitem). It was a no-op, so thebibliography's
 % \usecounter{enumiv} numbered nothing and \bibitem kept its own counter beside it.

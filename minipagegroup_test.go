@@ -191,3 +191,47 @@ func TestParboxInAListKeepsItsParagraphsAligned(t *testing.T) {
 		t.Errorf("%d LA/LB words, want 4", n)
 	}
 }
+
+// wrapfig.sty sets only \hsize for the box (\WF@rapt: \setlength\hsize{#2}, then
+// \@parboxrestore): \textwidth and \columnwidth stay the page's. A minipage would set
+// them to the box width, so every \includegraphics[width=0.38\textwidth] inside a
+// wrapfigure came out 2.5 times too small. A width of 0pt is the natural width of what
+// precedes \caption (\wf@caption: \hsize\wd0), not a zero-width box.
+//
+// pdflatex (article, \pagestyle{empty}, wrapfig): \hbox to 0.5\textwidth{AAA\hfill BBB}
+// in a wrapfigure of 100pt puts BBB 150.684pt right of AAA, the same box in a wraptable
+// gives DDD 149.027pt right of CCC (\textwidth is 345pt: the hbox is 172.5pt wide); and
+// in {r}{0pt} the caption of a 50pt box wraps at 50pt (alpha beta / gamma / delta ep-).
+func TestWrapfloatKeepsTheTextWidthAndTakesTheNaturalWidth(t *testing.T) {
+	src := `\documentclass{article}\pagestyle{empty}\usepackage{wrapfig}
+\begin{document}
+Lead text.
+\begin{wrapfigure}{r}{100pt}\noindent\hbox to 0.5\textwidth{AAA\hfill BBB}\end{wrapfigure}
+\par\bigskip\noindent
+\begin{wraptable}{r}{100pt}\noindent\hbox to 0.5\textwidth{CCC\hfill DDD}\end{wraptable}
+\par\bigskip\noindent
+\begin{wrapfigure}{r}{0pt}\centering\hbox to 50pt{EEE\hfill}\caption{alpha beta gamma delta epsilon zeta}\end{wrapfigure}
+\end{document}`
+	pages, err := CompileToSVGPages([]byte(src), Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]svgWord{}
+	for _, w := range svgWords(t, pages[0]) {
+		if _, dup := got[w.text]; !dup {
+			got[w.text] = w
+		}
+	}
+	for _, c := range []struct {
+		a, b string
+		d    float64
+	}{{"AAA", "BBB", 150.684}, {"CCC", "DDD", 149.027}} {
+		if math.Abs((got[c.b].x-got[c.a].x)-c.d) > 1.3 {
+			t.Errorf("%s-%s = %.3f, pdflatex %.3f (\\textwidth must stay the page's inside a wrap float)", c.b, c.a, got[c.b].x-got[c.a].x, c.d)
+		}
+	}
+	if got["alpha"].y != got["beta"].y || got["gamma"].y <= got["alpha"].y {
+		t.Errorf("caption of a {0pt} wrapfigure: alpha y=%.3f beta y=%.3f gamma y=%.3f; pdflatex wraps at the 50pt natural width (alpha beta / gamma)",
+			got["alpha"].y, got["beta"].y, got["gamma"].y)
+	}
+}
