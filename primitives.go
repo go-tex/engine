@@ -2881,7 +2881,14 @@ func (e *Engine) loadStomach() {
 				b.WriteRune(t.ch)
 			}
 		}
-		e.place(discNode{penalty: e.hyphenPenalty(), pre: b.String()})
+		d := discNode{penalty: e.hyphenPenalty(), pre: b.String()}
+		if e.curFont != nil {
+			for _, r := range d.pre {
+				w, _, _ := e.curFont.charDimsSP(r)
+				d.preWidth += w
+			}
+		}
+		e.place(d)
 		if len(nobreak) > 0 {
 			e.push(nobreak) // typeset by the ordinary path, not rebuilt here
 		}

@@ -748,13 +748,11 @@ func toItems(list []node) []Item {
 			items[i] = Penalty(0, float64(c.penalty), false)
 		case discNode:
 			// A flagged (hyphen) break; consecutive flagged breaks are demerited. The
-			// width is 0: the hyphen glyph is real material only on the line that
-			// breaks here (layoutSegment appends it), and the linebreak library folds
-			// a penalty's width into the running line total even when the break is NOT
-			// taken there — so a non-zero width here would inflate every line holding
-			// an unbroken hyphenation point. A corpus A/B (see the PR) confirmed 0 is
-			// the faithful choice on the current library.
-			items[i] = Penalty(0, float64(c.penalty), true)
+			// width is the pre-break material's (tex.web §840-842, §869-870: try_break
+			// adds disc_width to the line that breaks here, and only to that line);
+			// linebreak v1.13.0 does exactly that. The hyphens of the engine's own
+			// Liang pass still carry 0 (see hyphenation.go).
+			items[i] = Penalty(spToPt(c.preWidth), float64(c.penalty), true)
 
 		case ruleNode:
 			items[i] = Box(spToPt(c.width))

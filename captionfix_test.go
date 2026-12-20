@@ -15,18 +15,40 @@ func TestDiscretionaryHyphenIsPrinted(t *testing.T) {
 		{"hyphenchar -1", `\hyphenchar\font=-1 `},
 	} {
 		e, err := compile([]byte(`\documentclass{article}\begin{document}`+tc.body+
-			`\parbox{1.5cm}{xxxxx super\-califragi\-listic}\end{document}`), Options{})
+			`\parbox{1.5cm}{\sloppy xxxxx super\-califragi\-listic}\end{document}`), Options{})
 		if err != nil {
 			t.Errorf("%s: %v", tc.name, err)
 			continue
 		}
-		got := mvlText(e.mvl)
-		// The engine gives the printed hyphen no width in the breaker, so it keeps
-		// "califragilistic" on one line where pdflatex also breaks it at its second \-.
-		if !strings.Contains(got, "super-") {
-			t.Errorf("%s: page text %q, want the hyphen of super- printed", tc.name, got)
+		got := strings.Join(lineTexts(e.mvl), "|")
+		if want := "xxxxx|super-|califragi-|listic"; got != want {
+			t.Errorf("%s: lines %q, want %q", tc.name, got, want)
 		}
 	}
+}
+
+// lineTexts returns the characters of each innermost box that holds characters
+// directly: the lines of a paragraph.
+func lineTexts(nodes []node) []string {
+	var out []string
+	for _, n := range nodes {
+		b, ok := n.(*boxNode)
+		if !ok {
+			continue
+		}
+		var s []rune
+		for _, m := range b.list {
+			if c, isChar := m.(charNode); isChar {
+				s = append(s, c.ch)
+			}
+		}
+		if len(s) > 0 {
+			out = append(out, string(s))
+			continue
+		}
+		out = append(out, lineTexts(b.list)...)
+	}
+	return out
 }
 
 // pdflatex: \section{Sec}\begin{figure}[h]\caption{Cap}\end{figure} text\label{a}
@@ -45,6 +67,27 @@ func TestCaptionNameDoesNotLeakOutOfFloat(t *testing.T) {
 // A \label that reaches a title through a macro is dropped like a literal one.
 // pdflatex: \pageref{a} is 1 (the heading), not the page of \tableofcontents;
 // and for \section[Short \ml{} y]{Long}, \ref{a} is undefined.
+func TestLabelNotInBookmark(t *testing.T) {
+	for _, body := range []string{
+		`\newcommand\ml{\label{a}}\section{One \ml{} y}`,
+		`\section{One \label{a} y}`,
+		`\newcommand\ml{\label{a}}\section[One \ml{} y]{Long}`,
+	} {
+		e, err := compile([]byte(`\documentclass{article}\begin{document}`+body+`\end{document}`), Options{Lenient: true})
+		if err != nil {
+			t.Errorf("%s: %v", body, err)
+			continue
+		}
+		if len(e.tocEntries) != 1 {
+			t.Errorf("%s: %d entries, want 1", body, len(e.tocEntries))
+			continue
+		}
+		if got := e.tocEntries[0].plainTitle; got != "One y" && got != "One  y" {
+			t.Errorf("%s: bookmark title %q, want the title without the label", body, got)
+		}
+	}
+}
+
 func TestMacroLabelInTitleNotRerun(t *testing.T) {
 	for _, tc := range []struct{ name, body, want string }{
 		{"long title", `\newcommand\ml{\label{a}}\section{One \ml{} y}\clearpage\clearpage\tableofcontents\clearpage p\pageref{a}`, "p1"},
