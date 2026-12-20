@@ -62,7 +62,12 @@ func (e *Engine) doMulticols() {
 	// Typeset the whole body once, broken to the column measure.
 	savedHsize := e.hsize
 	e.hsize = colWidth
-	whole := e.typesetGroupToVbox(append([]tok{csTok("noindent")}, body...))
+	// \linewidth is the column width inside the columns (pdflatex: 95pt for two columns
+	// in a 200pt minipage), even when a box or a wrapfigure around the environment stated
+	// its own. The group restores the outer value at the end.
+	inner := append([]tok{csTok("noindent"), csTok("begingroup"), csTok("linewidth"), csTok("hsize")}, body...)
+	inner = append(inner, csTok("par"), csTok("endgroup"))
+	whole := e.typesetGroupToVbox(inner)
 	e.hsize = savedHsize
 
 	// Slice the single-column vertical list into N balanced pieces and pack each

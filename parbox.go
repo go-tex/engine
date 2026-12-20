@@ -28,12 +28,13 @@ func (e *Engine) doParbox() *boxNode {
 	content := append([]tok{csTok("noindent"), csTok("begingroup"), csTok("gotex@parboxreset")}, e.grabUndelimited()...)
 	content = append(content, csTok("par"), csTok("endgroup"))
 
-	// \@parboxrestore ends with \linewidth\hsize (latex.ltx:11940): the box states its
-	// own \linewidth, whatever the surrounding list or float had set.
-	savedHsize, savedLW := e.hsize, e.lineWidth
-	e.hsize, e.lineWidth = width, width
+	// \@parboxrestore ends with \linewidth\hsize (latex.ltx:11940): \gotex@parboxreset,
+	// run in the box's group, states the box's own \linewidth, whatever the surrounding
+	// list or float had set, and the group end restores it (a \global one survives).
+	savedHsize := e.hsize
+	e.hsize = width
 	body := e.typesetGroupToVbox(content) // breaks the paragraph to e.hsize == width
-	e.hsize, e.lineWidth = savedHsize, savedLW
+	e.hsize = savedHsize
 
 	body.width = width
 	return alignParbox(body, pos, e.axisHeight())

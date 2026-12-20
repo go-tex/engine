@@ -471,13 +471,13 @@ const LaTeX2eClassLead = `
 % What \@arrayparboxrestore (latex.ltx:14647) resets that matters to the text of a
 % \parbox or a minipage; run inside the box's group, by doParbox and doMinipage.
 \def\gotex@parboxreset{\parindent\z@\parskip\z@skip\leftskip\z@skip
-  \rightskip\z@skip\parfillskip 0pt plus 1fil\relax\everypar{}}
+  \rightskip\z@skip\parfillskip 0pt plus 1fil\relax\everypar{}\linewidth\hsize}
 % wrapfig.sty:40-84, as macros: \wrapfigure is an ordinary begin macro and
 % \endwrapfigure its end, so \begin{wrapfigure} and a \newenvironment holding
 % \wrapfigure … \endwrapfigure behave alike. The material is set ONCE, in the box
 % (\hbox for a 0pt width, \vbox otherwise), and that box is reused.
 \newbox\gotex@wfbox
-\def\gotex@wfrestore{\gotex@parboxreset\linewidth\hsize}
+\def\gotex@wfrestore{\gotex@parboxreset}
 \def\wrapfigure{\gotex@wrapfloat{figure}}
 \def\wraptable{\gotex@wrapfloat{table}}
 \def\gotex@wrapfloat#1{\@ifnextchar[{\gotex@wrapA{#1}}{\gotex@wrapA{#1}[]}}
