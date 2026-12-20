@@ -531,8 +531,9 @@ const LaTeX2eClassLead = `
 %     \parshape (tex.web:20760) is undone and the next paragraph keeps the list's shape.
 %     That needs \parshape to be group-scoped, which it is now (setParShape).
 %   - the item: \gotex@listitem lays the label out as \@item does (ltlists.dtx:1037-1052).
-% \list adds the OUTER \parskip to its opening space (latex.ltx l.14262); \@trivlist
-% alone does not (\trivlist's \parsep\parskip cancels it). \list says so here.
+% \list adds the OUTER \parskip to its opening space (latex.ltx l.14262, which
+% \trivlist reaches as well; the engine's \@trivlist here does not add it, and a
+% center inside an item opens 4pt too close to pdflatex's, an open difference).
 \newdimen\gotex@tripadd \gotex@tripadd=0pt
 \newcount\@listdepth \@listdepth=0
 \newdimen\@totalleftmargin \@totalleftmargin=0pt

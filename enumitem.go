@@ -206,6 +206,7 @@ func (e *Engine) doEnumitemOpt() {
 	// Spacing state, resolved after scanning every key so the last one wins.
 	spacingSet := false
 	zeroParsep := false
+	var parsepToks []tok
 	nosep := false
 	var sepToks []tok
 
@@ -255,12 +256,20 @@ func (e *Engine) doEnumitemOpt() {
 				nosep = false
 				sepToks = append([]tok(nil), ent.val...)
 			}
+		case "parsep":
+			// enumitem.sty sets \parsep like any list register; keys apply in order,
+			// so a later noitemsep/nosep clears it (below).
+			if ent.hasVal {
+				parsepToks = append([]tok(nil), ent.val...)
+			}
 		case "noitemsep":
+			parsepToks = nil
 			spacingSet = true
 			zeroParsep = true
 			nosep = false
 			sepToks = stringToToks("0pt")
 		case "nosep":
+			parsepToks = nil
 			spacingSet = true
 			zeroParsep = true
 			nosep = true
@@ -300,6 +309,13 @@ func (e *Engine) doEnumitemOpt() {
 			// before \@trivlist computes it, so it closes with nothing too.
 			out = append(out, assignToks("@topsepadd", stringToToks("0pt"))...)
 		}
+	}
+
+	if parsepToks != nil {
+		// An explicit parsep= comes after the zeroing of a preceding noitemsep/nosep
+		// (which clears it above), and \parskip follows it as after \list (latex.ltx:14238).
+		out = append(out, assignToks("parsep", parsepToks)...)
+		out = append(out, assignToks("parskip", append([]tok(nil), parsepToks...))...)
 	}
 
 	e.push(out)
