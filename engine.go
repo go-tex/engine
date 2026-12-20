@@ -2255,10 +2255,8 @@ func tokEq(a, b tok) bool {
 // yet — that is the next stage).
 func (e *Engine) mainLoop() {
 	for e.err == nil {
-		e.sampleTracingPages()
-		t, ok := e.getXToken()
+		t, ok := e.getXTokenTraced()
 		if !ok {
-			e.sampleTracingPages()
 			e.endParagraph() // flush a trailing paragraph at end of input
 			return
 		}

@@ -98,6 +98,18 @@ func (e *Engine) sampleTracingPages() {
 	e.contributePageCounterSet(pageCounterSetNode{value: v, trace: true})
 }
 
+// getXTokenTraced is the main loop's token read: the value of \tracingpages is
+// sampled before the token, and once more at end of input, where the trailing
+// paragraph is flushed after any last change.
+func (e *Engine) getXTokenTraced() (tok, bool) {
+	e.sampleTracingPages()
+	t, ok := e.getXToken()
+	if !ok {
+		e.sampleTracingPages()
+	}
+	return t, ok
+}
+
 // traceStateAt is the value of \tracingpages in force where list[start] sits: the
 // nearest marker before it, or base (the value in force where list itself begins,
 // for a region cut out of the main list).
