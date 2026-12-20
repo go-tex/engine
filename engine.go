@@ -3459,6 +3459,16 @@ func (e *Engine) scanDimenValue(inf bool) (int, int) {
 				return e.vsize, 0
 			case m.kind == mPrim && m.name == "parindent":
 				return e.parindent, 0
+			// \columnsep and \columnseprule are \newdimen's in LaTeX, so they are
+			// readable wherever a <dimen> is. Unread, the name stayed in the input and
+			// RAN as an assignment: IEEEtran compsoc's `\advance\textwidth by \columnsep`
+			// followed by `\IEEEsetsidemargin{c}{0pt}` made \columnsep swallow the
+			// macro's `\@IEEEtrantmpdimenA`, and its "0pt" was typeset on a page of its
+			// own (pdflatex: 1 page).
+			case m.kind == mPrim && m.name == "columnsep":
+				return e.columnsep, 0
+			case m.kind == mPrim && m.name == "columnseprule":
+				return e.columnseprule, 0
 			// The glue engine-parameters coerce to their natural width when read as
 			// a rigid <dimen> — TeX's glue→dimen coercion. Without this a bare
 			// \baselineskip where a dimension is wanted (the divisor of

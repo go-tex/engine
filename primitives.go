@@ -748,6 +748,10 @@ func (e *Engine) engineDimenParam(t tok, global bool) (get func() int, set func(
 		return func() int { return e.lineskiplimit }, func(v int) {
 			e.setEngineDimen(saveLineskiplimit, &e.lineskiplimit, v, global)
 		}, true
+	case "columnsep":
+		return func() int { return e.columnsep }, func(v int) { e.columnsep = v }, true
+	case "columnseprule":
+		return func() int { return e.columnseprule }, func(v int) { e.columnseprule = v }, true
 	case "prevdepth":
 		// NOT setEngineDimen, and that is the one thing not to take by analogy with
 		// the four above. tex.web §213:
