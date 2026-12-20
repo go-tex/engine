@@ -262,9 +262,12 @@ func TestClassKernelRubberGlue(t *testing.T) {
 func TestClassKernelDeclarations(t *testing.T) {
 	cases := []struct{ name, src, want string }{
 		// \DeclareRobustCommand behaves like \newcommand, with or without '*'
-		{"declarerobust", `\DeclareRobustCommand\ckfoo{X}\message{[\ckfoo]}`, "[X]"},
-		{"declarerobust-star", `\DeclareRobustCommand*\ckbar{Y}\message{[\ckbar]}`, "[Y]"},
-		{"declarerobust-optarg", `\DeclareRobustCommand\ckq[1]{<#1>}\message{[\ckq{Z}]}`, "[<Z>]"},
+		// (\message sets \protect to \string, so a robust command shows as \cs<space>
+		// there, as in pdflatex; an \edef under the default \protect runs the body)
+		{"declarerobust", `\DeclareRobustCommand\ckfoo{X}\edef\ckx{\ckfoo}\message{[\ckx]}`, "[X]"},
+		{"declarerobust-star", `\DeclareRobustCommand*\ckbar{Y}\edef\ckx{\ckbar}\message{[\ckx]}`, "[Y]"},
+		{"declarerobust-optarg", `\DeclareRobustCommand\ckq[1]{<#1>}\edef\ckx{\ckq{Z}}\message{[\ckx]}`, "[<Z>]"},
+		{"declarerobust-message", `\DeclareRobustCommand\ckfoo{X}\message{[\ckfoo]}`, `[\ckfoo ]`},
 		{"checkcommand", `\CheckCommand\ckbaz{Z}\message{[\ckbaz]}`, "[Z]"},
 		// \NeedsTeXFormat eats an optional [date] but never the text that follows
 		{"needstex-bracket", `\NeedsTeXFormat{LaTeX2e}[1994/12/01]\message{AFTER}`, "AFTER"},

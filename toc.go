@@ -166,7 +166,7 @@ func (e *Engine) readTitleGroupBoth() (detok, plain string) {
 	}
 	// Twice: a \label written in the title is dropped before expansion; one that a
 	// macro brings in (\ml{} = \label{a}) only shows up after it, as \gotex@rawlabel.
-	toks := dropLabels(e.expandList(dropLabels(e.grabGroup())))
+	toks := dropLabels(e.expandMoving(dropLabels(e.grabGroup())))
 	return titleToString(toks), e.tokensToPlainText(toks)
 }
 

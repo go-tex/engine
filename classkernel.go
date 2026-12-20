@@ -720,7 +720,38 @@ const LaTeX2eClassKernel = `
 % ── no-op / best-effort declaration commands ────────────────────────────────
 % \DeclareRobustCommand / \CheckCommand behave like \newcommand (a Go primitive);
 % \@star@or@long (kernel-helper layer) consumes an optional leading '*'.
-\def\DeclareRobustCommand{\@star@or@long\newcommand}
+\def\DeclareRobustCommand{\@star@or@long\declare@robustcommand}
+% latex.ltx:1324-1352, line for line apart from the \@latex@info and the
+% \@rc@ifdefinable that this engine's \newcommand has no use for: \cs becomes
+% \protect\cs<space> and the body lives in the control sequence "cs<space>". A
+% \protect that is \@typeset@protect (typesetting) vanishes and \cs<space> runs; a
+% \protect that is \string or \@unexpandable@protect (a title, a mark, a bookmark,
+% \protected@edef) keeps \cs whole. \x@protect is added only when \string\cs equals
+% its own \meaning, that is for a control symbol such as \\ .
+\def\declare@robustcommand#1{%
+   \edef\reserved@a{\string#1}%
+   \def\reserved@b{#1}%
+   \edef\reserved@b{\expandafter\strip@prefix\meaning\reserved@b}%
+   \edef#1{%
+      \ifx\reserved@a\reserved@b
+         \noexpand\x@protect
+         \noexpand#1%
+      \fi
+      \noexpand\protect
+      \expandafter\noexpand\csname
+         \expandafter\@gobble\string#1 \endcsname
+   }%
+   \expandafter\newcommand\csname
+      \expandafter\@gobble\string#1 \endcsname
+}
+\def\x@protect#1{%
+   \ifx\protect\@typeset@protect\else
+      \@x@protect#1%
+   \fi
+}
+\def\@x@protect#1\fi#2#3{%
+   \fi\protect#1%
+}
 \def\CheckCommand{\@star@or@long\newcommand}
 \def\MakeRobust#1{}
 % \NeedsTeXFormat{fmt}[date] / \ProvidesFile/\ProvidesClass/\ProvidesPackage
@@ -851,8 +882,7 @@ const LaTeX2eClassKernel = `
 % \numberline{N} is how a class hands the entry's NUMBER inside its title text.
 % It expands to the number followed by a marker the recorder splits on, so the
 % number lands in its own box instead of running into the title.
-\def\numberline#1{#1\gotex@numberlineend}
-% \addtocontents{ext}{text} puts \@writefile{ext}{text} in the .aux, written as
+\def\numberline#1{#1\gotex@numberlineend}% \addtocontents{ext}{text} puts \@writefile{ext}{text} in the .aux, written as
 % \protected@write writes it (latex.ltx:12889-12892, :6749-6758). The engine's own
 % contents, figure and table lists do not come from there, and both readings of the
 % .aux leave such a line alone unless a package opened \tf@ext (kernelhelpers.go):

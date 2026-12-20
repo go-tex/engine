@@ -111,7 +111,7 @@ func (e *Engine) appendPlain(b *strings.Builder, toks []tok, depth int) {
 		default:
 			if r, ok := textCommandReplacements[t.cs]; ok {
 				b.WriteString(r)
-			} else if m := e.eq[t.cs]; m != nil && m.kind == mMacro && len(m.params) == 0 && depth < 8 {
+			} else if m := e.eq[t.cs]; m != nil && m.kind == mMacro && len(m.params) == 0 && depth < 8 && !strings.HasSuffix(t.cs, " ") {
 				e.appendPlain(b, m.body, depth+1) // a param-less user macro contributes its text
 			}
 			// else unknown: drop it (never emit a literal \name)
