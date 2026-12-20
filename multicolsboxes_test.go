@@ -2,6 +2,43 @@ package engine
 
 import "testing"
 
+// A multicols body that begins with an environment, or with a macro that expands to
+// "[", is still inside the columns: the environment's group opens after multicols'.
+// The values are pdflatex's.
+func TestMulticolsBodyOpeningWithAnEnvironment(t *testing.T) {
+	src := `\documentclass{article}\usepackage{multicol}
+\makeatletter
+\newcommand\PR[1]{\typeout{PROBE #1 lw=\the\linewidth\space hs=\the\hsize;}}
+\def\optmac{[pre]}
+\begin{document}
+\begin{minipage}{200pt}\begin{multicols}{2}\begin{center}\PR{center}\end{center}\end{multicols}\PR{centerafter}\end{minipage}
+\begin{minipage}{200pt}\begin{multicols}{2}\begin{itemize}\item x\end{itemize}\PR{itemize}\end{multicols}\PR{itemizeafter}\end{minipage}
+\begin{minipage}{200pt}\begin{multicols}{2}\begin{quote}\PR{quote}\end{quote}\end{multicols}\PR{quoteafter}\end{minipage}
+\begin{minipage}{200pt}\begin{multicols}{2}\begin{equation}x\end{equation}\PR{equation}\end{multicols}\PR{equationafter}\end{minipage}
+\begin{minipage}{200pt}\begin{multicols}{2}\begin{multicols}{2}\PR{nestmc}\end{multicols}\end{multicols}\PR{nestmcafter}\end{minipage}
+\begin{minipage}{200pt}\begin{multicols}{2}\optmac\PR{macro}\end{multicols}\PR{macroafter}\end{minipage}
+\end{document}`
+	out, _ := runLaTeX(t, src)
+	for _, line := range []string{
+		"PROBE center lw=95.0pt hs=95.0pt;",
+		"PROBE centerafter lw=200.0pt hs=200.0pt;",
+		"PROBE itemize lw=95.0pt hs=95.0pt;",
+		"PROBE itemizeafter lw=200.0pt hs=200.0pt;",
+		"PROBE quote lw=45.0pt hs=95.0pt;",
+		"PROBE quoteafter lw=200.0pt hs=200.0pt;",
+		"PROBE equation lw=95.0pt hs=95.0pt;",
+		"PROBE equationafter lw=200.0pt hs=200.0pt;",
+		"PROBE nestmc lw=42.5pt hs=42.5pt;",
+		"PROBE nestmcafter lw=200.0pt hs=200.0pt;",
+		"PROBE macro lw=95.0pt hs=95.0pt;",
+		"PROBE macroafter lw=200.0pt hs=200.0pt;",
+	} {
+		if !containsStr(out, line) {
+			t.Errorf("missing %q (pdflatex value) in %s", line, out)
+		}
+	}
+}
+
 // \linewidth inside multicols is the column width, whatever box or float surrounds
 // the environment, and the box's own width is back when the environment ends. A
 // \global\linewidth set inside a box survives the box. The values are pdflatex's.

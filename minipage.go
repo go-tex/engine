@@ -70,11 +70,11 @@ func (e *Engine) doMinipage() {
 // all three are restored afterwards. The subfigure environment is a minipage too
 // (subcaption.sty and subfig build it on \minipage) and shares this one definition.
 func (e *Engine) typesetMinipageVbox(content []tok, width int) *boxNode {
-	savedHsize, savedTW, savedOne := e.hsize, e.textWidth, e.oneColHsize
-	e.hsize, e.textWidth, e.oneColHsize = width, width, 0
+	savedHsize, savedTW, savedOne, savedCW := e.hsize, e.textWidth, e.oneColHsize, e.columnWidth
+	e.hsize, e.textWidth, e.oneColHsize, e.columnWidth = width, width, 0, width
 	// \linewidth is stated by \gotex@parboxreset in the body's group (see doParbox).
 	vbox := e.typesetGroupToVbox(content) // breaks the paragraphs to e.hsize == width
-	e.hsize, e.textWidth, e.oneColHsize = savedHsize, savedTW, savedOne
+	e.hsize, e.textWidth, e.oneColHsize, e.columnWidth = savedHsize, savedTW, savedOne, savedCW
 	return vbox
 }
 

@@ -41,7 +41,9 @@ package engine
 // doMulticols implements \begin{multicols}{N}[preamble] … \end{multicols}.
 func (e *Engine) doMulticols() {
 	n := e.readBraceInt()
-	preamble, _ := e.scanOptBracketToks()
+	// multicol looks for the "[" with \@ifnextchar, which does not expand: a body that
+	// opens with an environment must not open its group before the multicols one.
+	preamble, _ := e.scanOptBracketToksNoExpand()
 	body := e.collectEnvBody("multicols")
 
 	if n <= 1 {

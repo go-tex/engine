@@ -162,7 +162,19 @@ func (e *Engine) queueFootnoteText(mark string, text []tok) {
 	// and \@makefnmark carries no punctuation. Measured against tectonic on a paper
 	// with a \thanks and a body note: `∗ Affiliation` and `1 Note ordinaire.` there,
 	// `1. Affiliation` and `2. Note ordinaire.` here.
-	e.pendingFootnotes = append(e.pendingFootnotes, e.typesetGroupToVbox(e.footnoteTextBody(mark, text)))
+	e.pendingFootnotes = append(e.pendingFootnotes, e.typesetFootnoteAtColumnWidth(mark, text))
+}
+
+// typesetFootnoteAtColumnWidth sets the note at \columnwidth, as latex.ltx's
+// \@footnotetext does (\hsize\columnwidth): not at the \hsize of the box, float or
+// column group the \footnote is written in. A minipage states its own \columnwidth,
+// so a note inside one keeps the box width. The previous \hsize is back on every exit,
+// a panic from a strict error included.
+func (e *Engine) typesetFootnoteAtColumnWidth(mark string, text []tok) *boxNode {
+	saved := e.hsize
+	defer func() { e.hsize = saved }()
+	e.hsize = e.columnWidthValue()
+	return e.typesetGroupToVbox(e.footnoteTextBody(mark, text))
 }
 
 // footnoteTextBody assembles the note the way latex.ltx:13198 does — by CALLING the
