@@ -186,6 +186,13 @@ func (g *GraphicsReader) read(s *reader.Stream) step {
 			}
 			return step{why: WhyLimit}
 		}
+		if dec.Recovered && len(dec.Data) == 0 && expands(f) {
+			// A filter that can expand its input and failed with nothing to show
+			// may have run to the limit first (Flate inflates before the predictor
+			// is applied and refuses it): the empty Data says nothing about that,
+			// whatever the cause.
+			charge = limit
+		}
 		g.budget -= charge
 		g.charged += charge
 		if dec.Recovered || dec.Undecoded != nil {
@@ -214,6 +221,16 @@ func (g *GraphicsReader) read(s *reader.Stream) step {
 		return step{why: WhyChain}
 	}
 	return step{next: next, nextObj: nextObj}
+}
+
+// expands reports whether filter f can produce more bytes than it was given:
+// Flate, LZW and RunLength, by name or abbreviation.
+func expands(f reader.Name) bool {
+	switch f {
+	case "FlateDecode", "Fl", "LZWDecode", "LZW", "RunLengthDecode", "RL":
+		return true
+	}
+	return false
 }
 
 // isFormStream reports whether s is a form XObject; the zero stream is not.

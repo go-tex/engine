@@ -342,8 +342,48 @@ func TestAliasesOfADoubleFlateFormAreReadOnceAndChargedPerStage(t *testing.T) {
 	}
 }
 
-// final leaves an object that is not a reference as it is, and ends a chain of
-// references at the last one (a missing object ends it too).
+// The review's predictor probe, generated: distinct forms that each inflate to
+// the size limit and then fail in the predictor, which leaves the decoder with
+// empty Data. Each must be charged what it may have inflated, so the document
+// budget buys a handful of decodes, not one per form.
+func TestFailedPredictorAfterInflationIsChargedTheLimit(t *testing.T) {
+	const forms = 60
+	spaces := bytes.Repeat([]byte{' '}, maxFormBytes)
+	inner := zlibBytes(t, spaces)
+	outer := zlibBytes(t, inner)
+	for _, c := range []struct {
+		name, filter, parms string
+		raw                 []byte
+	}{
+		{"second stage of a chain", "[/FlateDecode /FlateDecode]", "[null << /Predictor 5 >>]", outer},
+		{"single filter", "/FlateDecode", "<< /Predictor 5 >>", inner},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			var res, paints strings.Builder
+			for i := 0; i < forms; i++ {
+				fmt.Fprintf(&res, " /F%d %d 0 R", i, 5+i)
+				fmt.Fprintf(&paints, "/F%d Do ", i)
+			}
+			objs := []string{
+				"<< /Type /Catalog /Pages 2 0 R >>",
+				"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+				fmt.Sprintf("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 100] /Resources << /XObject <<%s >> >> /Contents 4 0 R >>", res.String()),
+				streamObj("", paints.String()),
+			}
+			for i := 0; i < forms; i++ {
+				objs = append(objs, streamObj("/Type /XObject /Subtype /Form /BBox [0 0 10 10] /Filter "+c.filter+" /DecodeParms "+c.parms, string(c.raw)))
+			}
+			gr, pages := readAll(t, objs, 1)
+			if len(pages[0]) != forms {
+				t.Fatalf("%d graphics, want %d", len(pages[0]), forms)
+			}
+			if want := docDecodeBudget / maxFormBytes; gr.decodes != want {
+				t.Errorf("%d decodes of %d forms, want %d: each refusal is charged the limit it may have inflated", gr.decodes, forms, want)
+			}
+		})
+	}
+}
+
 // TestZeroValuesAreNotForms holds the guards on a missing object and on the
 // zero stream: resolve of nothing is nothing, and no zero stream is a form.
 func TestZeroValuesAreNotForms(t *testing.T) {
@@ -377,6 +417,8 @@ func TestZeroValuesAreNotForms(t *testing.T) {
 	})
 }
 
+// final leaves an object that is not a reference as it is, and ends a chain of
+// references at the last one (a missing object ends it too).
 func TestFinalOfAReferenceChain(t *testing.T) {
 	doc, err := Open(objectsPDF([]string{
 		"<< /Type /Catalog /Pages 2 0 R >>",
