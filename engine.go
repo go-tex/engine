@@ -328,10 +328,6 @@ type Engine struct {
 	indexEntries []indexEntry // recorded during the current run
 	indexSource  []indexEntry // entries carried from the aux pass, rendered by \printindex
 
-	// wrapPending holds the body of a wrapfigure/wraptable between its collection and
-	// the \gotex@wrapput that sets it (see wrapfig.go).
-	wrapPending []wrapBody
-
 	// footnotes (see footnote.go): a counter, bodies awaiting attachment to the
 	// vertical list, and a guard so a footnote's own paragraph build doesn't
 	// recursively flush pending footnotes.

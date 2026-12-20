@@ -5,8 +5,9 @@ package engine
 
 // wrapfigure and wraptable (wrapfig.sty). The real package floats a \vtop beside the
 // paragraph and narrows that paragraph; this engine cannot reshape one, so the box is
-// set as an ordinary centred float in the sequence. What it does keep is the box itself,
-// built the way wrapfig.sty:56-61 builds it:
+// placed as an ordinary centred float in the sequence. What it keeps is the box itself,
+// built by the macros of classprims.go (\gotex@wrapfloat … \endwrapfigure), which
+// follow wrapfig.sty:56-69:
 //
 //	\def\WF@rapt[#1]#2{%
 //	  \global\setbox\WF@box\vtop\bgroup \setlength\hsize{#2}%
@@ -16,103 +17,27 @@ package engine
 //	\def\wf@caption{\relax
 //	  \ifdim\hsize>\z@ \let\caption\wf@@caption \else
 //	  \unskip \egroup \hsize\wd\z@ \@parboxrestore \box\z@ \fi \caption}
+//	\def\endwrapfloat{%
+//	  \ifdim\hsize>\z@ \par\hrule\@width\hsize\@height\z@
+//	  \else \unskip \egroup \box\z@ \fi \egroup ...
 //
 // So the box sets \hsize and nothing else: \textwidth, \columnwidth stay the page's, and
 // \includegraphics[width=0.38\textwidth] keeps its full-page meaning. (A minipage resets
-// all three — latex.ltx:11855-11861 — which is why wrapfigure is NOT a minipage.) And a
-// width of 0pt means the NATURAL width: what precedes the \caption is set in an \hbox,
-// and the caption is then broken to that box's width.
+// all three — latex.ltx:11855-11861 — which is why wrapfigure is NOT a minipage.) A width
+// of 0pt means the NATURAL width: what precedes the \caption is set ONCE in an \hbox
+// and that very box is reused, so counters, footnotes and \linewidth are evaluated once
+// and at the page's measure, and the caption is then broken to that box's width. The
+// macros are real environment begin/end macros, so a \newenvironment that wraps
+// \wrapfigure … \endwrapfigure works like the \begin{wrapfigure} form.
 
-// wrapBody is a wrapfigure/wraptable body waiting to be set inside its float.
-type wrapBody struct {
-	body  []tok
-	width int
-}
-
-// doWrapfloat implements \begin{wrapfigure}[lines]{place}[overhang]{width} … and the
-// wraptable twin. It reads the arguments and the body, then runs
-// \@float{captype} \gotex@wrapput \end@float: the float opens first, so \@captype and
-// the centring group are in place when the body is set.
-func (e *Engine) doWrapfloat(env, captype string) {
-	e.scanOptBracketToks() // [lines]: the engine does not wrap text
-	e.grabUndelimited()    // {place}
-	e.scanOptBracketToks() // [overhang]
-	width := e.readBraceDimen()
-	body := e.collectEnvBody(env)
-	e.wrapPending = append(e.wrapPending, wrapBody{body: body, width: width})
-	toks := []tok{csTok("@float"), {cat: catBegin, ch: '{'}}
-	for _, r := range captype {
-		toks = append(toks, tok{cat: catLetter, ch: r})
-	}
-	toks = append(toks, tok{cat: catEnd, ch: '}'}, csTok("gotex@wrapput"), csTok("end@float"))
-	e.push(toks)
-}
-
-// doWrapput sets the pending body and places the box.
+// doWrapput places the box register \gotex@wrapput names (a \newbox) as a centred
+// parbox-like box and empties it. A void register places nothing.
 func (e *Engine) doWrapput() {
-	if len(e.wrapPending) == 0 {
+	i := e.scanInt()
+	b := e.getBox(i)
+	if b == nil {
 		return
 	}
-	w := e.wrapPending[len(e.wrapPending)-1]
-	e.wrapPending = e.wrapPending[:len(e.wrapPending)-1]
-
-	width := w.width
-	if width <= 0 {
-		width = e.wrapNaturalWidth(w.body)
-	}
-	content := append([]tok{csTok("noindent"), csTok("begingroup"), csTok("gotex@parboxreset")}, w.body...)
-	content = append(content, csTok("par"), csTok("endgroup"))
-
-	savedHsize := e.hsize
-	e.hsize = width
-	vbox := e.typesetGroupToVbox(content)
-	e.hsize = savedHsize
-
-	vbox.width = width
-	e.place(alignParbox(vbox, 'c', e.axisHeight()))
-}
-
-// wrapNaturalWidth is the width of what precedes the first top-level \caption of body,
-// set on one line (wrapfig.sty's \hbox): the widest line of that part measured without
-// its glue. Neither capped nor floored, as in wrapfig.sty (\hsize\wd0): an empty part
-// is a zero-width box and a part wider than the page overflows it.
-func (e *Engine) wrapNaturalWidth(body []tok) int {
-	pre := body
-	depth := 0
-	for i, t := range body {
-		if t.cs_ && t.cs == "caption" && depth == 0 {
-			pre = body[:i]
-			break
-		}
-		if !t.cs_ && t.cat == catBegin {
-			depth++
-		} else if !t.cs_ && t.cat == catEnd {
-			depth--
-		}
-	}
-	content := append([]tok{csTok("noindent"), csTok("begingroup"), csTok("gotex@parboxreset")}, pre...)
-	content = append(content, csTok("par"), csTok("endgroup"))
-	vbox := e.typesetGroupToVbox(content)
-	widest := 0
-	for _, n := range vbox.list {
-		lb, ok := n.(*boxNode)
-		if !ok {
-			continue
-		}
-		sum := 0
-		for _, c := range lb.list {
-			switch c := c.(type) {
-			case *boxNode:
-				sum += c.width
-			case kernNode:
-				sum += c.width
-			case ruleNode:
-				sum += c.width
-			}
-		}
-		if sum > widest {
-			widest = sum
-		}
-	}
-	return widest
+	e.setBox(i, nil)
+	e.place(alignParbox(b, 'c', e.axisHeight()))
 }

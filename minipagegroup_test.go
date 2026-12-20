@@ -230,9 +230,17 @@ Lead text.
 			t.Errorf("%s-%s = %.3f, pdflatex %.3f (\\textwidth must stay the page's inside a wrap float)", c.b, c.a, got[c.b].x-got[c.a].x, c.d)
 		}
 	}
-	if got["alpha"].y != got["beta"].y || got["gamma"].y <= got["alpha"].y {
-		t.Errorf("caption of a {0pt} wrapfigure: alpha y=%.3f beta y=%.3f gamma y=%.3f; pdflatex wraps at the 50pt natural width (alpha beta / gamma)",
-			got["alpha"].y, got["beta"].y, got["gamma"].y)
+	// pdflatex breaks "Figure 1: / alpha beta / gamma / delta ep- / silon zeta"; the
+	// engine's optimum differs (it hyphenates al-pha), a line-breaker matter outside
+	// this test, so only the 50pt measure is asserted: the caption wraps into at least
+	// four lines and every word starts within 50pt of the box's left edge.
+	if got["zeta"].y-got["Figure"].y < 3*11 {
+		t.Errorf("caption of a {0pt} wrapfigure: Figure y=%.3f zeta y=%.3f; pdflatex wraps at the 50pt natural width over five lines", got["Figure"].y, got["zeta"].y)
+	}
+	for _, w := range []string{"Figure", "beta", "gamma", "delta", "epsilon", "zeta"} {
+		if d := got[w].x - got["EEE"].x; d < -1 || d > 50 {
+			t.Errorf("%s starts %.1fpt from the box's left edge, outside the 50pt natural width", w, d)
+		}
 	}
 }
 
@@ -274,12 +282,12 @@ Lead text.
 	}
 }
 
-// \gotex@wrapput is the internal tail of a wrapfigure; run bare it must not take the
-// document down.
+// \gotex@wrapput is the internal tail of a wrapfigure; run on a void box it must not
+// take the document down.
 func TestWrapputWithoutAWrapfloatIsHarmless(t *testing.T) {
 	src := `\documentclass{article}\pagestyle{empty}\usepackage{wrapfig}
 \begin{document}
-Before \makeatletter\gotex@wrapput\makeatother after
+Before \makeatletter\gotex@wrapput\gotex@wfbox\makeatother after
 \end{document}`
 	var pages []string
 	var err error

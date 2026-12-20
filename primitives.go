@@ -2397,10 +2397,6 @@ func (e *Engine) loadMore() {
 	e.prim("tabularx", func(e *Engine) { e.doTabularx() })
 	e.prim("endtabularx", func(e *Engine) {}) // consumed by doTabularx; defined for safety
 	e.prim("minipage", func(e *Engine) { e.doMinipage() })
-	e.prim("wrapfigure", func(e *Engine) { e.doWrapfloat("wrapfigure", "figure") })
-	e.prim("endwrapfigure", func(e *Engine) {}) // consumed by doWrapfloat
-	e.prim("wraptable", func(e *Engine) { e.doWrapfloat("wraptable", "table") })
-	e.prim("endwraptable", func(e *Engine) {}) // consumed by doWrapfloat
 	e.prim("gotex@wrapput", func(e *Engine) { e.doWrapput() })
 	e.prim("endminipage", func(e *Engine) {})                           // consumed by doMinipage; defined for safety
 	e.prim("subfigure", func(e *Engine) { e.doSubfigure("subfigure") }) // subcaption/subfig sub-panel

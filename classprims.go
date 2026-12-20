@@ -465,12 +465,36 @@ const LaTeX2eClassLead = `
 % The width is honoured through a \parbox rather than ignored, because a wrapfigure is
 % narrow by construction (0.3-0.5\textwidth is the norm) and a full-width float would
 % make every one of them cost more vertical space than the real one does.
-% \wrapfigure and \wraptable are Go primitives (wrapfig.go): the box sets \hsize and
-% nothing else, and a width of 0pt is the box's natural width.
+% \wrapfigure and \wraptable are macros, as in wrapfig.sty: the material is set once
+% in a box (\gotex@wfbox), \hsize is the given width, and a width of 0pt is the
+% natural width of what precedes the \caption. \gotex@wrapput (wrapfig.go) places it.
 % What \@arrayparboxrestore (latex.ltx:14647) resets that matters to the text of a
 % \parbox or a minipage; run inside the box's group, by doParbox and doMinipage.
 \def\gotex@parboxreset{\parindent\z@\parskip\z@skip\leftskip\z@skip
   \rightskip\z@skip\parfillskip 0pt plus 1fil\relax\everypar{}}
+% wrapfig.sty:40-84, as macros: \wrapfigure is an ordinary begin macro and
+% \endwrapfigure its end, so \begin{wrapfigure} and a \newenvironment holding
+% \wrapfigure … \endwrapfigure behave alike. The material is set ONCE, in the box
+% (\hbox for a 0pt width, \vbox otherwise), and that box is reused.
+\newbox\gotex@wfbox
+\def\gotex@wfrestore{\gotex@parboxreset\linewidth\hsize}
+\def\wrapfigure{\gotex@wrapfloat{figure}}
+\def\wraptable{\gotex@wrapfloat{table}}
+\def\gotex@wrapfloat#1{\@ifnextchar[{\gotex@wrapA{#1}}{\gotex@wrapA{#1}[]}}
+\def\gotex@wrapA#1[#2]#3{\@ifnextchar[{\gotex@wrapB{#1}}{\gotex@wrapB{#1}[]}}
+% \ifgotex@wfhbox: the 0pt-width \hbox is still open (wrapfig.sty tests \hsize for
+% this; a part of zero width makes \hsize 0 again once it is closed).
+\newif\ifgotex@wfhbox
+\def\gotex@wrapB#1[#2]#3{\@float{#1}\setbox\gotex@wfbox\vbox\bgroup\linewidth\linewidth\hsize#3\relax
+  \ifdim\hsize>\z@\gotex@wfrestore\else\global\gotex@wfhboxtrue
+  \setbox\z@\hbox\bgroup\global\let\gotex@wfcap\caption\let\caption\gotex@wfcaption
+  \ignorespaces\fi}
+\def\gotex@wfcaption{\relax\ifdim\hsize>\z@\else\ifgotex@wfhbox
+  \unskip\egroup\global\gotex@wfhboxfalse\hsize\wd\z@\gotex@wfrestore\box\z@\fi\fi
+  \let\caption\gotex@wfcap\caption}
+\def\endwrapfigure{\ifgotex@wfhbox\unskip\egroup\global\gotex@wfhboxfalse\box\z@\else
+  \par\hrule width\hsize height\z@\fi\egroup\gotex@wrapput\gotex@wfbox\end@float}
+\let\endwraptable\endwrapfigure
 % \usecounter makes a \list NUMBERED (ltlists.dtx:1083): its items step #1 through
 % \refstepcounter (see \gotex@listitem). It was a no-op, so thebibliography's
 % \usecounter{enumiv} numbered nothing and \bibitem kept its own counter beside it.
