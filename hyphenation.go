@@ -374,6 +374,20 @@ func (e *Engine) hyphenateList(list []node) []node {
 			i = j
 			continue
 		}
+		// ⛔ A WORD FOLLOWED BY A DISCRETIONARY IS NOT HYPHENATED (tex.web
+		// §899:17636-17647, "Check that the nodes following hb permit
+		// hyphenation": after the letters only characters, ligatures, explicit
+		// kerns, glue, penalties, ins, adjust, mark and whatsit nodes are
+		// allowed; `othercases goto done1`, and a disc_node is one of the other
+		// cases). So "super\-califragi\-listic" breaks only at its two \-, never
+		// at su-per. The word is emitted with its break points withheld.
+		if j < len(list) {
+			if _, isDisc := list[j].(discNode); isDisc {
+				out = append(out, wordNodes...)
+				i = j
+				continue
+			}
+		}
 		// ⛔ A FONT WHOSE \hyphenchar IS NEGATIVE IS NEVER HYPHENATED (tex.web
 		// §896: `if hyf_char<0 then goto done1`). tulmtt.fd:51 sets exactly that
 		// for the typewriter family, which is how the reference stops code and

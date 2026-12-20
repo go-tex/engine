@@ -1280,6 +1280,7 @@ const MiniLaTeXKernel = `
 % and \@currentlabelname default to empty so a \label with no typed context still
 % resolves (\autoref/\cref then fall back to a bare number).
 \def\@currentreftype{}
+\def\-{\discretionary{\char\ifnum\hyphenchar\font<\z@ 45 \else\hyphenchar\font\fi}{}{}}
 \def\@currentlabelname{}
 \def\equation{\global\advance\c@equation by1\relax\edef\@currentlabel{\theequation}\def\@currentreftype{equation}\def\@currentlabelname{}\@equationbody}
 \def\@nsection#1{\par\medskip\advance\c@section by1 \c@subsection=0 \edef\@currentlabel{\thesection}\def\@currentreftype{section}\def\@currentlabelname{#1}\@tocentry{toc}{1}{\thesection}{#1}\noindent{\Large\bf\thesection\quad#1}\par\nobreak\smallskip}
@@ -1371,7 +1372,7 @@ const MiniLaTeXKernel = `
 \def\gotex@caption@untyped#1{\par\vskip\abovecaptionskip{\captionfont #1}\par\vskip\belowcaptionskip}
 \def\gotex@caption@pre{\vskip\abovecaptionskip}
 \def\gotex@caption@post{\vskip\belowcaptionskip}
-\long\def\gotex@caption@typed#1#2{\par\gotex@caption@pre\global\expandafter\advance\csname c@\@captype\endcsname by1\relax\edef\@currentlabel{\csname the\@captype\endcsname}\edef\@currentreftype{\@captype}\def\@currentlabelname{#2}\@tocentry{\@captype}{1}{\csname the\@captype\endcsname}{#1}{\captionfont{\captionlabelfont\csname fnum@\@captype\endcsname:} #2}\par\gotex@caption@post}
+\long\def\gotex@caption@typed#1#2{\par\gotex@caption@pre\global\expandafter\advance\csname c@\@captype\endcsname by1\relax\edef\@currentlabel{\csname the\@captype\endcsname}\edef\@currentreftype{\@captype}\begingroup\def\label##1{}\edef\gotex@capname{#1}\expandafter\endgroup\expandafter\def\expandafter\@currentlabelname\expandafter{\gotex@capname}\@tocentry{\@captype}{1}{\csname the\@captype\endcsname}{#1}{\captionfont{\captionlabelfont\csname fnum@\@captype\endcsname:} #2}\par\gotex@caption@post}
 % The typed-reference layer's \@listitem REDEFINES the one above, so it takes the
 % same two arguments or every numbered item loses its label again the moment this
 % layer loads: #1 the counter's NAME (stepped through \refstepcounter, which
@@ -1523,7 +1524,7 @@ const MiniLaTeXKernel = `
 % to its own register and its \setlength writes the one \caption then reads.
 \newlength\abovecaptionskip \setlength\abovecaptionskip{10pt}
 \newlength\belowcaptionskip \setlength\belowcaptionskip{0pt}
-\def\captionof#1#2{\def\@captype{#1}\caption{#2}}
+\def\captionof#1{\def\@captype{#1}\caption}
 % \long: the body reaches this through \newcommand\caption@ibox[3] (caption.sty:457,
 % unstarred, so \long) and \long\def\subcaption@@@subfloat#1#2#3 (subcaption.sty:270).
 % Ours stands in for both, and grabs the body itself.

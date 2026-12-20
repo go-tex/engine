@@ -3172,6 +3172,9 @@ func (e *Engine) scanInt() int {
 				if m.kind == mPrim && m.name == "lastpenalty" {
 					return sign * e.lastPenalty()
 				}
+				if m.kind == mPrim && m.name == "hyphenchar" {
+					return sign * e.scanHyphenChar()
+				}
 				if m.kind == mPrim {
 					if v, ok := e.groupQuery(m.name); ok {
 						return sign * v

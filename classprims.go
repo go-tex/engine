@@ -169,7 +169,8 @@ const LaTeX2eClassLead = `
 % \@startsection{name}{level}{indent}{beforeskip}{afterskip}{style} then *|[toc]|{title}.
 % The unstarred form NUMBERS the heading: when level<=secnumdepth it steps the
 % name's counter and prefixes \the<name>; the starred form is unnumbered. The
-% optional [toc-title] is accepted and ignored.
+% optional [toc-title] is the heading's entry in the contents and the text a
+% \nameref to it gives (\@currentlabelname); the page still shows the long title.
 %
 % The beforeskip (#4) and afterskip (#5) are the real vertical space a heading
 % consumes and MUST be honoured, not replaced by a fixed \medskip: article.cls
@@ -229,7 +230,12 @@ const LaTeX2eClassLead = `
 % continuations take {short}{long}, and \@gxsecplain hands the one title twice.
 \long\def\@gxsecopt#1#2#3#4#5[#6]#7{#5{#1}{#2}{#3}{#4}{#6}{#7}}
 \long\def\@gxsecplain#1#2#3#4#5#6{#5{#1}{#2}{#3}{#4}{#6}{#6}}
-\long\def\@gxstar#1#2#3#4#5#6{\@gxhead{\@tsstyle{#1}{#3}}{\@tstitle{#1}{#6}}{\@tsafter{#1}{#4}}}
+% \@gxname{title}: the name a \label after this heading carries for \nameref.
+% nameref.sty runs \NR@gettitle in \@sect, \@ssect, \@part, \@spart, \@chapter and
+% \@schapter (nameref.sty:150-211), so EVERY heading sets it, starred or not and
+% numbered or not; a heading that did not would leave the previous one's.
+\long\def\@gxname#1{\begingroup\def\label##1{}\xdef\@currentlabelname{#1}\endgroup}
+\long\def\@gxstar#1#2#3#4#5#6{\@gxname{#6}\@gxhead{\@tsstyle{#1}{#3}}{\@tstitle{#1}{#6}}{\@tsafter{#1}{#4}}}
 % A sectioning command sets the running MARK, which is how a head shows the
 % section it is on: \@sect runs \csname #1mark\endcsname{#7} (latex.ltx:12796 and
 % :12806, both the display and the run-in heading). An unnumbered-but-not-starred
@@ -241,7 +247,7 @@ const LaTeX2eClassLead = `
 % The marks default to \@gobble (latex.ltx:12870-12872), so this costs nothing
 % until a page style redefines them; \ps@headings does
 % \def\sectionmark##1{\markright{\MakeUppercase{…##1}}}.
-\long\def\@gxnum#1#2#3#4#5#6{\ifnum#2>\c@secnumdepth\csname #1mark\endcsname{#5}\@gxhead{\@tsstyle{#1}{#3}}{\@tstitle{#1}{#6}}{\@tsafter{#1}{#4}}\else\refstepcounter{#1}\csname #1mark\endcsname{#5}\@tocentry{toc}{#2}{\csname the#1\endcsname}{#5}\@gxhead{\@tsstyle{#1}{#3}}{\@tslabel{#1}\@tstitle{#1}{#6}}{\@tsafter{#1}{#4}}\fi}
+\long\def\@gxnum#1#2#3#4#5#6{\@gxname{#5}\ifnum#2>\c@secnumdepth\csname #1mark\endcsname{#5}\@gxhead{\@tsstyle{#1}{#3}}{\@tstitle{#1}{#6}}{\@tsafter{#1}{#4}}\else\refstepcounter{#1}\csname #1mark\endcsname{#5}\@tocentry{toc}{#2}{\csname the#1\endcsname}{#5}\@gxhead{\@tsstyle{#1}{#3}}{\@tslabel{#1}\@tstitle{#1}{#6}}{\@tsafter{#1}{#4}}\fi}
 % titlesec hooks (\titleformat / \titlespacing store per-name macros, see
 % classkernel.go). With nothing stored they expand to the class's own argument, so
 % a document without titlesec sets exactly what it did before.
@@ -365,7 +371,7 @@ const LaTeX2eClassLead = `
   \@afterindenttrue
   \ifdim\@tempskipa<\z@ \@tempskipa-\@tempskipa \@afterindentfalse\fi
   \@gxbeforeskip
-  \@gxhead{#4}{#5}{#3}}
+  \@gxname{#5}\@gxhead{#4}{#5}{#3}}
 % \@afterheading (latex.ltx \@xsect): when the heading's beforeskip was negative
 % (\@afterindentfalse) the paragraph after it is not indented — \section in article
 % and report, where tectonic sets the first paragraph flush with the margin. The
