@@ -1990,7 +1990,7 @@ func (e *Engine) loadMore() {
 	e.prim("renewcommandx", func(e *Engine) { e.doNewcommandx(xpDeclare) })
 	e.prim("providecommandx", func(e *Engine) { e.doNewcommandx(xpProvide) })
 	e.prim("DeclareRobustCommandx", func(e *Engine) { e.doNewcommandx(xpDeclare) })
-	e.prim("renewcommand", func(e *Engine) { e.doNewcommand() })
+	e.prim("renewcommand", func(e *Engine) { e.doRenewcommand() })
 	e.prim("providecommand", func(e *Engine) { e.doProvidecommand() })
 	e.prim("newenvironment", func(e *Engine) { e.doNewenvironment() })
 	e.prim("renewenvironment", func(e *Engine) { e.doNewenvironment() })

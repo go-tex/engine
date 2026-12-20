@@ -8,51 +8,143 @@ import (
 	"testing"
 )
 
-// \newcommand{\pnumber[1]}{...} is legal LaTeX: the braces delimit the argument of
-// \new@command and vanish when it is substituted, so the call reads
-// \newcommand\pnumber[1]{...}, a macro of ONE argument. 2607.17075 spells it so.
-// The name reader used to drop everything after the control sequence, so the
-// macro took no argument, typeset its body "P_{#1}" and left the real argument
-// behind: page 1 held that text alone.
-func TestNewcommandNameBracedWithItsArgumentCount(t *testing.T) {
+// Every expected string below was produced by pdfTeX 3.141592653-2.6-1.40.26
+// (TeX Live 2025) on the same input, read back with pdftotext.
+//
+// \newcommand{\pnumber[1]}{B} is legal LaTeX, and it does NOT define a macro of
+// one mandatory argument. latex.ltx:1241 is \new@command#1{\@testopt{\@newcommand#1}0}:
+// the braces vanish, \@testopt appends [0] when no [ follows, and
+// \@newcommand\pnumber[1][0]{B} is ONE OPTIONAL argument with default 0.
+// 2607.17075 spells its macros so.
+func TestNewcommandBracedCountIsOneOptionalArgument(t *testing.T) {
 	src := `\documentclass{article}
 \newcommand{\pnumber[1]}{<<#1>>}
-\newcommand{\plain}[1]{(#1)}
-\renewcommand{\plain[1]}{{#1}}
+\newcommand*{\pstar[1]}{<<#1>>}
 \begin{document}
-A\pnumber{XY}B \plain{ZW}C
+[A\pnumber{x}B] [C\pnumber[y]D] [E\pstar{x}F] [G\pstar[y]H]
 \end{document}`
 	e, err := compile([]byte(src), Options{Lenient: true})
 	if err != nil {
 		t.Fatalf("compile: %v", err)
 	}
 	txt := mvlText(e.mvl)
-	if !strings.Contains(txt, "A<<XY>>B") {
-		t.Errorf(`\pnumber{XY} should typeset "<<XY>>"; got %q`, txt)
-	}
-	if !strings.Contains(txt, "ZWC") {
-		t.Errorf(`\plain{ZW} (renewed with a braced count) should typeset "ZW"; got %q`, txt)
-	}
-	if strings.Contains(txt, "#1") {
-		t.Errorf("the parameter leaked into the text: %q", txt)
+	for _, want := range []string{"[A<<0>>xB]", "[C<<y>>D]", "[E<<0>>xF]", "[G<<y>>H]"} {
+		if !strings.Contains(txt, want) {
+			t.Errorf("want %q in %q", want, txt)
+		}
 	}
 }
 
-// A braced name with nothing after it still works, and a nested group after the
-// name is handed back whole.
-func TestNewcommandBracedNameAlone(t *testing.T) {
+// \renewcommand goes through \renew@command, which tests \@ifundefined on the
+// string "\plain[1]", raises "Command \plain[1] undefined" and goes on with
+// \new@command\plain and [1] still in the input: a plain one-argument macro,
+// with no optional argument (pdfTeX: I\plain{z}J is IzJ, K\plain[w]L is K[w]L).
+func TestRenewcommandBracedCountIsAPlainMacroAndAnError(t *testing.T) {
+	src := `\documentclass{article}
+\newcommand{\plain}[1]{(#1)}
+\renewcommand{\plain[1]}{{#1}}
+\begin{document}
+I\plain{z}J K\plain[w]L
+\end{document}`
+	e, err := compile([]byte(src), Options{Lenient: true})
+	if err != nil {
+		t.Fatalf("compile: %v", err)
+	}
+	txt := mvlText(e.mvl)
+	for _, want := range []string{"IzJ", "K[w]L"} {
+		if !strings.Contains(txt, want) {
+			t.Errorf("want %q in %q", want, txt)
+		}
+	}
+	if len(e.SkippedCommands()) == 0 {
+		t.Error("the lenient run should tally pdflatex's \"Command \\plain[1] undefined\"")
+	}
+	if _, err := compile([]byte(src), Options{}); err == nil {
+		t.Error("the strict run should stop on \"Command \\plain[1] undefined\"")
+	}
+}
+
+// A braced name with nothing after it is untouched, and a count followed by
+// the real [default] bracket keeps both: \newcommand{\duo[2]}{..} is
+// \@newcommand\duo[2][0], so #1 is optional (0) and #2 is the first group
+// (pdfTeX: O\duo{a}{b}P is O0|abP, Q\duo[a]{b}R is Qa|bR).
+func TestNewcommandBracedNameAloneAndWithTwoArguments(t *testing.T) {
 	src := `\documentclass{article}
 \newcommand{\solo}{SOLO}
 \newcommand{\duo[2]}{{#1|#2}}
 \begin{document}
-\solo \duo{a}{b}
+M\solo N O\duo{a}{b}P Q\duo[a]{b}R
 \end{document}`
 	e, err := compile([]byte(src), Options{Lenient: true})
 	if err != nil {
 		t.Fatalf("compile: %v", err)
 	}
 	txt := mvlText(e.mvl)
-	if !strings.Contains(txt, "SOLO") || !strings.Contains(txt, "a|b") {
-		t.Errorf("want SOLO and a|b; got %q", txt)
+	for _, want := range []string{"MSOLON", "O0|abP", "Qa|bR"} {
+		if !strings.Contains(txt, want) {
+			t.Errorf("want %q in %q", want, txt)
+		}
+	}
+}
+
+// \newcommand{\x[2][d]} is an error in pdflatex (\@xargdef takes the second [ as
+// the body): it must be reported, not quietly accepted as a two-argument macro.
+func TestNewcommandBracedCountWithDefaultIsAnError(t *testing.T) {
+	src := `\documentclass{article}
+\newcommand{\x[2][d]}{<#1|#2>}
+\begin{document}
+A
+\end{document}`
+	if _, err := compile([]byte(src), Options{}); err == nil {
+		t.Error("strict: \\newcommand{\\x[2][d]} should be an error")
+	}
+	e, err := compile([]byte(src), Options{Lenient: true})
+	if err != nil {
+		t.Fatalf("lenient compile: %v", err)
+	}
+	if len(e.SkippedCommands()) == 0 {
+		t.Error("lenient: the error should be tallied")
+	}
+}
+
+// A brace that never closes must not break a later \verb: the look-ahead stops at
+// \verb (it reads no further, so the argument is not tokenised) and hands back
+// what it read. Here the group opened after the name is never closed before
+// \verb.
+func TestNewcommandUnclosedBraceLeavesVerbAlone(t *testing.T) {
+	src := `\documentclass{article}
+\newcommand{\lost[1]
+\begin{document}
+\verb|v_{x}| after
+\end{document}`
+	e, err := compile([]byte(src), Options{Lenient: true})
+	if err != nil {
+		t.Fatalf("compile: %v", err)
+	}
+	if txt := mvlText(e.mvl); !strings.Contains(txt, "v_{x}") {
+		t.Errorf("the \\verb argument was lost: %q", txt)
+	}
+}
+
+// \newcommandx and \NewDocumentCommand do not follow \@testopt, so they keep
+// reading the braced name as before.
+func TestNewcommandxAndDocumentCommandKeepTheirNameReader(t *testing.T) {
+	src := `\documentclass{article}
+\usepackage{xargs}
+\usepackage{xparse}
+\newcommandx{\xa}[1]{<#1>}
+\NewDocumentCommand{\xd}{m}{[#1]}
+\begin{document}
+A\xa{p}B C\xd{q}D
+\end{document}`
+	e, err := compile([]byte(src), Options{Lenient: true})
+	if err != nil {
+		t.Fatalf("compile: %v", err)
+	}
+	txt := mvlText(e.mvl)
+	for _, want := range []string{"A<p>B", "C[q]D"} {
+		if !strings.Contains(txt, want) {
+			t.Errorf("want %q in %q", want, txt)
+		}
 	}
 }

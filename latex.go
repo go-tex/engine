@@ -2626,14 +2626,18 @@ func (e *Engine) LoadLaTeX() error {
 // body). When a second bracket [default] is present, the FIRST of the nargs
 // parameters becomes optional: at call time #1 comes from a bracketed [..]
 // argument if one is supplied, otherwise from default (standard LaTeX semantics).
-func (e *Engine) doNewcommand() { e.doNewcommandMode(false) }
+func (e *Engine) doNewcommand() { e.doNewcommandMode(false, false) }
+
+// doRenewcommand is \renewcommand: the grammar of \newcommand, except for a
+// braced name carrying an argument count (see scanKernelCmdName).
+func (e *Engine) doRenewcommand() { e.doNewcommandMode(false, true) }
 
 // doProvidecommand implements \providecommand: it reads and consumes the same
 // grammar as \newcommand but only defines \name when it is not already defined,
 // so a fallback definition never clobbers a real one.
-func (e *Engine) doProvidecommand() { e.doNewcommandMode(true) }
+func (e *Engine) doProvidecommand() { e.doNewcommandMode(true, false) }
 
-func (e *Engine) doNewcommandMode(provide bool) {
+func (e *Engine) doNewcommandMode(provide, renew bool) {
 	// ltdefns.dtx: \newcommand and friends go through \@star@or@long, which sets
 	//
 	//	\@ifstar{\let\l@ngrel@x\relax …}{\let\l@ngrel@x\long …}
@@ -2643,7 +2647,7 @@ func (e *Engine) doNewcommandMode(provide bool) {
 	// short, the \par check of tex.web §392 fires on ordinary documents — measured,
 	// 10 of 12 real talks tripped it.
 	star := e.peekStar() // \newcommand* / \renewcommand* / \providecommand*: short form
-	name := e.scanCmdName()
+	name := e.scanKernelCmdName(renew)
 	nargs := e.scanOptBracketInt()
 	optDefault, optArg := e.scanOptBracketToks() // optional [default]: 1st arg optional
 	e.skipOptSpace()
@@ -2802,29 +2806,8 @@ func (e *Engine) scanCmdName() string {
 		if ok && n.cs_ {
 			name = n.cs
 		}
-		// The braces are only the argument delimiters of \new@command: they
-		// vanish when #1 is substituted, so whatever follows the name inside them
-		// is read as the rest of the call. \newcommand{\pnumber[1]}{…} is thus
-		// \newcommand\pnumber[1]{…}, a one-argument macro (2607.17075 writes it
-		// so). Hand the tokens up to the matching } back, in order.
-		var rest []tok
-		for depth := 0; ; {
-			c, ok := e.getNext()
-			if !ok {
-				break
-			}
-			if !c.cs_ && c.cat == catBegin {
-				depth++
-			} else if !c.cs_ && c.cat == catEnd {
-				if depth == 0 {
-					break
-				}
-				depth--
-			}
-			rest = append(rest, c)
-		}
-		for i := len(rest) - 1; i >= 0; i-- {
-			e.back(rest[i])
+		if c, ok := e.getNext(); ok && !(c.cat == catEnd && !c.cs_) {
+			e.back(c)
 		}
 		return name
 	}
@@ -2833,6 +2816,131 @@ func (e *Engine) scanCmdName() string {
 	}
 	e.back(t)
 	return ""
+}
+
+// braceLookAhead bounds how far scanKernelCmdName reads for a closing brace.
+const braceLookAhead = 64
+
+// scanKernelCmdName is the name reader of \newcommand, \renewcommand and
+// \providecommand, which follow latex.ltx rather than the looser readers of
+// \newcommandx and \NewDocumentCommand (those keep scanCmdName).
+//
+// latex.ltx:1241 is \new@command#1{\@testopt{\@newcommand#1}0}. The braces
+// delimit #1 and vanish on substitution, so \newcommand{\pnumber[1]}{B} reads as
+// \@testopt{\@newcommand\pnumber[1]}0{B}; \@testopt (\kernel@ifnextchar[) then
+// appends [0] when no [ follows, giving \@newcommand\pnumber[1][0]{B}: ONE
+// OPTIONAL argument with default 0 (pdfTeX 1.40.26: \pnumber{x} is <<0>>x,
+// \pnumber[x] is <<x>>). \renewcommand goes through \renew@command, which tests
+// \@ifundefined on the whole "\pnumber[1]" string, raises "Command … undefined"
+// and carries on with \new@command\pnumber and the [1] still in the input, which
+// \@testopt accepts: a plain one-argument macro.
+//
+// Anything other than a single [n] after the name (\x[2][d]) is an error in
+// pdflatex too (\@xargdef takes the second [ as its body); report it and let the
+// tokens through, so what follows is mis-read as it is there.
+//
+// The look-ahead stops at \verb and \par and after braceLookAhead tokens: a brace
+// that never closes must not tokenise a later \verb argument. Then everything read
+// is handed back and the name stands alone.
+func (e *Engine) scanKernelCmdName(renew bool) string {
+	e.skipOptSpace()
+	t, ok := e.getNext()
+	if !ok {
+		return ""
+	}
+	if !(t.cat == catBegin && !t.cs_) {
+		if t.cs_ {
+			return t.cs
+		}
+		e.back(t)
+		return ""
+	}
+	n, ok := e.getNext()
+	name := ""
+	if ok && n.cs_ {
+		name = n.cs
+	}
+	var rest []tok
+	closed := false
+	for depth := 0; len(rest) < braceLookAhead; {
+		c, ok := e.getNext()
+		if !ok {
+			break
+		}
+		if c.cs_ && (c.cs == "verb" || c.cs == "par") {
+			e.back(c)
+			break
+		}
+		if !c.cs_ && c.cat == catBegin {
+			depth++
+		} else if !c.cs_ && c.cat == catEnd {
+			if depth == 0 {
+				closed = true
+				break
+			}
+			depth--
+		}
+		rest = append(rest, c)
+	}
+	back := func(toks []tok) {
+		for i := len(toks) - 1; i >= 0; i-- {
+			e.back(toks[i])
+		}
+	}
+	if !closed {
+		back(rest)
+		return name
+	}
+	if len(rest) == 0 {
+		return name
+	}
+	spelled := "\\" + name
+	for _, c := range rest {
+		spelled += c.String()
+	}
+	if renew {
+		e.reportNewcommand("Command " + spelled + " undefined")
+		back(rest)
+		return name
+	}
+	if !isBracketCount(rest) {
+		e.reportNewcommand("braced \\newcommand name " + spelled + " is not \\name[n]")
+		back(rest)
+		return name
+	}
+	e.skipOptSpace()
+	if c, ok := e.getNext(); ok {
+		next := c.is('[', catOther)
+		e.back(c)
+		if !next {
+			back([]tok{chTok('[', catOther), chTok('0', catOther), chTok(']', catOther)})
+		}
+	}
+	back(rest)
+	return name
+}
+
+// isBracketCount reports whether toks spell exactly [n], n one or more digits.
+func isBracketCount(toks []tok) bool {
+	if len(toks) < 3 || !toks[0].is('[', catOther) || !toks[len(toks)-1].is(']', catOther) {
+		return false
+	}
+	for _, c := range toks[1 : len(toks)-1] {
+		if c.cs_ || c.ch < '0' || c.ch > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+// reportNewcommand raises what pdflatex raises as a LaTeX error for a braced
+// \newcommand name: strict mode stops, lenient mode tallies it and carries on.
+func (e *Engine) reportNewcommand(msg string) {
+	if e.tolerant() {
+		e.recordSkippedLength("newcommand: " + msg)
+		return
+	}
+	e.fail(msg)
 }
 
 // scanOptBracketInt reads an optional [n] and returns n (0 if absent).
