@@ -2010,9 +2010,10 @@ func (e *Engine) loadMore() {
 	// \baselineskip the caption should have received.
 	e.prim("rule", func(e *Engine) { e.leaveVMode(); e.place(e.doRuleNode()) })
 	e.prim("parbox", func(e *Engine) { e.place(e.doParbox()) })
-	e.prim("fbox", func(e *Engine) { e.place(e.doFbox()) })
+	// \fbox, \framebox and \makebox open with \leavevmode (latex.ltx:14558, 14571, 14453).
+	e.prim("fbox", func(e *Engine) { e.leaveVMode(); e.place(e.doFbox()) })
 	e.prim("gotex@tightframe", func(e *Engine) { e.place(e.doTightFrame()) })
-	e.prim("framebox", func(e *Engine) { e.place(e.doFramebox()) })
+	e.prim("framebox", func(e *Engine) { e.leaveVMode(); e.place(e.doFramebox()) })
 	// Text decorations: a rule under (\underline), through (\sout) or over the text.
 	e.prim("underline", func(e *Engine) { e.place(e.makeDeco('u')) })
 	e.prim("sout", func(e *Engine) { e.place(e.makeDeco('s')) })
