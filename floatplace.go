@@ -474,21 +474,32 @@ func (e *Engine) pagesWithFloats() []*boxNode {
 	// as many as fit a page (bounded by the column height), the same packing the end-of-document
 	// flush uses below. It reports that the page limit was hit.
 	flushDeferred := func() (stop bool) {
+		// \@makefcolumn is \@tryfcolumn with \@fpmin = -\maxdimen (latex.ltx:19605-19610):
+		// the same choice as at a page start, only without the fraction test. What it
+		// leaves (taller than the column; the p bit is not asked) is not a float page: it waits for
+		// the top of the next page, as after \@doclearpage's \clearpage.
 		for len(deferred) > 0 && len(pages) < maxPages {
-			var pageFloats []anchoredFloat
-			h := 0
-			for len(deferred) > 0 { // float pages are bounded by the column height, never \totalnumber (ltoutput.dtx:3792-3971)
-				need := fh(deferred[0])
-				if len(pageFloats) > 0 {
-					need += e.floatSep()
-				}
-				if len(pageFloats) > 0 && h+need > vsize {
-					break
-				}
-				h += need
-				pageFloats = append(pageFloats, deferred[0])
-				deferred = deferred[1:]
+			// \@testfp is \@gobble there too: the p bit is not asked either.
+			view := make([]anchoredFloat, len(deferred))
+			copy(view, deferred)
+			for i := range view {
+				view[i].c.allowPage = true
 			}
+			fpIdx := floatPageSelection(view, fh, vsize, -(1 << 40), e.fpSep())
+			if len(fpIdx) == 0 {
+				break
+			}
+			var pageFloats, rest []anchoredFloat
+			k := 0
+			for i, af := range deferred {
+				if k < len(fpIdx) && fpIdx[k] == i {
+					pageFloats = append(pageFloats, af)
+					k++
+				} else {
+					rest = append(rest, af)
+				}
+			}
+			deferred = rest
 			emitFloatPage(pageFloats)
 		}
 		// The page cap is part of the loop condition, so no page past it is built.
@@ -796,12 +807,15 @@ pageLoop:
 			bi++
 			flTrace("\\FloatBarrier at page %d start: %d bottom, %d deferred", len(pages)+1, len(bottom), len(deferred))
 			if bar.flushes(len(bottom), len(deferred)) {
+				// \@doclearpage (latex.ltx:18895) does not ship the page as it stands:
+				// \xdef\@deferlist{\@toplist\@botlist\@deferlist} puts the floats already
+				// set at the top and the bottom BACK in front of the waiting ones, and
+				// \@makefcolumn sets them all together on the float pages.
 				if len(top) > 0 || len(bottom) > 0 {
-					pages = append(pages, e.assembleMixedPage(top, nil, bottom, len(pages)+1))
-					if len(pages) >= maxPages {
-						e.notePageLimit()
-						break pageLoop
-					}
+					back := make([]anchoredFloat, 0, len(top)+len(bottom)+len(deferred))
+					back = append(back, top...)
+					back = append(back, bottom...)
+					deferred = append(back, deferred...)
 				}
 				if flushDeferred() {
 					break pageLoop
