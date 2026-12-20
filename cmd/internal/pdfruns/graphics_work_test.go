@@ -6,6 +6,7 @@ package pdfruns
 import (
 	"bytes"
 	"compress/zlib"
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -59,13 +60,27 @@ func readAll(t *testing.T, objs []string, pages int) (*GraphicsReader, [][]Graph
 	gr := NewGraphicsReader(doc)
 	var out [][]Graphic
 	for p := 1; p <= pages; p++ {
-		gs, err := gr.Page(p)
+		var gs []Graphic
+		noPanic(t, "Page", func() { gs, err = gr.Page(p) })
 		if err != nil {
 			t.Fatal(err)
 		}
 		out = append(out, gs)
 	}
 	return gr, out
+}
+
+// noPanic runs f and fails the test by assertion, not by a crash, when f panics:
+// a guard that is gone must read as a wrong answer, never as a PANIC that ends
+// the whole test binary.
+func noPanic(t *testing.T, what string, f func()) {
+	t.Helper()
+	defer func() {
+		if r := recover(); r != nil {
+			t.Fatalf("%s panicked: %v", what, r)
+		}
+	}()
+	f()
 }
 
 // One form over the size limit, drawn through 300 wrappers: the form is read
@@ -349,6 +364,38 @@ func TestFinalOfAReferenceChain(t *testing.T) {
 	}
 	if got := g.final(reader.Ref{Num: 77}); got != (reader.Ref{Num: 77}) {
 		t.Errorf("final of a missing object = %v, want it unchanged", got)
+	}
+	// A lookup that fails (the document cannot be repaired) ends no chain: the
+	// object is known by the reference it was reached by, not by the one before
+	// the failure (3 -> 4 -> 5, and the lookup of 5 fails).
+	g.get = func(r reader.Ref) (reader.Object, error) {
+		if r.Num == 5 {
+			return nil, errors.New("lookup failed")
+		}
+		return doc.Get(r)
+	}
+	if got := g.final(reader.Ref{Num: 3}); got != (reader.Ref{Num: 3}) {
+		t.Errorf("final of a chain whose lookup fails = %v, want the reference it was reached by (3 0 R)", got)
+	}
+}
+
+// read of no stream is undecodable and charges nothing.
+func TestReadOfNoStreamIsUndecodableAndFree(t *testing.T) {
+	doc, err := Open(objectsPDF([]string{
+		"<< /Type /Catalog /Pages 2 0 R >>",
+		"<< /Type /Pages /Kids [] /Count 0 >>",
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	g := NewGraphicsReader(doc)
+	var st step
+	noPanic(t, "read(nil)", func() { st = g.read(nil) })
+	if st.why != WhyUndecodable || st.digest != "" || st.next != nil {
+		t.Errorf("read(nil) = %+v, want only why %q", st, WhyUndecodable)
+	}
+	if g.charged != 0 || g.decodes != 0 {
+		t.Errorf("read(nil) charged %d in %d decodes, want none", g.charged, g.decodes)
 	}
 }
 

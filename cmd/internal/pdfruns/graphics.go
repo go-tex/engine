@@ -102,11 +102,14 @@ type GraphicsReader struct {
 	decodes int // forms read (a test witness, with the budget)
 	charged int // bytes charged to the budget
 	walks   int // steps of the wrapper walks, cached or not (a test witness)
+	// get looks an indirect object up. It is the document's Get; a test replaces
+	// it to make a lookup fail, which a well-formed document never does.
+	get func(reader.Ref) (reader.Object, error)
 }
 
 // NewGraphicsReader returns a reader for doc, with a fresh budget.
 func NewGraphicsReader(doc *reader.Document) *GraphicsReader {
-	return &GraphicsReader{doc: doc, steps: map[reader.Ref]step{}, budget: docDecodeBudget}
+	return &GraphicsReader{doc: doc, steps: map[reader.Ref]step{}, budget: docDecodeBudget, get: doc.Get}
 }
 
 // digest is Graphic.Digest and Graphic.DigestWhy of the form stream s, reached
@@ -145,6 +148,10 @@ func (g *GraphicsReader) digest(s *reader.Stream, obj reader.Object) (digest, wh
 
 // read decodes the form stream s once and settles what it is.
 func (g *GraphicsReader) read(s *reader.Stream) step {
+	if s == nil {
+		// Not a stream: nothing to read, and no decode is charged for it.
+		return step{why: WhyUndecodable}
+	}
 	if min(maxFormBytes, g.budget) <= 0 {
 		return step{why: WhyBudget}
 	}
@@ -225,8 +232,12 @@ func (g *GraphicsReader) final(obj reader.Object) reader.Object {
 		return obj
 	}
 	for range maxRefHops {
-		// A failed Get yields no object, which is not a Ref: the chain ends at r.
-		v, _ := g.doc.Get(r)
+		v, err := g.get(r)
+		if err != nil {
+			// A chain that dangles does not resolve: the form is known by the
+			// reference it was reached by.
+			return obj
+		}
 		next, ok := v.(reader.Ref)
 		if !ok {
 			return r
