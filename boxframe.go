@@ -92,7 +92,24 @@ func (e *Engine) doFramebox() frameNode {
 	list, _ := e.grabHboxList()
 	var inner *boxNode
 	if hasWidth {
-		inner = hpackSP(alignList(list, pos), packTo, width)
+		// \framebox[W] is W wide in TOTAL (latex.ltx 14571-14585): the content and
+		// its \fboxsep paddings are packed to W and \@frameb@x{\kern-\fboxrule}
+		// pulls the frame's two rules back over the box. The inner box here is
+		// what the frame surrounds, so it is W-2(sep+rule) wide. The rules sit
+		// over the outer \fboxrule of the padding, so an l or r aligned content
+		// starts (ends) \fboxrule further out than the inner box's edge.
+		fil := glueNode{spec: glueSpec{stretch: unity, stretchOrder: 1}}
+		pull := kernNode{width: -rule}
+		var items []node
+		switch pos {
+		case 'l':
+			items = append(append([]node{pull}, list...), fil)
+		case 'r':
+			items = append(append([]node{fil}, list...), pull)
+		default:
+			items = alignList(list, pos)
+		}
+		inner = hpackSP(items, packTo, width-2*(sep+rule))
 	} else {
 		inner = hpackSP(list, packNatural, 0)
 	}

@@ -1249,9 +1249,9 @@ const LaTeX2eClassKernel = `
 % bodies are ltpictur's own (latex.ltx:11673-11689, 11786-11789).
 \let\gotex@origmakebox\makebox
 \let\gotex@origframebox\framebox
-\def\makebox{\leavevmode\@ifnextchar(\@makepicbox\gotex@origmakebox}
+\def\makebox{\@ifnextchar(\@makepicbox\gotex@origmakebox}
 \def\framebox{\@ifnextchar(\@framepicbox\gotex@origframebox}
-\def\@makepicbox(#1,#2){%
+\def\@makepicbox(#1,#2){\leavevmode
   \@ifnextbracket{\@imakepicbox(#1,#2)}{\@imakepicbox(#1,#2)[]}}
 \long\def\@imakepicbox(#1,#2)[#3]#4{%
   \@defaultunitsset\@tempdimc{#2}\unitlength
