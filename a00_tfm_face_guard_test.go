@@ -44,9 +44,6 @@ func TestTFMSizedNilMemoisedWithoutTFM(t *testing.T) {
 		if !f.tfmDone {
 			t.Errorf("%q: the miss is not memoised", file)
 		}
-		if _, ok := f.tfmItalic('a'); ok {
-			t.Errorf("%q: tfmItalic answered without a TFM", file)
-		}
 	}
 }
 

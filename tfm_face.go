@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"fmt"
 	"math"
 	"strings"
 
@@ -65,14 +66,24 @@ func (o *OpenTypeFont) tfmSized() *tfm.Sized {
 	if name == "" || !(o.pt > 0) || math.IsInf(o.pt, 0) {
 		return nil
 	}
+	// An error is the answer "no TFM here": the face keeps its OpenType metrics.
+	o.tfmS, _ = sizedTFM(name, o.pt)
+	return o.tfmS
+}
+
+// sizedTFM loads the embedded TFM name and scales it to pt points, rounded to
+// sp. It refuses a name with no embedded TFM, and a size Scale cannot take (sp
+// 0, or 2048pt and over).
+func sizedTFM(name string, pt float64) (*tfm.Sized, error) {
 	f, err := loadTFM(name)
 	if err != nil {
-		return nil
+		return nil, fmt.Errorf("tfm %s: %w", name, err)
 	}
-	// Scale returns a nil *Sized with its error for a size outside
-	// (0, 2048pt); nil is the answer wanted, so the error is not read.
-	o.tfmS, _ = f.Scale(tfm.Sp(nfssSp(boundFontPt(o.pt))))
-	return o.tfmS
+	s, err := f.Scale(tfm.Sp(nfssSp(boundFontPt(pt))))
+	if err != nil {
+		return nil, fmt.Errorf("tfm %s at %gpt: %w", name, pt, err)
+	}
+	return s, nil
 }
 
 // tfmItalic is the TFM italic correction of r in sp, and whether the TFM
