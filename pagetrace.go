@@ -58,11 +58,56 @@ func (p *pageSoFar) pageTotals() string {
 	return b.String()
 }
 
+// maxPageTrace bounds the trace. TeX's own log is quadratic in a pathological case
+// (every item of a long unbreakable list prints a line, 23 MB for one thousand
+// items), so a cap is the only protection a caller has against a hostile input.
+const maxPageTrace = 64 << 20
+
+// tracePageLine appends one line to the trace of the shipping pagination, which
+// Diagnostics hands to the caller after the \message text. It is never written to
+// e.out: Run returns that before any page is built, and a pagination that ran twice
+// would have written everything twice.
 func (e *Engine) tracePageLine(s string) {
-	if e.out.Len() > 0 {
-		e.out.WriteByte('\n')
+	if e.pageTraceCut {
+		return
 	}
-	e.out.WriteString(s)
+	if len(e.pageTrace)+len(s)+1 > maxPageTrace {
+		e.pageTraceCut = true
+		e.pageTrace = append(e.pageTrace, "\n% [page trace truncated]"...)
+		return
+	}
+	if len(e.pageTrace) > 0 {
+		e.pageTrace = append(e.pageTrace, '\n')
+	}
+	e.pageTrace = append(e.pageTrace, s...)
+}
+
+// sampleTracingPages is where the value of \tracingpages is read: TeX reads it each
+// time build_page runs, and the page builder here runs after the whole document, so
+// the main loop records every CHANGE of the value as a marker on the main list and
+// findPageBreak replays them. Reading it at pagination, as this did, made a value
+// set in the body count for the whole document and one reset before \end count for
+// none.
+func (e *Engine) sampleTracingPages() {
+	v := e.namedInt("tracingpages")
+	if v == e.traceSeen {
+		return
+	}
+	e.traceSeen = v
+	e.traceMarks++
+	e.contributePageCounterSet(pageCounterSetNode{value: v, trace: true})
+}
+
+// traceStateAt is the value of \tracingpages in force where list[start] sits: the
+// nearest marker before it, or base (the value in force where list itself begins,
+// for a region cut out of the main list).
+func traceStateAt(list []node, start, base int) int {
+	for i := start - 1; i >= 0; i-- {
+		if s, ok := list[i].(pageCounterSetNode); ok && s.trace {
+			return s.value
+		}
+	}
+	return base
 }
 
 func (e *Engine) tracePageGoal(goal, maxDepth int) {
@@ -82,4 +127,16 @@ func (e *Engine) tracePageBreak(p *pageSoFar, goal int, b float64, pen int, c fl
 		mark = "#"
 	}
 	e.tracePageLine(fmt.Sprintf("%% t=%s g=%s b=%s p=%d c=%s%s", p.pageTotals(), printScaled(goal), bs, pen, cs, mark))
+}
+
+// messagesWithPageTrace is the \message text followed, one line each, by the
+// \tracingpages lines of the last pagination.
+func (e *Engine) messagesWithPageTrace() string {
+	if len(e.pageTrace) == 0 {
+		return e.out.String()
+	}
+	if e.out.Len() == 0 {
+		return string(e.pageTrace)
+	}
+	return e.out.String() + "\n" + string(e.pageTrace)
 }

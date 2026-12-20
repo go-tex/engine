@@ -384,6 +384,20 @@ type Engine struct {
 	carrySets  []pageCounterSetNode
 	parSets    []pageCounterSetNode // writes made inside a paragraph, listed after it
 
+	// \tracingpages, see pagetrace.go. pageTrace holds the lines of the pagination
+	// that ships and nothing else: Pages() empties it on entry, so a document that is
+	// paginated twice (the PDF, then its page count) still prints one trace.
+	// pageTraceOn is true only while paginateSingleList asks findPageBreak for the page
+	// it will ship, never for the trial breaks of the float placer or a table of
+	// contents. traceMarks counts the markers on the list, so a document that never
+	// touches \tracingpages pays nothing to find the value in force at a page's start.
+	pageTrace    []byte
+	pageTraceOn  bool
+	pageTraceCut bool
+	traceMarks   int
+	traceBase    int // the value in force where the region being paginated begins
+	traceSeen    int // \tracingpages as the main loop last saw it
+
 	// enumitem (see enumitem.go): the last counter value each enumerate nesting
 	// level reached, keyed by the kernel suffix (i, ii, …), so a [resume] list can
 	// continue from it. Recorded by \@enumitemrec at every \end{enumerate}.
@@ -2241,8 +2255,10 @@ func tokEq(a, b tok) bool {
 // yet — that is the next stage).
 func (e *Engine) mainLoop() {
 	for e.err == nil {
+		e.sampleTracingPages()
 		t, ok := e.getXToken()
 		if !ok {
+			e.sampleTracingPages()
 			e.endParagraph() // flush a trailing paragraph at end of input
 			return
 		}
@@ -2869,7 +2885,7 @@ func (e *Engine) Diagnostics() Diagnostics {
 		OverfullLines:    e.badBox.overfull,
 		UnderfullLines:   e.badBox.underfull,
 		WorstOverfull:    e.badBox.worst,
-		Messages:         e.out.String(),
+		Messages:         e.messagesWithPageTrace(),
 		Shows:            e.shows.String(),
 		RunawayArgs:      e.runawayArgs,
 		RunawayMacros:    e.runawayMacros,

@@ -575,7 +575,11 @@ func (e *Engine) pagesByRegion() []*boxNode {
 			}
 			pages = append(pages, e.paginateTwoColList(slice, colW, r.span, len(pages))...)
 		} else {
+			// A one-column region traces like the plain list; the value in force where
+			// it begins is the nearest marker of the WHOLE list before it.
+			e.pageTraceOn, e.traceBase = true, traceStateAt(e.mvl, r.at, 0)
 			pages = append(pages, e.paginateSingleList(slice, len(pages))...)
+			e.pageTraceOn, e.traceBase = false, 0
 		}
 	}
 	e.hsize = savedH

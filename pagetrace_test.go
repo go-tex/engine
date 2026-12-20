@@ -3,52 +3,114 @@
 
 package engine
 
-import "testing"
+import (
+	"bytes"
+	"strings"
+	"testing"
+)
 
-// \tracingpages prints tex.web §987 and §1005-1006 lines. The fixture is the one of
-// TestPageDepthIsNotChargedAgainstVsize (three boxes 10pt tall, 2pt deep, a zero glue
-// after each, \vsize 34pt, \maxdepth 5pt), worked by hand from the WEB source:
-// page_total at each glue is 10, 22, 34 (the depth is not charged), the badness is
-// inf_bad twice and then 0 at the exact fit, and each is the new champion (c <=
-// least_page_cost), hence the #.
-func TestTracingPagesPrintsTheWebLines(t *testing.T) {
-	e, err := buildEngine(Options{}, true)
+// traceOf compiles src through the public path (Run, Pages, Diagnostics) and returns
+// the \tracingpages lines, which is what a caller of gotex -messages reads.
+func traceOf(t *testing.T, src string) string {
+	t.Helper()
+	var pdf bytes.Buffer
+	_, diag, err := CompileToPDFDiag([]byte(src), Options{}, &pdf)
 	if err != nil {
-		t.Fatalf("buildEngine: %v", err)
+		t.Fatalf("compile: %v", err)
 	}
-	if _, err := e.Run(`\tracingpages=1 `); err != nil {
-		t.Fatal(err)
+	return diag.Messages
+}
+
+// The expected lines below are copied from the log of pdflatex (TeX Live, article,
+// \tracingpages=1 in the preamble) on the same source; none is worked by hand.
+func TestTracingPagesMatchesPdflatexThreeParagraphs(t *testing.T) {
+	got := traceOf(t, "\\documentclass{article}\n\\tracingpages=1\n\\begin{document}\n"+
+		"First paragraph of the probe.\n\nSecond paragraph of the probe.\n\nThird paragraph of the probe.\n"+
+		"\\end{document}\n")
+	for _, want := range []string{
+		"%% goal height=550.0, max depth=5.0\n" +
+			"% t=10.0 g=550.0 b=10000 p=0 c=100000#\n" +
+			"% t=22.0 plus 1.0 g=550.0 b=10000 p=0 c=100000#\n" +
+			"% t=34.0 plus 2.0 g=550.0 b=10000 p=0 c=100000#\n",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("trace lacks\n%s\nin\n%s", want, got)
+		}
 	}
-	e.setNamedSkip("topskip", glueSpec{})
-	e.setNamedDimen("maxdepth", ptToSP(5))
-	e.vsize = ptToSP(34)
-	var l []node
-	for i := 0; i < 3; i++ {
-		l = append(l, &boxNode{height: ptToSP(10), depth: ptToSP(2)}, glueNode{})
-	}
-	if got := e.findPageBreak(l, 0); got != 5 {
-		t.Fatalf("breaks at %d, want 5", got)
-	}
-	const want = "%% goal height=34.0, max depth=5.0\n" +
-		"% t=10.0 g=34.0 b=10000 p=0 c=100000#\n" +
-		"% t=22.0 g=34.0 b=10000 p=0 c=100000#\n" +
-		"% t=34.0 g=34.0 b=0 p=0 c=0#"
-	if got := trimNL(e.out.String()); got != want {
-		t.Errorf("trace:\n%s\nwant:\n%s", got, want)
+	if n := strings.Count(got, "%% goal height="); n != 1 {
+		t.Errorf("%d goal lines in\n%s", n, got)
 	}
 }
 
 // With \tracingpages=0 nothing is printed, which is the control of the test above.
 func TestTracingPagesOffPrintsNothing(t *testing.T) {
+	got := traceOf(t, "\\documentclass{article}\n\\begin{document}\nOne.\n\nTwo.\n\\end{document}\n")
+	if strings.Contains(got, "goal height") || strings.Contains(got, "% t=") {
+		t.Errorf("printed a trace with \\tracingpages=0:\n%s", got)
+	}
+}
+
+// The value is read when TeX builds the page, not when the document is paginated:
+// set in the body it traces from there, and reset before the end it stops.
+func TestTracingPagesFollowsTheValueSetInTheBody(t *testing.T) {
+	got := traceOf(t, "\\documentclass{article}\n\\begin{document}\nOne.\n\n"+
+		"\\tracingpages=1\nTwo.\n\nThree.\n\n\\tracingpages=0\nFour.\n\\end{document}\n")
+	if !strings.Contains(got, "% t=") {
+		t.Fatalf("no line although the value was 1 in the middle:\n%s", got)
+	}
+	if strings.Contains(got, "t=46.0") {
+		t.Errorf("a line was printed after the value went back to 0:\n%s", got)
+	}
+}
+
+// A page is traced once however many times the trace is requested.
+func TestTracingPagesPrintsOnce(t *testing.T) {
+	src := "\\documentclass{article}\n\\tracingpages=1\n\\begin{document}\nOne.\n\\end{document}\n"
 	e, err := buildEngine(Options{}, true)
 	if err != nil {
 		t.Fatal(err)
 	}
-	e.setNamedSkip("topskip", glueSpec{})
-	e.vsize = ptToSP(34)
-	e.findPageBreak([]node{&boxNode{height: ptToSP(10)}, glueNode{}}, 0)
-	if got := e.out.String(); got != "" {
-		t.Errorf("printed %q with \\tracingpages=0", got)
+	if _, err := e.Run(src); err != nil {
+		t.Fatal(err)
+	}
+	e.Pages()
+	first := e.messagesWithPageTrace()
+	e.Pages()
+	if second := e.messagesWithPageTrace(); second != first {
+		t.Errorf("second pagination changed the trace:\n%s\n--\n%s", first, second)
+	}
+}
+
+// Tracing must not change a layout: the PDF is the same with the trace on or off.
+func TestTracingPagesDoesNotChangeThePDF(t *testing.T) {
+	body := "\\begin{document}\nOne.\n\n\\vspace{3pt}\nTwo.\n\n\\tracingpages=1\n\\vspace{3pt}\nThree.\n\n\\tracingpages=0\nFour.\n\\end{document}\n"
+	var on, off bytes.Buffer
+	if _, _, err := CompileToPDFDiag([]byte("\\documentclass{article}\n"+body), Options{}, &off); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := CompileToPDFDiag([]byte("\\documentclass{article}\n\\tracingpages=1\n"+body), Options{}, &on); err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(on.Bytes(), off.Bytes()) {
+		t.Errorf("the PDF differs with \\tracingpages on (%d bytes) and off (%d bytes)", on.Len(), off.Len())
+	}
+}
+
+// The trace is capped, so an input whose log would be quadratic cannot exhaust memory.
+func TestTracingPagesIsBounded(t *testing.T) {
+	e, err := buildEngine(Options{}, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	line := strings.Repeat("x", 1<<20)
+	for i := 0; i < 100; i++ {
+		e.tracePageLine(line)
+	}
+	if len(e.pageTrace) > maxPageTrace+64 {
+		t.Errorf("trace grew to %d bytes, cap %d", len(e.pageTrace), maxPageTrace)
+	}
+	if !e.pageTraceCut {
+		t.Error("the truncation was not recorded")
 	}
 }
 
