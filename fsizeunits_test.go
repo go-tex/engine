@@ -108,3 +108,32 @@ func TestColumnsepIsAFactorAndIsGrouped(t *testing.T) {
 		}
 	}
 }
+
+// \columnsep and \columnseprule take every assignment form a \newdimen takes,
+// and \global reaches each one: a group's end must put back a LOCAL change and
+// leave a GLOBAL one (tex.web §1214; \setlength and \addtolength are macros in
+// ltlength.dtx, so \global passes through them to the register).
+func TestColumnsepEveryAssignmentFormHonoursGlobal(t *testing.T) {
+	text := fsizeText(t, `\documentclass{article}\makeatletter\begin{document}`+
+		`\columnsep 10pt \columnseprule 1pt `+
+		`{\global\columnsep=20pt }[a=\the\columnsep]`+
+		`{\global\columnseprule=2pt }[b=\the\columnseprule]`+
+		`\columnsep 11pt {\global\advance\columnsep by 1pt }[c=\the\columnsep]`+
+		`{\global\multiply\columnsep by 2 }[d=\the\columnsep]`+
+		`{\global\divide\columnsep by 4 }[e=\the\columnsep]`+
+		`{\setlength\columnsep{3pt}[f1=\the\columnsep]}[f=\the\columnsep]`+
+		`{\global\setlength\columnsep{4pt}}[g=\the\columnsep]`+
+		`{\addtolength\columnsep{1pt}[h1=\the\columnsep]}[h=\the\columnsep]`+
+		`{\global\addtolength\columnsep{1pt}}[i=\the\columnsep]`+
+		`{\global\columnsep=7pt \columnsep=8pt [j1=\the\columnsep]}[j=\the\columnsep]`+
+		`{\columnsep=9pt \global\columnsep=6pt [k1=\the\columnsep]}[k=\the\columnsep]`+
+		`{\global\columnseprule=3pt \advance\columnseprule by 1pt }[l=\the\columnseprule]`+
+		`\end{document}`)
+	for _, want := range []string{"a=20.0pt", "b=2.0pt", "c=12.0pt", "d=24.0pt", "e=6.0pt",
+		"f1=3.0pt", "f=6.0pt", "g=4.0pt", "h1=5.0pt", "h=4.0pt", "i=5.0pt",
+		"j1=8.0pt", "j=7.0pt", "k1=6.0pt", "k=6.0pt", "l=3.0pt"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("missing %q in %q", want, firstN(text, 400))
+		}
+	}
+}

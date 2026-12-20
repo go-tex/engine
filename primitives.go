@@ -441,7 +441,8 @@ func (e *Engine) doGlobal() {
 		e.doSettodim('h', true)
 	case "settodepth":
 		e.doSettodim('d', true)
-	case "hsize", "textwidth", "columnwidth", "linewidth", "vsize", "parindent", "baselineskip":
+	case "hsize", "textwidth", "columnwidth", "linewidth", "vsize", "parindent", "baselineskip",
+		"columnsep", "columnseprule":
 		// \global\hsize=… : the engine's own dimension parameters are scoped like
 		// registers now, so the global flag has to reach the assignment or the
 		// enclosing group would put the old value back.
