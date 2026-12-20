@@ -191,3 +191,28 @@ func TestMboxAfterNoindentIsFlush(t *testing.T) {
 		t.Errorf("words %v, want AA flush at 133.77 and text on its line", ws)
 	}
 }
+
+// \mbox{a\par b} is \mbox{ab} in pdflatex: the \par does nothing in restricted
+// horizontal mode. pdflatex (article, 10pt) gives \wd = 10.55559pt (a 5.00002 +
+// b 5.55557). The engine's glyph widths are rounded to 0.01pt (it measures
+// 10.56pt, 0.0044pt more), so the bound is 0.01pt: a \par that added anything
+// (a space is 3.33pt) fails. TestParInRestrictedHorizontalMode compares the engine with itself
+// under a mock font, so this is the absolute check, under the real fonts.
+func TestMboxWithParHasPdflatexWidth(t *testing.T) {
+	src := `\documentclass{article}\pagestyle{empty}\begin{document}` +
+		`\setbox0\hbox{\mbox{a\par b}}\noindent[\ifdim\dimexpr\wd0-10.55559pt\relax<0.01pt\ifdim\dimexpr10.55559pt-\wd0\relax<0.01pt OK\else BAD\fi\else BAD\fi]\end{document}`
+	pages, err := CompileToSVGPages([]byte(src), Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(pages) != 1 {
+		t.Fatalf("%d pages, want 1", len(pages))
+	}
+	var got []string
+	for _, w := range svgWords(t, pages[0]) {
+		got = append(got, w.text)
+	}
+	if joined := strings.Join(got, ""); joined != "[OK]" {
+		t.Errorf("\\wd of \\mbox{a\\par b} is not 10.55559pt (pdflatex) to within 0.01pt: %q", joined)
+	}
+}
