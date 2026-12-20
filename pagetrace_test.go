@@ -4,6 +4,7 @@
 package engine
 
 import (
+	"io"
 	"os"
 	"strings"
 	"testing"
@@ -94,9 +95,31 @@ func TestPrintTotalsOmitsZeroComponents(t *testing.T) {
 // flushPageTrace writes the buffer to stderr once, then clears it; a nil engine
 // or an empty buffer writes nothing.
 func TestFlushPageTrace(t *testing.T) {
-	flushPageTrace(nil)
+	// Both refusals must return quietly: a nil engine and a nil buffer each
+	// write nothing to stderr and do not panic.
+	for name, eng := range map[string]*Engine{"nil engine": nil, "nil buffer": New()} {
+		func() {
+			defer func() {
+				if r := recover(); r != nil {
+					t.Errorf("%s: flushPageTrace panicked: %v", name, r)
+				}
+			}()
+			r0, w0, err := os.Pipe()
+			if err != nil {
+				t.Fatal(err)
+			}
+			old := os.Stderr
+			os.Stderr = w0
+			defer func() { os.Stderr = old }()
+			flushPageTrace(eng)
+			os.Stderr = old
+			w0.Close()
+			if b, _ := io.ReadAll(r0); len(b) != 0 {
+				t.Errorf("%s: flush wrote %q", name, b)
+			}
+		}()
+	}
 	e := New()
-	flushPageTrace(e)
 	if e.pageTraceBuf != nil {
 		t.Fatal("flush created a buffer")
 	}
