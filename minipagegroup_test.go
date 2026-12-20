@@ -165,3 +165,29 @@ func TestParboxRestoreResetsTheParagraphParameters(t *testing.T) {
 	near("MA(2) - MA", ma[1].y-ma[0].y, 11.955)
 	near("MZ.x", mz.x, 243.357)
 }
+
+// \@totalleftmargin is part of \@arrayparboxrestore: in an itemize, a \parbox or a
+// minipage starts at the item's text and its second paragraph at that same x.
+// pdflatex (article, \pagestyle{empty}) gives LA, LA(2), LB and LB(2) at 158.675.
+func TestParboxInAListKeepsItsParagraphsAligned(t *testing.T) {
+	src := `\documentclass{article}\pagestyle{empty}
+\begin{document}
+\begin{itemize}\item\parbox{80pt}{LA one\par LA two}\item\begin{minipage}{80pt}LB one\par LB two\end{minipage}\end{itemize}
+\end{document}`
+	pages, err := CompileToSVGPages([]byte(src), Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	for _, w := range svgWords(t, pages[0]) {
+		if w.text == "LA" || w.text == "LB" {
+			n++
+			if math.Abs(w.x-158.675) > 1.3 {
+				t.Errorf("%s at x=%.3f, pdflatex 158.675", w.text, w.x)
+			}
+		}
+	}
+	if n != 4 {
+		t.Errorf("%d LA/LB words, want 4", n)
+	}
+}
