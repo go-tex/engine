@@ -124,6 +124,9 @@ func TestNewcommandUnclosedBraceLeavesVerbAlone(t *testing.T) {
 	if txt := mvlText(e.mvl); !strings.Contains(txt, "v_{x}") {
 		t.Errorf("the \\verb argument was lost: %q", txt)
 	}
+	if sk := e.SkippedCommands(); len(sk) != 0 {
+		t.Errorf("an unclosed brace is not a count error: %v", sk)
+	}
 }
 
 // \newcommandx and \NewDocumentCommand do not follow \@testopt, so they keep
@@ -146,5 +149,34 @@ A\xa{p}B C\xd{q}D
 		if !strings.Contains(txt, want) {
 			t.Errorf("want %q in %q", want, txt)
 		}
+	}
+}
+
+// Only a bare [n] after the name is a count: an empty bracket, a non-digit, a
+// bracket that never closes and text that is not a bracket are all errors, as
+// the second [ of \newcommand{\x[2][d]} is.
+func TestNewcommandBracedCountShapes(t *testing.T) {
+	for _, tail := range []string{`[]`, `[a]`, `[1`, ` 1]`, `[1x]`, `[\x]`} {
+		src := "\\documentclass{article}\n\\newcommand{\\e" + tail + "}{B}\n\\begin{document}\nA\n\\end{document}"
+		if _, err := compile([]byte(src), Options{}); err == nil {
+			t.Errorf("strict: \\newcommand{\\e%s} should be an error", tail)
+		}
+	}
+	src := "\\documentclass{article}\n\\newcommand{\\e[12]}{B}\n\\begin{document}\nA\n\\end{document}"
+	if _, err := compile([]byte(src), Options{}); err != nil {
+		t.Errorf("strict: \\newcommand{\\e[12]} is valid: %v", err)
+	}
+}
+
+// \newcommand as the very last thing of the input has no name to read: the
+// reader stops without handing a phantom token back to the input.
+func TestNewcommandAtEndOfInput(t *testing.T) {
+	src := "\\documentclass{article}\n\\begin{document}\nx\\newcommand"
+	e, err := compile([]byte(src), Options{Lenient: true})
+	if err != nil {
+		t.Fatalf("compile: %v", err)
+	}
+	if txt := mvlText(e.mvl); txt != "x" {
+		t.Errorf("want just %q; got %q", "x", txt)
 	}
 }
