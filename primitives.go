@@ -2058,6 +2058,16 @@ func (e *Engine) loadMore() {
 	e.prim("linespread", func(e *Engine) { e.doSetstretch() })
 	e.prim("spacing", func(e *Engine) { e.doSpacing() })
 	e.prim("endspacing", func(e *Engine) { e.endSpacing() })
+	// The named environments (setspace.sty:489-546); the last two close with
+	// \restore@spacing, which is \endspacing.
+	e.prim("singlespace", func(e *Engine) { e.doSinglespace() })
+	e.prim("endsinglespace", func(e *Engine) { e.endSinglespace() })
+	e.prim("singlespace*", func(e *Engine) { e.doSinglespaceStar() })
+	e.prim("endsinglespace*", func(e *Engine) { e.endSinglespaceStar() })
+	e.prim("onehalfspace", func(e *Engine) { e.doStretchSpace(onehalfStretch(e.ptsizeCode())) })
+	e.prim("endonehalfspace", func(e *Engine) { e.endSpacing() })
+	e.prim("doublespace", func(e *Engine) { e.doStretchSpace(doubleStretch(e.ptsizeCode())) })
+	e.prim("enddoublespace", func(e *Engine) { e.endSpacing() })
 	// Applied once at \begin{document} (see kernelhelpers.go) to honor a native
 	// \renewcommand{\baselinestretch}{f} the way \@setfontsize would.
 	e.prim("gotex@applybaselinestretch", func(e *Engine) { e.applyBaselineStretch() })
