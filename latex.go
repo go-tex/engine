@@ -2626,18 +2626,29 @@ func (e *Engine) LoadLaTeX() error {
 // body). When a second bracket [default] is present, the FIRST of the nargs
 // parameters becomes optional: at call time #1 comes from a bracketed [..]
 // argument if one is supplied, otherwise from default (standard LaTeX semantics).
-func (e *Engine) doNewcommand() { e.doNewcommandMode(false, false) }
+func (e *Engine) doNewcommand() { e.doNewcommandMode(cmdNew) }
+
+// cmdMode says which of \newcommand, \renewcommand and \providecommand is read:
+// they share a grammar but differ on a braced name that carries a count.
+type cmdMode uint8
+
+const (
+	cmdNew cmdMode = iota
+	cmdRenew
+	cmdProvide
+)
 
 // doRenewcommand is \renewcommand: the grammar of \newcommand, except for a
 // braced name carrying an argument count (see scanKernelCmdName).
-func (e *Engine) doRenewcommand() { e.doNewcommandMode(false, true) }
+func (e *Engine) doRenewcommand() { e.doNewcommandMode(cmdRenew) }
 
 // doProvidecommand implements \providecommand: it reads and consumes the same
 // grammar as \newcommand but only defines \name when it is not already defined,
 // so a fallback definition never clobbers a real one.
-func (e *Engine) doProvidecommand() { e.doNewcommandMode(true, false) }
+func (e *Engine) doProvidecommand() { e.doNewcommandMode(cmdProvide) }
 
-func (e *Engine) doNewcommandMode(provide, renew bool) {
+func (e *Engine) doNewcommandMode(mode cmdMode) {
+	provide := mode == cmdProvide
 	// ltdefns.dtx: \newcommand and friends go through \@star@or@long, which sets
 	//
 	//	\@ifstar{\let\l@ngrel@x\relax …}{\let\l@ngrel@x\long …}
@@ -2647,7 +2658,7 @@ func (e *Engine) doNewcommandMode(provide, renew bool) {
 	// short, the \par check of tex.web §392 fires on ordinary documents — measured,
 	// 10 of 12 real talks tripped it.
 	star := e.peekStar() // \newcommand* / \renewcommand* / \providecommand*: short form
-	name := e.scanKernelCmdName(renew)
+	name := e.scanKernelCmdName(mode)
 	nargs := e.scanOptBracketInt()
 	optDefault, optArg := e.scanOptBracketToks() // optional [default]: 1st arg optional
 	e.skipOptSpace()
@@ -2833,7 +2844,9 @@ const braceLookAhead = 64
 // \pnumber[x] is <<x>>). \renewcommand goes through \renew@command, which tests
 // \@ifundefined on the whole "\pnumber[1]" string, raises "Command … undefined"
 // and carries on with \new@command\pnumber and the [1] still in the input, which
-// \@testopt accepts: a plain one-argument macro.
+// \@testopt accepts: a plain one-argument macro. \providecommand goes through
+// \provide@command, which reaches \new@command\pnumber[1] the same way but with
+// no error: a plain one-argument macro too.
 //
 // Anything other than a single [n] after the name (\x[2][d]) is an error in
 // pdflatex too (\@xargdef takes the second [ as its body); report it and let the
@@ -2842,7 +2855,7 @@ const braceLookAhead = 64
 // The look-ahead stops at \verb and \par and after braceLookAhead tokens: a brace
 // that never closes must not tokenise a later \verb argument. Then everything read
 // is handed back and the name stands alone.
-func (e *Engine) scanKernelCmdName(renew bool) string {
+func (e *Engine) scanKernelCmdName(mode cmdMode) string {
 	e.skipOptSpace()
 	t, ok := e.getNext()
 	if !ok {
@@ -2898,8 +2911,20 @@ func (e *Engine) scanKernelCmdName(renew bool) string {
 	for _, c := range rest {
 		spelled += c.String()
 	}
-	if renew {
+	switch mode {
+	case cmdRenew:
 		e.reportNewcommand("Command " + spelled + " undefined")
+		back(rest)
+		return name
+	case cmdProvide:
+		// \provide@command (latex.ltx:1342) tests \@ifundefined on the string
+		// "x[1]", which is never defined, and so goes on with \new@command\x[1]:
+		// the braces are gone, \@testopt sees the [ and adds no [0], so the count
+		// is a plain mandatory count. If \x itself exists, \@ifdefinable raises
+		// "Command \x already defined" and the definition is skipped.
+		if name != "" && e.eq[name] != nil {
+			e.reportNewcommand("Command \\" + name + " already defined")
+		}
 		back(rest)
 		return name
 	}

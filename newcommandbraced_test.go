@@ -184,13 +184,55 @@ func TestNewcommandAtEndOfInput(t *testing.T) {
 // At the end of input the name scan reads nothing and hands nothing back: a
 // phantom token pushed back would be read again by the next getNext.
 func TestScanKernelCmdNameEmptyInput(t *testing.T) {
-	for _, renew := range []bool{false, true} {
+	for _, mode := range []cmdMode{cmdNew, cmdRenew, cmdProvide} {
 		e := New()
-		if got := e.scanKernelCmdName(renew); got != "" {
-			t.Fatalf("renew=%v: name = %q, want empty", renew, got)
+		if got := e.scanKernelCmdName(mode); got != "" {
+			t.Fatalf("mode=%v: name = %q, want empty", mode, got)
 		}
 		if tk, ok := e.getNext(); ok {
-			t.Fatalf("renew=%v: a token %+v was left behind at end of input", renew, tk)
+			t.Fatalf("mode=%v: a token %+v was left behind at end of input", mode, tk)
 		}
+	}
+}
+
+// \providecommand goes through \provide@command (latex.ltx:1342): \@ifundefined
+// on the string "pn[1]" is true, so it continues with \new@command\pn[1], braces
+// gone, and \@testopt sees the [: no [0] is added, the count is MANDATORY
+// (pdfTeX: A\pn{x}B is A<<x>>B, and \pnn[2] takes two groups). On a name that
+// already exists \@ifdefinable raises "Command \pd already defined" and keeps the
+// old definition.
+func TestProvidecommandBracedCountIsMandatory(t *testing.T) {
+	src := `\documentclass{article}
+\providecommand{\pn[1]}{<<#1>>}
+\providecommand*{\pnn[2]}{<#1|#2>}
+\begin{document}
+[A\pn{x}B] [C\pnn{x}{y}D]
+\end{document}`
+	e, err := compile([]byte(src), Options{})
+	if err != nil {
+		t.Fatalf("strict compile: %v", err)
+	}
+	txt := mvlText(e.mvl)
+	for _, want := range []string{"[A<<x>>B]", "[C<x|y>D]"} {
+		if !strings.Contains(txt, want) {
+			t.Errorf("want %q in %q", want, txt)
+		}
+	}
+
+	defined := `\documentclass{article}
+\newcommand{\pd}{OLD}
+\providecommand{\pd[1]}{NEW#1}
+\begin{document}
+[\pd]
+\end{document}`
+	if _, err := compile([]byte(defined), Options{}); err == nil {
+		t.Error("strict: \\providecommand{\\pd[1]} on a defined \\pd should be an error")
+	}
+	e, err = compile([]byte(defined), Options{Lenient: true})
+	if err != nil {
+		t.Fatalf("lenient compile: %v", err)
+	}
+	if txt := mvlText(e.mvl); !strings.Contains(txt, "[OLD]") {
+		t.Errorf("the existing definition must stand: %q", txt)
 	}
 }
