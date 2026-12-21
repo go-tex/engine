@@ -1247,11 +1247,14 @@ const LaTeX2eClassKernel = `
 % width "(60,40)". Both are engine primitives here, so the picture form is
 % dispatched in front of them and falls back to the primitive otherwise. The
 % bodies are ltpictur's own (latex.ltx:11673-11689, 11786-11789).
+% latex.ltx declares both with \DeclareRobustCommand: they must survive a moving
+% argument (\section, \caption, the .toc) unexpanded, or \@ifnextchar is
+% expanded inside the \write and the heading is lost.
 \let\gotex@origmakebox\makebox
 \let\gotex@origframebox\framebox
-\def\makebox{\leavevmode\@ifnextchar(\@makepicbox\gotex@origmakebox}
-\def\framebox{\@ifnextchar(\@framepicbox\gotex@origframebox}
-\def\@makepicbox(#1,#2){%
+\protected\def\makebox{\@ifnextchar(\@makepicbox\gotex@origmakebox}
+\protected\def\framebox{\@ifnextchar(\@framepicbox\gotex@origframebox}
+\def\@makepicbox(#1,#2){\leavevmode
   \@ifnextbracket{\@imakepicbox(#1,#2)}{\@imakepicbox(#1,#2)[]}}
 \long\def\@imakepicbox(#1,#2)[#3]#4{%
   \@defaultunitsset\@tempdimc{#2}\unitlength
