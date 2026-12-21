@@ -553,7 +553,7 @@ const MiniLaTeXKernel = `
 % It steps \@listdepth like the other two (latex.ltx's description is a \list), so a
 % list nested in it is one level deeper and \setlist[description,1] finds it.
 \long\def\description{\gotex@listlevel\@enumitemopt{description}\gotex@description@body}
-\long\def\gotex@description@body#1{\gotex@listtopsp\parskip\begingroup\def\gotex@listclose{\par\endgroup\gotex@endparenv\gotex@listend}\@listfirsttrue\advance\leftskip by24pt\def\item{\@descitem}#1}
+\long\def\gotex@description@body#1{\gotex@listtopsp\parskip\begingroup\def\gotex@listclose{\par\endgroup\gotex@endparenv\gotex@listend}\@listfirsttrue\advance\leftskip by24pt\def\item{\@descitem}\parskip\parsep#1}
 \long\def\enddescription{\gotex@listclose}
 \newcount\c@bibitem
 \def\thebibitem{\the\c@bibitem}

@@ -230,7 +230,6 @@ func (e *Engine) doEnumitemOpt() {
 func (e *Engine) enumitemKeys(kind, suffix string, entries []eiEntry) (pre, post []tok) {
 	labelStar := false
 	var leftmargin []tok
-	parsepSet := false
 	out := post
 
 	for _, ent := range entries {
@@ -287,30 +286,21 @@ func (e *Engine) enumitemKeys(kind, suffix string, entries []eiEntry) (pre, post
 			// computes its opening space and its item glue.
 			if ent.hasVal {
 				pre = append(pre, assignToks(ent.key, ent.val)...)
-				parsepSet = parsepSet || ent.key == "parsep"
 			}
 		case "noitemsep":
 			// enumitem.sty l.731-733: \itemsep and \parsep.
 			pre = append(pre, zeroToks("itemsep", "parsep")...)
-			parsepSet = true
 		case "nosep", "nolistsep":
 			// enumitem.sty l.725-729 (nolistsep is the deprecated spelling): the
 			// four list registers, before \@trivlist reads \topsep+\partopsep, so
 			// the list opens AND closes with nothing.
 			pre = append(pre, zeroToks("partopsep", "topsep", "itemsep", "parsep")...)
-			parsepSet = true
 		default:
 			// Unknown key (widest, align, font, …): accepted and ignored.
 		}
 	}
 	post = out
 
-	if kind == "description" && parsepSet {
-		// The itemize and enumerate bodies set \parskip\parsep as \list does
-		// (latex.ltx:14238); the description body does not, so a \parsep key
-		// brings it here.
-		post = append(post, assignToks("parskip", []tok{csTok("parsep")})...)
-	}
 	switch {
 	case labelStar && (kind == "itemize" || kind == "enumerate"):
 		post = append(post, e.labelStarToks(kind, suffix)...)
