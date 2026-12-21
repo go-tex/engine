@@ -5,6 +5,7 @@ package engine
 
 import (
 	"math"
+	"strings"
 	"testing"
 )
 
@@ -64,19 +65,39 @@ func TestFrameboxWidthIsTheTotalWidth(t *testing.T) {
 	}
 }
 
-// \makebox in a numbered \section title: the short title (#5 of \@gxnum) is
-// expanded unprotected, and a \leavevmode at the head of the kernel \makebox
-// left "\mb@b" of the picture form behind ("Undefined control sequence \mb@b"
-// at the end of the document). pdflatex compiles every one of these.
+// \makebox and \framebox in a moving argument. latex.ltx declares both with
+// \DeclareRobustCommand; when they were plain macros, \@ifnextchar was expanded
+// inside the \write of the title, and the heading either failed ("Undefined
+// control sequence \mb@b") or vanished silently. Compiling is not enough: the
+// heading must be on the page. Expected text: pdflatex (TeX Live 2025) for the
+// \section forms, Tectonic 0.17.0 (same LaTeX kernel) for \framebox[W] in a
+// title, \subsection and the captions, the caption standing above "text".
 func TestMakeboxInSectionTitleCompiles(t *testing.T) {
-	for _, body := range []string{
-		`\section{A \makebox{x} B}`,
-		`\section{\makebox{x}}`,
-		`\section{A \makebox[10pt]{x}}`,
+	for _, c := range []struct{ body, want string }{
+		{`\section{A \makebox{x} B}text`, "1 A x B text"},
+		{`\section{\makebox{x}}text`, "1 x text"},
+		{`\section{A \makebox[10pt]{x}}text`, "1 A x text"},
+		{`\section*{A \makebox{x} B}text`, "A x B text"},
+		{`\subsection{A \makebox{x} B}text`, "0.1 A x B text"},
+		{`\section{A \protect\makebox{x} B}text`, "1 A x B text"},
+		{`\section{A \framebox{x} B}text`, "1 A x B text"},
+		{`\section{A \framebox[20pt]{x} B}text`, "1 A x B text"},
+		{`\begin{figure}\caption{A \makebox{x} B}\end{figure}text`, "Figure 1: A x B text"},
+		{`\begin{figure}\caption{A \makebox[20pt]{x} B}\end{figure}text`, "Figure 1: A x B text"},
+		{`\begin{figure}\caption{A \framebox[20pt]{x} B}\end{figure}text`, "Figure 1: A x B text"},
 	} {
-		src := `\documentclass{article}\begin{document}` + body + `\end{document}`
-		if _, err := CompileToSVGPages([]byte(src), Options{}); err != nil {
-			t.Errorf("%s: %v", body, err)
+		src := `\documentclass{article}\pagestyle{empty}\begin{document}` + c.body + `\end{document}`
+		pages, err := CompileToSVGPages([]byte(src), Options{})
+		if err != nil {
+			t.Errorf("%s: %v", c.body, err)
+			continue
+		}
+		var words []string
+		for _, w := range svgWords(t, pages[0]) {
+			words = append(words, w.text)
+		}
+		if got := strings.Join(words, " "); got != c.want {
+			t.Errorf("%s: page reads %q, pdflatex %q", c.body, got, c.want)
 		}
 	}
 }

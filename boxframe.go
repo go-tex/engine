@@ -13,8 +13,9 @@ import "strings"
 // frame is monochrome (black), matching the rest of the engine's single-colour
 // output.
 //
-// \framebox's first optional argument forces the content-box width; the second
-// ([pos] = l/c/r, default c) aligns the content within that width using fil glue.
+// \framebox's first optional argument is the TOTAL width, frame included
+// (latex.ltx 14571-14606); the second ([pos] = l/c/r, default c) aligns the
+// content within it using fil glue.
 // A frameNode carries the packed inner hbox and the two thicknesses; its outer
 // dimensions add sep+rule on every side (2*(sep+rule) to the width, sep+rule to
 // the height and to the depth), so it packs and paints like any other box item.
