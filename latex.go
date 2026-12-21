@@ -396,6 +396,11 @@ const MiniLaTeXKernel = `
   \ifcsname @list\romannumeral\the\@listdepth\endcsname
     \csname @list\romannumeral\the\@listdepth\endcsname\fi}
 \def\gotex@listend{\global\advance\@listdepth\m@ne}
+% \gotex@widest: within a group, every counter conversion prints enumitem's widest
+% default (enumitem.sty l.584-588), for leftmargin=* (enumitem.go, labelStarToks).
+\def\gotex@wd@alph#1{m}\def\gotex@wd@Alph#1{M}\def\gotex@wd@roman#1{viii}\def\gotex@wd@Roman#1{VIII}
+\def\gotex@widest{\let\@alph\gotex@wd@alph\let\@Alph\gotex@wd@Alph\let\@roman\gotex@wd@roman
+  \let\romannumeral\gotex@wd@roman\let\@Roman\gotex@wd@Roman}
 % Between items, as \@item does it (latex.ltx l.14370-14374): the FIRST item takes
 % \addvspace{-\parskip} (the paragraph that follows brings the \parsep back, so
 % \topsep is not paid twice); the others \addvspace\itemsep, and the paragraph's own
@@ -520,7 +525,13 @@ const MiniLaTeXKernel = `
 % 19.93 here, 23.91 in pdflatex; open.) Adding it for center opened a
 % centred block 6pt too far under \parskip .5pc. (Not a cure for the lost Figure 1
 % caption of 2604.01487: that is a page-packing defect, the page box ignoring \maxdepth.)
-\def\itemize{\def\gotex@listclose{\par\gotex@endparenv\gotex@listend}\gotex@listlevel\gotex@listtopsp\parskip\@listfirsttrue\advance\leftskip by24pt\advance\c@itemdepth by1\relax\ifcase\c@itemdepth\or\def\item{\par\gotex@iteminterspace\@ifnextbracket{\@itemopt}{\@bulletitem\labelitemi}}\or\def\item{\par\gotex@iteminterspace\@ifnextbracket{\@itemopt}{\@bulletitem\labelitemii}}\or\def\item{\par\gotex@iteminterspace\@ifnextbracket{\@itemopt}{\@bulletitem\labelitemiii}}\else\def\item{\par\gotex@iteminterspace\@ifnextbracket{\@itemopt}{\@bulletitem\labelitemiv}}\fi\parskip\parsep\@enumitemopt{itemize}}
+% ⛔ \@enumitemopt runs BETWEEN \gotex@listlevel and the body, as enumitem's keys run
+% in \list's second argument: its spacing keys set \topsep, \parsep, \itemsep before
+% \gotex@listtopsp reads them (setting them after meant undoing a space already laid,
+% which a preceding \addvspace made wrong: go-tex/engine#1060), and it hands the
+% body, as #1, the keys that need this level's counter and indent.
+\def\itemize{\def\gotex@listclose{\par\gotex@endparenv\gotex@listend}\gotex@listlevel\@enumitemopt{itemize}\gotex@itemize@body}
+\def\gotex@itemize@body#1{\gotex@listtopsp\parskip\@listfirsttrue\advance\leftskip by24pt\advance\c@itemdepth by1\relax\ifcase\c@itemdepth\or\def\item{\par\gotex@iteminterspace\@ifnextbracket{\@itemopt}{\@bulletitem\labelitemi}}\or\def\item{\par\gotex@iteminterspace\@ifnextbracket{\@itemopt}{\@bulletitem\labelitemii}}\or\def\item{\par\gotex@iteminterspace\@ifnextbracket{\@itemopt}{\@bulletitem\labelitemiii}}\else\def\item{\par\gotex@iteminterspace\@ifnextbracket{\@itemopt}{\@bulletitem\labelitemiv}}\fi\parskip\parsep#1}
 % ⛔ A class may redefine \itemize through \list and keep this \enditemize (ceurart
 % does): latex.ltx's \enditemize IS \endlist, which closes the group \list opened, and
 % this one closes the kernel's own. So the closing follows the OPENING: whichever opener
@@ -532,13 +543,17 @@ const MiniLaTeXKernel = `
 % second list printed the second-level bullet: 2508.00738, 2508.00749.)
 \def\gotex@listclose{\endlist}
 \def\enditemize{\gotex@listclose}
-\def\enumerate{\def\gotex@listclose{\par\@enumitemrec\gotex@endparenv\gotex@listend}\gotex@listlevel\gotex@listtopsp\parskip\@listfirsttrue\advance\leftskip by24pt\advance\c@enumdepth by1\relax\ifcase\c@enumdepth\or\c@enumi=0\relax\def\item{\par\gotex@iteminterspace\@ifnextbracket{\@itemopt}{\@listitem{enumi}\labelenumi}}\or\c@enumii=0\relax\def\item{\par\gotex@iteminterspace\@ifnextbracket{\@itemopt}{\@listitem{enumii}\labelenumii}}\or\c@enumiii=0\relax\def\item{\par\gotex@iteminterspace\@ifnextbracket{\@itemopt}{\@listitem{enumiii}\labelenumiii}}\else\c@enumiv=0\relax\def\item{\par\gotex@iteminterspace\@ifnextbracket{\@itemopt}{\@listitem{enumiv}\labelenumiv}}\fi\parskip\parsep\@enumitemopt{enumerate}}
+\def\enumerate{\def\gotex@listclose{\par\@enumitemrec\gotex@endparenv\gotex@listend}\gotex@listlevel\@enumitemopt{enumerate}\gotex@enumerate@body}
+\def\gotex@enumerate@body#1{\gotex@listtopsp\parskip\@listfirsttrue\advance\leftskip by24pt\advance\c@enumdepth by1\relax\ifcase\c@enumdepth\or\c@enumi=0\relax\def\item{\par\gotex@iteminterspace\@ifnextbracket{\@itemopt}{\@listitem{enumi}\labelenumi}}\or\c@enumii=0\relax\def\item{\par\gotex@iteminterspace\@ifnextbracket{\@itemopt}{\@listitem{enumii}\labelenumii}}\or\c@enumiii=0\relax\def\item{\par\gotex@iteminterspace\@ifnextbracket{\@itemopt}{\@listitem{enumiii}\labelenumiii}}\else\c@enumiv=0\relax\def\item{\par\gotex@iteminterspace\@ifnextbracket{\@itemopt}{\@listitem{enumiv}\labelenumiv}}\fi\parskip\parsep#1}
 \def\endenumerate{\gotex@listclose}
 % description: each \item[term] sets the bold term in the left margin, with the
 % following text indented like the other list environments. \item here always
 % takes a [label]; the label may overflow the 24pt margin (not reflowed onto a
 % separate line as full LaTeX would) — acceptable for this kernel.
-\long\def\description{\gotex@listtopsp\parskip\begingroup\def\gotex@listclose{\par\endgroup\gotex@endparenv}\@listfirsttrue\advance\leftskip by24pt\def\item{\@descitem}\@enumitemopt{description}}
+% It steps \@listdepth like the other two (latex.ltx's description is a \list), so a
+% list nested in it is one level deeper and \setlist[description,1] finds it.
+\long\def\description{\gotex@listlevel\@enumitemopt{description}\gotex@description@body}
+\long\def\gotex@description@body#1{\gotex@listtopsp\parskip\begingroup\def\gotex@listclose{\par\endgroup\gotex@endparenv\gotex@listend}\@listfirsttrue\advance\leftskip by24pt\def\item{\@descitem}#1}
 \long\def\enddescription{\gotex@listclose}
 \newcount\c@bibitem
 \def\thebibitem{\the\c@bibitem}

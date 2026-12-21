@@ -88,6 +88,32 @@ func TestListParsep(t *testing.T) {
 		{"enumitem nolistsep", "10pt,enumitem",
 			`Aaaa\par\begin{itemize}[nolistsep]\item Bbbb\par Bbb2\item Cccc\end{itemize}\noindent Dddd`,
 			[]float64{126.734742, 138.689912, 150.645082, 162.600252, 174.555422}},
+		// The keys below go through enumitem's own order (go-tex/engine#1060): the
+		// spacing keys are assigned before the level's defaults are read back, nosep
+		// zeroes \topsep, \partopsep, \itemsep and \parsep, and a later itemsep= wins
+		// over an earlier nosep whether it is local or stored by \setlist. Values are
+		// tectonic 0.17.0 yMin (bp), relative, from r1060's probes D, E, I, J, K, M, R, S.
+		{"enumitem nosep then itemsep", "10pt,enumitem",
+			`Aaaa\par\begin{itemize}[nosep,itemsep=4pt]\item Bbbb\item Cccc\end{itemize}\noindent Dddd`,
+			[]float64{100, 111.96, 127.90, 139.86}},
+		{"setlist nosep, local itemsep", "10pt,enumitem",
+			`\setlist{nosep}Aaaa\par\begin{itemize}[itemsep=4pt]\item Bbbb\item Cccc\end{itemize}\noindent Dddd`,
+			[]float64{100, 111.96, 127.90, 139.86}},
+		{"setlist level 2 nosep", "10pt,enumitem",
+			`\setlist[2]{nosep}Aaaa\par\begin{enumerate}\item Bbbb\begin{itemize}\item Cccc\item Dddd\end{itemize}\item Eeee\end{enumerate}\noindent Ffff`,
+			[]float64{100, 121.92, 137.86, 149.82, 169.75, 191.67}},
+		{"outer parskip, nosep", "10pt,enumitem",
+			`\parskip 6pt Aaaa\par\begin{itemize}[nosep]\item Bbbb\item Cccc\end{itemize}\noindent Dddd`,
+			[]float64{100, 117.93, 129.89, 147.82}},
+		{"outer parskip, topsep 0pt", "10pt,enumitem",
+			`\parskip 6pt Aaaa\par\begin{itemize}[topsep=0pt]\item Bbbb\item Cccc\end{itemize}\noindent Dddd`,
+			[]float64{100, 119.93, 139.86, 159.79}},
+		{"nested topsep 0pt", "10pt,enumitem",
+			`Aaaa\par\begin{itemize}\item Bbbb\begin{itemize}[topsep=0pt]\item Cccc\end{itemize}\item Dddd\end{itemize}\noindent Eeee`,
+			[]float64{100, 121.92, 137.86, 157.79, 179.71}},
+		{"nosep and noitemsep", "10pt,enumitem",
+			`Aaaa\par\begin{itemize}[nosep,noitemsep]\item Bbbb\item Cccc\end{itemize}\noindent Dddd`,
+			[]float64{100, 111.96, 123.92, 135.88}},
 		{"description", "10pt",
 			`Aaaa\par\begin{description}\item[X] Bbbb\par Bbb2\item[Y] Cccc\end{description}\noindent Dddd`,
 			[]float64{127.850956, 149.768956, 165.708956, 185.633956, 207.551956}},
@@ -190,6 +216,59 @@ func TestEnumitemLeftmarginStar(t *testing.T) {
 		}
 		if got := x - para; got < w.want-0.02 || got > w.want+0.02 {
 			t.Errorf("%s at %.3fpt from Para, want %.2f", w.word, got, w.want)
+		}
+	}
+}
+
+// leftmargin=* measures the WIDEST label of the level (enumitem's \enit@calcleft
+// sets \value to a widest numeral, m/M for alph, viii/VIII for roman), not the
+// first one, and a \setlist label= reaches the list. tectonic 0.17.0, article
+// 10pt (r1060 probes N, O); x in bp from pdftotext, scaled to pt, relative to a
+// word on the same level so the engine's 24pt \leftmargini (latex.ltx: 25pt,
+// a separate defect) cancels out.
+func TestEnumitemLabelWidestOracle(t *testing.T) {
+	cases := []struct {
+		name, pre, body, anchor string
+		want                    map[string]float64 // x - anchor, bp
+	}{
+		{"roman level 2", "", `Para\par\begin{enumerate}\item Aaaa\begin{enumerate}[label=(\roman*),leftmargin=*]\item Bbbb\end{enumerate}\end{enumerate}`,
+			"Aaaa", map[string]float64{"(i)": 10.80, "Bbbb": 26.31}},
+		{"step label", "", `Para\par\begin{enumerate}[label=Step~\arabic*:,leftmargin=*]\item Cccc\end{enumerate}`,
+			"Para", map[string]float64{"Cccc": 20.49}},
+		{"setlist label", `\setlist[enumerate,1]{label=(\alph*)}`, `Para\par\begin{enumerate}\item Aaaa\item Bbbb\end{enumerate}`,
+			"Aaaa", map[string]float64{"(a)": -17.71, "(b)": -18.27}},
+	}
+	for _, c := range cases {
+		src := `\documentclass{article}\usepackage{enumitem}` + c.pre + `\begin{document}` + c.body + `\end{document}`
+		pages, err := CompileToSVGPages([]byte(src), Options{})
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		xs := map[string]float64{}
+		for _, m := range svgSpanX.FindAllStringSubmatch(pages[0], -1) {
+			if _, ok := xs[m[2]]; ok {
+				continue
+			}
+			v, err := strconv.ParseFloat(m[1], 64)
+			if err != nil {
+				t.Fatal(err)
+			}
+			xs[m[2]] = v
+		}
+		anchor, ok := xs[c.anchor]
+		if !ok {
+			t.Fatalf("%s: no %q span in %v", c.name, c.anchor, xs)
+		}
+		for word, bp := range c.want {
+			x, ok := xs[word]
+			if !ok {
+				t.Errorf("%s: no %q span in %v", c.name, word, xs)
+				continue
+			}
+			want := bp * 72.27 / 72
+			if got := x - anchor; got < want-0.03 || got > want+0.03 {
+				t.Errorf("%s: %s at %.3fpt from %s, want %.3f", c.name, word, got, c.anchor, want)
+			}
 		}
 	}
 }
