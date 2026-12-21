@@ -101,6 +101,21 @@ func TestFontSizeErrorsAreTheControl(t *testing.T) {
 	}
 }
 
+// TestFontSizeUnreadKeepsTheFont: a size parsePtArg refuses (em depends on a font,
+// see parsePtArg) leaves the font as it was and records no error. Without the !ok
+// guard in doFontSizeAt the unread size would reach checkFontSize as 0 and be
+// reported as an improper size the document never asked for.
+func TestFontSizeUnreadKeepsTheFont(t *testing.T) {
+	name10, _ := fontNameOf(t, "10")
+	name, errs := fontNameOf(t, "12em")
+	if errs != nil {
+		t.Fatalf("12em: errors %q, want none: the size was not read", errs)
+	}
+	if name != name10 {
+		t.Fatalf("12em: %s, want the font unchanged, %s", name, name10)
+	}
+}
+
 // TestFontSizeNotANumber: strconv reads NaN and Inf, TeX reads a letter where a number
 // belongs (tex.web §448, §459), so the size becomes 0 and then improper.
 func TestFontSizeNotANumber(t *testing.T) {
