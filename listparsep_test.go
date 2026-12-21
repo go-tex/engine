@@ -80,6 +80,11 @@ func TestListParsep(t *testing.T) {
 		{"setlist star appends", "10pt,enumitem",
 			`\setlist[itemize]{noitemsep}\setlist*[itemize]{topsep=0pt}Aaaa\par\begin{itemize}\item Bbbb\par Bbb2\item Cccc\end{itemize}\noindent Dddd`,
 			[]float64{126.734742, 140.682442, 152.637612, 164.592782, 178.540482}},
+		// Defaults for every list and for itemize COMBINE, most general first
+		// (enumitem: same lists as s6.tex, so the same baselines).
+		{"setlist all then kind", "10pt,enumitem",
+			`\setlist{noitemsep}\setlist[itemize]{topsep=0pt}Aaaa\par\begin{itemize}\item Bbbb\par Bbb2\item Cccc\end{itemize}\noindent Dddd`,
+			[]float64{126.734742, 140.682442, 152.637612, 164.592782, 178.540482}},
 		{"enumitem nolistsep", "10pt,enumitem",
 			`Aaaa\par\begin{itemize}[nolistsep]\item Bbbb\par Bbb2\item Cccc\end{itemize}\noindent Dddd`,
 			[]float64{126.734742, 138.689912, 150.645082, 162.600252, 174.555422}},
