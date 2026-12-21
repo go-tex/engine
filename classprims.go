@@ -537,6 +537,10 @@ const LaTeX2eClassLead = `
 %     \parshape (tex.web:20760) is undone and the next paragraph keeps the list's shape.
 %     That needs \parshape to be group-scoped, which it is now (setParShape).
 %   - the item: \gotex@listitem lays the label out as \@item does (ltlists.dtx:1037-1052).
+% \list adds the OUTER \parskip to its opening space (latex.ltx l.14262, which
+% \trivlist reaches as well; the engine's \@trivlist here does not add it, and a
+% center inside an item opens 4pt too close to pdflatex's, an open difference).
+\newdimen\gotex@tripadd \gotex@tripadd=0pt
 \newcount\@listdepth \@listdepth=0
 \newdimen\@totalleftmargin \@totalleftmargin=0pt
 \def\@toodeep{}% LaTeX's "Too deeply nested" (lterror.dtx:718); the depth is capped below
@@ -544,6 +548,7 @@ const LaTeX2eClassLead = `
 \def\@mklab#1{\hfil #1}% ltlists.dtx:902
 \let\makelabel\@mklab
 \def\list#1#2{%
+  \def\gotex@listclose{\endlist}% what closes it: a \list-opened list inside a kernel one
   \ifnum \@listdepth >5\relax \@toodeep \else \global\advance\@listdepth\@ne \fi
   \rightmargin\z@ \listparindent\z@ \itemindent\z@
   \csname @list\romannumeral\the\@listdepth\endcsname
@@ -551,6 +556,7 @@ const LaTeX2eClassLead = `
   \let\makelabel\@mklab
   \@nmbrlistfalse
   #2\relax
+  \gotex@tripadd\parskip
   \@trivlist
   % Again, after: OUR \@trivlist empties \@itemlabel (LaTeX's \trivlist does, its
   % \@trivlist does not), and without this every thebibliography entry lost its
@@ -659,7 +665,7 @@ const LaTeX2eClassLead = `
 % at each end of every list that follows running text (#685). This copy was the
 % CORRECT one, and having two is what let the other three diverge unnoticed, so
 % there is one now and all four call it.
-\def\@trivlist{\gotex@listtopspace\@minipagefalse\begingroup\@listfirsttrue\def\@itemlabel{}}
+\def\@trivlist{\gotex@listtopsp\gotex@tripadd\gotex@tripadd\z@\@minipagefalse\begingroup\@listfirsttrue\def\@itemlabel{}}
 \def\trivlist{\@trivlist}
 % \@endpetrue is \@endparenv's last word (ltlists.dtx), after the space: it is
 % what makes \end run \@doendpe, so the next line is flush unless a blank line

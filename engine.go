@@ -79,8 +79,11 @@ type Engine struct {
 
 	// input: a stack of token lists (top = most recent), plus the base string.
 	lists [][]tok
-	base  []rune
-	bpos  int
+	// backSlab is where back takes its one-token lists from, a chunk at a time
+	// (see back).
+	backSlab []tok
+	base     []rune
+	bpos     int
 
 	catcode [256]cat
 	// catHigh holds the catcodes of characters past the table, see catOf.
@@ -974,8 +977,24 @@ func (e *Engine) back(t tok) {
 	if e.align != nil {
 		e.align.unread(t)
 	}
-	e.lists = append(e.lists, []tok{t})
+	// Every scanner that looks one token ahead (optional spaces, signs, =,
+	// keywords) comes through here, so a fresh one-element slice per call was
+	// a third of a list-heavy document's allocations. The lists are carved
+	// from a shared chunk instead; the capacity of each is capped at 1, so an
+	// append to one copies and never writes into its neighbour.
+	if len(e.backSlab) == 0 {
+		e.backSlab = make([]tok, backSlabSize)
+	}
+	l := e.backSlab[0:1:1]
+	l[0] = t
+	e.backSlab = e.backSlab[1:]
+	e.lists = append(e.lists, l)
 }
+
+// backSlabSize is how many one-token lists back carves from one allocation.
+// A chunk stays alive while any of its lists is on the input, so it is kept
+// small.
+const backSlabSize = 64
 
 // scan reads the next token from the base string using current catcodes.
 func (e *Engine) scan() (tok, bool) {
