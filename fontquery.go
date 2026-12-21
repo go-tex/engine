@@ -38,12 +38,11 @@ import (
 // fontDimenOf answers \fontdimen<n> for a face: the value a document assigned
 // if there is one, else the face's own.
 //
-// ⚠ THE NUMBERS THIS ENGINE CAN ANSWER FOR ARE 2 TO 7, and the rest report 0
-// rather than a guess. TeX's parameter 1 is the slant per point, which this
-// engine does not model at all; answering anything for it would be inventing a
-// metric. 0 is also what TeX returns for a parameter a font does not define
-// (§578 extends the array with zeros), so it is the honest answer rather than a
-// placeholder.
+// A face with a TFM answers every parameter the file has, the slant (1)
+// included. A face without one answers 2 to 7 and reports 0 for the rest rather
+// than a guess: inventing a slant would be inventing a metric. 0 is also what
+// TeX returns for a parameter a font does not define (§578 extends the array
+// with zeros), so it is the honest answer rather than a placeholder.
 func (e *Engine) fontDimenOf(f fontFace, n int) int {
 	if f == nil {
 		return 0
@@ -95,12 +94,23 @@ func (e *Engine) fontDimenOf(f fontFace, n int) int {
 // order §578 scans them — and a reader who swaps them gets a number where a
 // font should be and silently measures the wrong thing.
 func (e *Engine) doTheFontDimen() string {
+	return formatPt(e.scanFontDimen())
+}
+
+// scanFontDimen reads `<number><font>` after \fontdimen and returns the value in
+// scaled points. It is the one reader behind both `\the\fontdimen` and
+// \fontdimen used where a <dimen> is wanted (`\ifdim\fontdimen\@ne\font>\z@`,
+// `\dimen0=\fontdimen6\font`): tex.web reaches both through
+// scan_something_internal §413 -> §425. Only `\the` used to reach it, so
+// LaTeX's \maybe@ic@ read the slant of an italic face as 0 and added an italic
+// correction pdflatex does not (go-tex/engine#1074).
+func (e *Engine) scanFontDimen() int {
 	n := e.scanInt()
 	f, ok := e.scanFontIdent()
 	if !ok {
 		f = e.curFont
 	}
-	return formatPt(e.fontDimenOf(f, n))
+	return e.fontDimenOf(f, n)
 }
 
 // doTheHyphenChar handles `\the\hyphenchar<font>`, which is an integer.

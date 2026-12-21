@@ -3447,6 +3447,8 @@ func (e *Engine) scanDimenValue(inf bool) (int, int) {
 				return e.getDimen(e.scanInt()), 0
 			case m.kind == mPrim && isFontCharDim(m.name):
 				return e.fontCharDim(m.name), 0
+			case m.kind == mPrim && m.name == "fontdimen":
+				return e.scanFontDimen(), 0
 			case m.kind == mPrim && m.name == "wd":
 				return e.boxDim('w'), 0
 			case m.kind == mPrim && m.name == "ht":

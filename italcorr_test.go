@@ -78,11 +78,16 @@ func TestParityItalicCorrection(t *testing.T) {
 		{"textit-f-penalty-x", 10.078},
 		{"textit-empty", 0},
 		{"textit-ff", 9.5955},
-		{"x-textit-f", 10.238},
+		// These three follow pdflatex, not the XeTeX reference: \fontdimen1
+		// of Latin Modern italic is its TFM slant, so \check@icl/\check@icr
+		// skip the correction where pdflatex does (italcorr_pdflatex_test.go
+		// asserts the rule against pdflatex itself). itshape-emph-f also
+		// differs from pdflatex: \em here does not turn a nested \emph upright.
+		{"x-textit-f", 10.078},
 		{"emph-f", 4.7978},
-		{"itshape-emph-f", 4.7978},
+		{"itshape-emph-f", 3.07},
 		{"textup-itshape-f", 4.7978},
-		{"itshape-f-textup-x", 10.238},
+		{"itshape-f-textup-x", 10.078},
 		{"textbf-f", 4.6439},
 		{"bfseries-f", 3.51},
 		{"textrm-f", 3.8522},

@@ -429,10 +429,12 @@ const LaTeX2eClassKernel = `
 % in a group between \check@icl and \check@icr; \check@icr runs \maybe@ic AFTER
 % the group, so it sees the token that follows the closing brace and puts the
 % last glyph's \/ in the outer list — unless that token is in \nocorrlist, or
-% the outer font is slanted (\fontdimen1 > 0). XeTeX reports \fontdimen1 = 0 for
-% Latin Modern italic as well, so under the reference the correction is made
-% after every \textit{…} not followed by "," or ".": {\itshape f} is 3.07pt and
-% \textit{f} 4.52pt there. These used to be {#2##1}, with no correction at all.
+% the font current at the check is slanted (\fontdimen1 > 0: the inner font for
+% \check@icl, which runs after #2, the outer one for \check@icr). \fontdimen1 is
+% the TFM's slant, 0.25pt for Latin Modern italic as in pdflatex, so \textit{f}
+% inside italic text gets no correction (italcorr_pdflatex_test.go). XeTeX
+% reports 0 there and corrects every \textit{…}. These used to be {#2##1}, with
+% no correction at all.
 %
 % Departures: \DeclareRobustCommand is \protected\long\def here, and the math
 % branch is {#2##1} where the kernel has \nfss@text (an \mbox at math sizes),
@@ -478,8 +480,9 @@ const LaTeX2eClassKernel = `
 \DeclareTextFontCommand{\textsc}{\scshape}
 \DeclareTextFontCommand{\textup}{\upshape}
 \DeclareTextFontCommand{\textnormal}{\normalfont}
-% \emph is \em's text command, and \em is \itshape when \fontdimen1 is 0 —
-% always, under XeTeX's Latin Modern (a nested \emph stays italic there).
+% \emph is \em's text command. In LaTeX \em is \itshape when \fontdimen1 is 0
+% and \eminnershape (upright) otherwise; here it is always \itshape, so a nested
+% \emph stays italic where pdflatex sets it upright.
 \DeclareTextFontCommand{\emph}{\itshape}
 % Which engine is this? A document asks before it chooses how to include a
 % graphic, which font machinery to load, or which encoding package to use — and
