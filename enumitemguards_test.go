@@ -1,6 +1,77 @@
 package engine
 
-import "testing"
+import (
+	"strconv"
+	"strings"
+	"testing"
+)
+
+// \setlist[<kind>,<n>] is looked up by the kind's own depth, \setlist[<n>] by
+// the depth among all lists (enumitem.sty \enit@preset, l.957-960). Reviews of
+// b3d06b2: both used \@listdepth, so an enumerate inside an itemize missed its
+// level-1 label and an itemize inside an enumerate took the level-2 one.
+// tectonic prints "• O", "(a) E", "(a) P", "[x] I", "• Q", "ZZ L" for this
+// source (measured 2026-12-21): the itemize inside an itemize is at itemize
+// level 2, so [itemize,2] applies after [2]; the one inside an enumerate is at
+// itemize level 1 and keeps [2]'s "[x]".
+func TestSetlistKindLevelIsTheKindsOwnDepth(t *testing.T) {
+	e := runEI(t, `\setlist[enumerate,1]{label=(\alph*)}\setlist[itemize,2]{label=ZZ}`+
+		`\setlist[2]{label=[x]}`+
+		`\begin{itemize}\item O\begin{enumerate}\item E\end{enumerate}\end{itemize}`+
+		`\begin{enumerate}\item P\begin{itemize}\item I\end{itemize}\end{enumerate}`+
+		`\begin{itemize}\item Q\begin{itemize}\item L\end{itemize}\end{itemize}`)
+	const want = "•O(a)E(a)P[x]I•QZZL"
+	if got := mvlText(e.mvl); got != want {
+		t.Errorf("labels = %q, want %q (tectonic)", got, want)
+	}
+}
+
+// A description has its own depth too: \setlist[description,1] reaches a
+// description nested in an itemize, which is list level 2.
+func TestSetlistDescriptionLevelIsItsOwnDepth(t *testing.T) {
+	const pt = unity
+	e := runEI(t, `\setlist[description,1]{leftmargin=40pt}`+
+		`\begin{itemize}\item a\begin{description}\item[T] d\end{description}\end{itemize}`)
+	plain := runEI(t, `\begin{itemize}\item a\begin{description}\item[T] d\end{description}\end{itemize}`)
+	lines, base := lineLeftskips(e.mvl), lineLeftskips(plain.mvl)
+	if len(lines) != 2 || len(base) != 2 {
+		t.Fatalf("lines: %+v %+v", lines, base)
+	}
+	if lines[1].skip == base[1].skip {
+		t.Errorf("description indent = %d sp with and without \\setlist[description,1]", lines[1].skip)
+	}
+	if lines[1].skip != lines[0].skip+40*pt {
+		t.Errorf("description indent = %d sp, want the itemize's %d + 40pt", lines[1].skip, lines[0].skip)
+	}
+}
+
+// \setlist[<names>]{<opts>} copies the options once per name and level, so a
+// short input is quadratic: 1100 names x 1100 levels is 1.2 million copies.
+// Review A of b3d06b2 measured 595 MB of RSS for 1374 bytes. It is refused as
+// any replacement text past maxTokenList is, before it is built.
+func TestSetlistTargetProductIsBounded(t *testing.T) {
+	var src strings.Builder
+	src.WriteString(`\setlist[`)
+	for i := range 1100 {
+		src.WriteString("k" + strconv.Itoa(i))
+		src.WriteString(",")
+	}
+	for i := range 1100 {
+		src.WriteString(strconv.Itoa(i + 1))
+		src.WriteString(",")
+	}
+	src.WriteString(`]{nosep}`)
+	e := New()
+	e.LoadLaTeX()
+	e.SetFont(spMock{})
+	_, err := e.Run(src.String())
+	if err == nil {
+		t.Fatal("a \\setlist of 1.2 million targets was accepted")
+	}
+	if !strings.Contains(err.Error(), "replacement text") {
+		t.Errorf("the run stopped on %q, want the token capacity refusal", err)
+	}
+}
 
 // A description is a \list, so its paragraphs are separated by \parsep as an
 // itemize's are (latex.ltx \list: \parskip\parsep), with or without a parsep

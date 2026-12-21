@@ -551,9 +551,11 @@ const MiniLaTeXKernel = `
 % takes a [label]; the label may overflow the 24pt margin (not reflowed onto a
 % separate line as full LaTeX would) — acceptable for this kernel.
 % It steps \@listdepth like the other two (latex.ltx's description is a \list), so a
-% list nested in it is one level deeper and \setlist[description,1] finds it.
+% list nested in it is one level deeper. Its own depth, \enitdp@description (the
+% name enumitem.sty gives it), is what \setlist[description,<n>] is looked up by.
+\newcount\enitdp@description
 \long\def\description{\gotex@listlevel\@enumitemopt{description}\gotex@description@body}
-\long\def\gotex@description@body#1{\gotex@listtopsp\parskip\begingroup\def\gotex@listclose{\par\endgroup\gotex@endparenv\gotex@listend}\@listfirsttrue\advance\leftskip by24pt\def\item{\@descitem}\parskip\parsep#1}
+\long\def\gotex@description@body#1{\gotex@listtopsp\parskip\begingroup\def\gotex@listclose{\par\endgroup\gotex@endparenv\gotex@listend}\advance\enitdp@description by1\relax\@listfirsttrue\advance\leftskip by24pt\def\item{\@descitem}\parskip\parsep#1}
 \long\def\enddescription{\gotex@listclose}
 \newcount\c@bibitem
 \def\thebibitem{\the\c@bibitem}

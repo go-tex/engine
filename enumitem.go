@@ -191,7 +191,7 @@ func assignToks(reg string, value []tok) []tok {
 // \gotex@listtopsp in the body), and the keys that depend on this level's
 // counter or indent come after the body set them (POST, its argument). The
 // opener runs \gotex@listlevel first, so \@listdepth is already this list's
-// level, for every kind (enumitem.sty l.957-958 looks \setlist up by it).
+// level among all lists; a kind's own level is its depth counter plus one.
 func (e *Engine) doEnumitemOpt() {
 	kind := strings.TrimSpace(e.toksToString(e.grabUndelimited()))
 	body, ok := e.getNext()
@@ -199,17 +199,22 @@ func (e *Engine) doEnumitemOpt() {
 		return
 	}
 	level := e.counterValue("@listdepth")
+	// The body steps the kind's own depth after this primitive.
+	var kindLevel int
 	var suffix string
 	switch kind {
 	case "enumerate":
-		// The body steps the kind's own depth after this primitive.
-		suffix = romanSuffix(e.counterValue("c@enumdepth") + 1)
+		kindLevel = e.counterValue("c@enumdepth") + 1
+		suffix = romanSuffix(kindLevel)
 	case "itemize":
-		suffix = romanSuffix(e.counterValue("c@itemdepth") + 1)
+		kindLevel = e.counterValue("c@itemdepth") + 1
+		suffix = romanSuffix(kindLevel)
+	case "description":
+		kindLevel = e.counterValue("enitdp@description") + 1
 	}
 	// \setlist defaults come first, from the most general to the most specific,
 	// then the list's own [..]: a later key wins, as in enumitem.
-	opts := e.setlistDefaults(kind, level)
+	opts := e.setlistDefaults(kind, level, kindLevel)
 	if local, ok := e.readEnumitemBracket(); ok {
 		if len(opts) > 0 {
 			opts = append(opts, chTok(',', catOther))
@@ -362,10 +367,16 @@ const listIndent = "24pt"
 // this level, most general first: all lists, all lists at the level, the kind,
 // the kind at the level. Each is a macro \gotex@sl@<kind>@<level> defined by
 // \@enumitemset, so a \setlist inside a group ends with it.
-func (e *Engine) setlistDefaults(kind string, level int) []tok {
-	lv := strconv.Itoa(level)
+//
+// The two levels differ (enumitem.sty \enit@preset, l.957-960): a target
+// without a kind ("[2]") is looked up by \@listdepth, the depth among all lists;
+// a kind's target ("[enumerate,2]") by that kind's own depth (\@enumdepth,
+// \@itemdepth, \enitdp@description), so an enumerate inside an itemize is
+// enumerate level 1 and list level 2.
+func (e *Engine) setlistDefaults(kind string, listLevel, kindLevel int) []tok {
+	lv, kv := strconv.Itoa(listLevel), strconv.Itoa(kindLevel)
 	var out []tok
-	for _, k := range [][2]string{{"", ""}, {"", lv}, {kind, ""}, {kind, lv}} {
+	for _, k := range [][2]string{{"", ""}, {"", lv}, {kind, ""}, {kind, kv}} {
 		m := e.eq[setlistMacro(k[0], k[1])]
 		if m == nil || m.kind != mMacro || len(m.body) == 0 {
 			continue
@@ -406,7 +417,25 @@ func (e *Engine) doEnumitemSet() {
 	if len(levels) == 0 {
 		levels = []string{""}
 	}
-	var out []tok
+	// Every target gets its own copy of the options, so the output is
+	// kinds x levels x options: a short \setlist with many names is quadratic in
+	// its input. Count it before building it, and refuse past maxTokenList as
+	// any other replacement text would be (\setlist* also grows the stored body
+	// on each call, and is counted here with it).
+	var total int64
+	for _, k := range kinds {
+		for _, l := range levels {
+			n := int64(len(opts)) + 4 // \def \name { … }
+			if m := e.eq[setlistMacro(k, l)]; appendTo && m != nil && m.kind == mMacro {
+				n += int64(len(m.body)) + 1
+			}
+			if total += n; total > maxTokenList {
+				e.tripTokenCapacity()
+				return
+			}
+		}
+	}
+	out := make([]tok, 0, total)
 	for _, k := range kinds {
 		for _, l := range levels {
 			name := setlistMacro(k, l)
