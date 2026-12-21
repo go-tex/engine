@@ -699,9 +699,10 @@ func (e *Engine) faceAtCurrentSize(f fontFace) fontFace {
 // like any other, so a group restores it.
 func (e *Engine) doFontSizeAt() {
 	size, ok := e.scanPtArg()
-	if !ok || size <= 0 || e.baseFontPt == 0 {
+	if !ok || e.baseFontPt == 0 {
 		return
 	}
+	size = e.checkFontSize(size)
 	norm := e.classNormalsizePt
 	if norm <= 0 {
 		norm = 10 // the design size the kernel's number macros are stated against
@@ -717,6 +718,68 @@ func (e *Engine) doFontSizeAt() {
 		pt = 1
 	}
 	e.selectFont(sf.atSize(pt))
+}
+
+// checkFontSize applies to a size \fontsize asked for the errors and recoveries a
+// real TeX applies on the way to loading the font, records each error in
+// e.fontErrors, and returns the size the font is loaded at. Before it, a size of 0
+// or below was dropped without a word and one of 2048pt or more was turned into
+// 10pt by boundFontPt, also without a word (go-tex/engine#1074).
+//
+// Measured against pdflatex on lmodern T1 (testdata/nfss_improper_pdflatex.golden):
+//   - |size| >= 16384pt: "Dimension too large" (tex.web §448), the size becomes
+//     ±max_dimen (16383.99998pt), and the font declaration has no such size;
+//   - a negative size: "LaTeX Error: Font <enc>/<fam>/<ser>/<shp>/<size> not found",
+//     and LaTeX falls back to its default font at 10pt;
+//   - a size whose sp rounds to 0 or reaches 2^27 (0, 0.000007, 2048 to 16383):
+//     tex.web §1259's "Improper `at' size", shared with nfssSelect, loaded at 10pt.
+//
+// A NaN or Inf, which strconv reads and TeX does not, is read the way tex.web §448
+// and §459 read a letter where a number belongs: "Missing number, treated as zero",
+// "Illegal unit of measure (pt inserted)", then a size of 0. That case was derived
+// from tex.web, not measured.
+//
+// Known gaps: LaTeX also switches the FACE to its default (cmr10) when the font is
+// not found, where the engine keeps the current face at 10pt; and doFontSizeAt
+// still floors a size below 1pt to 1pt, where pdflatex loads 0.00001pt at 1sp.
+func (e *Engine) checkFontSize(size float64) float64 {
+	if math.IsNaN(size) || math.IsInf(size, 0) {
+		e.fontErrors = append(e.fontErrors, "Missing number, treated as zero", "Illegal unit of measure (pt inserted)")
+		size = 0
+	}
+	if math.Abs(size) >= 16384 {
+		e.fontErrors = append(e.fontErrors, "Dimension too large")
+		size = math.Copysign(float64(1<<30-1)/65536, size)
+	}
+	sp := int64(math.Round(size * 65536))
+	if size < 0 || sp == 1<<30-1 {
+		e.fontErrors = append(e.fontErrors, "LaTeX Error: Font "+e.nfssGet("f@encoding", "T1")+"/"+
+			e.texFamily()+"/"+e.nfssSeries()+"/"+e.nfssShape()+"/"+
+			strings.TrimSuffix(nfssPrintScaled(sp), ".0")+" not found")
+		return 10
+	}
+	if msg, improper := improperAtSize(sp); improper {
+		e.fontErrors = append(e.fontErrors, msg)
+		return 10
+	}
+	return size
+}
+
+// texFamily names the current family as LaTeX's \f@family would. The engine's
+// \f@family holds which of the three families is current (rm, sf, tt: see nfss.go),
+// and the kernel names each through \rmdefault, \sfdefault or \ttdefault
+// (classkernel.go: lmodern's lmr, lmss, lmtt unless a package redefines them).
+func (e *Engine) texFamily() string {
+	switch f := e.nfssGet("f@family", "rm"); f {
+	case "sf":
+		return e.nfssGet("sfdefault", "lmss")
+	case "tt":
+		return e.nfssGet("ttdefault", "lmtt")
+	case "rm":
+		return e.nfssGet("rmdefault", "lmr")
+	default:
+		return f
+	}
 }
 
 // doClassNormalsize implements \gotex@classnormalsize: it records the size the

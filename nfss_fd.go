@@ -373,11 +373,22 @@ func nfssSelect(enc nfssEncoding, family, series, shape string, pt float64) (nfs
 	if !ok {
 		return nfssFont{}, false
 	}
-	if size <= 0 || size >= 1<<27 {
+	if msg, improper := improperAtSize(size); improper {
 		f.AtSp = 10 * 65536
-		f.Errors = []string{"Improper `at' size (" + nfssPrintScaled(size) + "pt), replaced by 10pt"}
+		f.Errors = []string{msg}
 	}
 	return f, true
+}
+
+// improperAtSize is tex.web §1259's test on an `at' size of s sp, and the error
+// TeX prints for it: s <= 0 or s >= 2^27 sp (2048pt) is improper and replaced by
+// 10pt. nfssSelect and the engine's own size path (checkFontSize) share it, so
+// the rule measured against pdflatex is the one a document gets.
+func improperAtSize(size int64) (string, bool) {
+	if size > 0 && size < 1<<27 {
+		return "", false
+	}
+	return "Improper `at' size (" + nfssPrintScaled(size) + "pt), replaced by 10pt", true
 }
 
 // sizeToInt64 converts a rounded size to int64. It is a variable only so a test
