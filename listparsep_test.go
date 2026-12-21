@@ -4,6 +4,7 @@
 package engine
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -58,6 +59,30 @@ func TestListParsep(t *testing.T) {
 		{"enumitem nosep", "10pt,enumitem",
 			`Aaaa\par\begin{itemize}[nosep]\item Bbbb\par Bbb2\item Cccc\end{itemize}\noindent Dddd`,
 			[]float64{127.850956, 139.805956, 151.760956, 163.715956, 175.671956}},
+		// \setlist (enumitem.sty \enit@setlist) stores options every later list
+		// applies before its own; nolistsep is nosep's older spelling. The values
+		// below are tectonic 0.17.0 (XeTeX, same article.cls and enumitem.sty).
+		{"setlist nosep", "10pt,enumitem",
+			`\setlist{nosep}Aaaa\par\begin{itemize}\item Bbbb\par Bbb2\item Cccc\end{itemize}\noindent Dddd`,
+			[]float64{126.734742, 138.689912, 150.645082, 162.600252, 174.555422}},
+		{"setlist noitemsep", "10pt,enumitem",
+			`\setlist{noitemsep}Aaaa\par\begin{itemize}\item Bbbb\par Bbb2\item Cccc\end{itemize}\noindent Dddd`,
+			[]float64{126.734742, 148.652552, 160.607722, 172.562892, 194.480702}},
+		{"setlist parsep 0pt", "10pt,enumitem",
+			`\setlist{parsep=0pt}Aaaa\par\begin{itemize}\item Bbbb\par Bbb2\item Cccc\end{itemize}\noindent Dddd`,
+			[]float64{126.734742, 148.652552, 160.607722, 176.547942, 198.465752}},
+		{"setlist for itemize only", "10pt,enumitem",
+			`\setlist[enumerate]{nosep}Aaaa\par\begin{itemize}\item Bbbb\par Bbb2\item Cccc\end{itemize}\noindent Dddd`,
+			[]float64{127.850956, 149.768956, 165.708956, 185.633956, 207.551956}},
+		// \setlist* appends to what is stored for the SAME target, so noitemsep
+		// survives (oracle s6.tex: [itemize,1]; same lists at level 1). topsep=0pt
+		// keeps \partopsep 2pt.
+		{"setlist star appends", "10pt,enumitem",
+			`\setlist[itemize]{noitemsep}\setlist*[itemize]{topsep=0pt}Aaaa\par\begin{itemize}\item Bbbb\par Bbb2\item Cccc\end{itemize}\noindent Dddd`,
+			[]float64{126.734742, 140.682442, 152.637612, 164.592782, 178.540482}},
+		{"enumitem nolistsep", "10pt,enumitem",
+			`Aaaa\par\begin{itemize}[nolistsep]\item Bbbb\par Bbb2\item Cccc\end{itemize}\noindent Dddd`,
+			[]float64{126.734742, 138.689912, 150.645082, 162.600252, 174.555422}},
 		{"description", "10pt",
 			`Aaaa\par\begin{description}\item[X] Bbbb\par Bbb2\item[Y] Cccc\end{description}\noindent Dddd`,
 			[]float64{127.850956, 149.768956, 165.708956, 185.633956, 207.551956}},
@@ -95,6 +120,71 @@ func TestListParsep(t *testing.T) {
 			if got := ys[i] - ys[i-1]; got < want-0.02 || got > want+0.02 {
 				t.Errorf("%s: gap %d = %.3fpt, want %.3f (baselines %v)", c.name, i, got, want, ys)
 			}
+		}
+	}
+}
+
+// enumitem's leftmargin=* (enumitem.sty \enit@calcleft) sizes \leftmargin to the
+// label's own width plus \labelsep, so the label starts at the outer margin and the
+// text right after it. Before, the `*` was composed as a literal character. pdfTeX
+// 1.40.26, article 10pt, x relative to an indented "Para" (\parindent 15pt): the
+// label at -15.00, the text at -5.00 after \textbullet (5pt) and -2.22 after "1."
+// (7.78pt).
+//
+// The engine's text-mode bullet is 7.78pt wide where pdflatex's \ensuremath\bullet
+// is 5pt (a separate defect), so the itemize text is checked against the label
+// width the engine itself measures: label at -15, text at -15 + W + \labelsep.
+func TestEnumitemLeftmarginStar(t *testing.T) {
+	src := `\documentclass{article}\usepackage{enumitem}\begin{document}Para\par` +
+		`\begin{itemize}[leftmargin=*]\item Bbbb\end{itemize}` +
+		`\begin{enumerate}[leftmargin=*]\item Dddd\end{enumerate}` +
+		`\begin{itemize}[nosep,leftmargin=*]\item Ffff\end{itemize}` +
+		`\setbox0\hbox{\labelitemi}\noindent W\the\wd0\end{document}`
+	pages, err := CompileToSVGPages([]byte(src), Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	xs := map[string]float64{}
+	for _, m := range svgSpanX.FindAllStringSubmatch(pages[0], -1) {
+		if _, ok := xs[m[2]]; ok {
+			continue
+		}
+		v, err := strconv.ParseFloat(m[1], 64)
+		if err != nil {
+			t.Fatal(err)
+		}
+		xs[m[2]] = v
+	}
+	if strings.Contains(pages[0], ">*<") || strings.Contains(pages[0], "*Bbbb") {
+		t.Errorf("a literal * was composed")
+	}
+	para, ok := xs["Para"]
+	if !ok {
+		t.Fatalf("no Para span in %v", xs)
+	}
+	bullet := -1.0
+	for word := range xs {
+		if num, ok := strings.CutPrefix(word, "W"); ok {
+			if v, err := strconv.ParseFloat(strings.TrimSuffix(num, "pt"), 64); err == nil {
+				bullet = v
+			}
+		}
+	}
+	if bullet <= 0 {
+		t.Fatalf("no label width probe in %v", xs)
+	}
+	item := -15 + bullet + 5 // pdflatex: -5.00, with its 5pt bullet
+	for _, w := range []struct {
+		word string
+		want float64
+	}{{"Bbbb", item}, {"Dddd", -2.22}, {"Ffff", item}, {"1.", -15}, {"•", -15}} {
+		x, ok := xs[w.word]
+		if !ok {
+			t.Errorf("no %q span in %v", w.word, xs)
+			continue
+		}
+		if got := x - para; got < w.want-0.02 || got > w.want+0.02 {
+			t.Errorf("%s at %.3fpt from Para, want %.2f", w.word, got, w.want)
 		}
 	}
 }

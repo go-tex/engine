@@ -2268,9 +2268,11 @@ const MiniLaTeXKernel = `
 % beside that former gobbler so a later line of this format cannot shadow it again.
 \let\algnewcommand\newcommand
 \let\algrenewcommand\renewcommand
-\def\setlist{\@ifnextbracket\@setlistopt\@setlistarg}
-\def\@setlistopt[#1]#2{}
-\def\@setlistarg#1{}
+% enumitem's \setlist[<lists,levels>]{<options>}: stored by \@enumitemset and
+% read back by \@enumitemopt when a list opens (enumitem.go). \setlist* appends.
+\def\setlist{\@ifstar{\@setlistst*}{\@setlistst{}}}
+\def\@setlistst#1{\@ifnextbracket{\@setlistopt{#1}}{\@setlistopt{#1}[]}}
+\def\@setlistopt#1[#2]#3{\@enumitemset{#1}{#2}{#3}}
 \def\RequirePackage{\usepackage}
 \def\and{\quad}
 % CONFIGURATION commands that carry no content. Since #302 an undefined control

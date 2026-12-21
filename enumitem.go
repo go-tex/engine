@@ -185,28 +185,41 @@ func assignToks(reg string, value []tok) []tok {
 // list that follows the environment and reconfigure the current list group.
 func (e *Engine) doEnumitemOpt() {
 	kind := strings.TrimSpace(e.toksToString(e.grabUndelimited()))
-	opts, ok := e.readEnumitemBracket()
-	if !ok {
-		return // plain \begin{env} with no option: leave everything untouched.
+	var suffix string
+	level := 0
+	switch kind {
+	case "enumerate":
+		level = e.counterValue("c@enumdepth")
+		suffix = romanSuffix(level)
+	case "itemize":
+		level = e.counterValue("c@itemdepth")
+		suffix = romanSuffix(level)
+	default:
+		level = e.counterValue("@listdepth")
+	}
+	// \setlist defaults come first, from the most general to the most specific,
+	// then the list's own [..]: a later key wins, as in enumitem.
+	opts := e.setlistDefaults(kind, level)
+	if local, ok := e.readEnumitemBracket(); ok {
+		if len(opts) > 0 {
+			opts = append(opts, chTok(',', catOther))
+		}
+		opts = append(opts, local...)
+	}
+	if len(opts) == 0 {
+		return // plain \begin{env}, no \setlist: leave everything untouched.
 	}
 	entries := parseEnumitemOpts(e, opts)
 	if len(entries) == 0 {
 		return
 	}
-
-	var suffix string
-	switch kind {
-	case "enumerate":
-		suffix = romanSuffix(e.counterValue("c@enumdepth"))
-	case "itemize":
-		suffix = romanSuffix(e.counterValue("c@itemdepth"))
-	}
+	labelStar := false
 
 	var out []tok
 	// Spacing state, resolved after scanning every key so the last one wins.
 	spacingSet := false
 	zeroParsep := false
-	var parsepToks []tok
+	var parsepToks, topsepToks []tok
 	nosep := false
 	var sepToks []tok
 
@@ -247,9 +260,18 @@ func (e *Engine) doEnumitemOpt() {
 			}
 			out = append(out, assignToks("c@enum"+suffix, intToks(saved))...)
 		case "leftmargin":
-			if ent.hasVal {
-				out = append(out, assignToks("leftskip", append([]tok(nil), ent.val...))...)
+			if !ent.hasVal {
+				break
 			}
+			if len(ent.val) == 1 && ent.val[0].is('*', catOther) {
+				// leftmargin=* (enumitem.sty \enit@calcleft): the margin is the
+				// label's width plus \labelsep, so the label starts at the outer
+				// margin. Resolved after every key, so a later label= counts.
+				labelStar = true
+				break
+			}
+			labelStar = false
+			out = append(out, assignToks("leftskip", append([]tok(nil), ent.val...))...)
 		case "itemsep":
 			if ent.hasVal {
 				spacingSet = true
@@ -262,14 +284,22 @@ func (e *Engine) doEnumitemOpt() {
 			if ent.hasVal {
 				parsepToks = append([]tok(nil), ent.val...)
 			}
+		case "topsep":
+			// Like parsep: applied after the keys, and a later nosep clears it.
+			if ent.hasVal {
+				topsepToks = append([]tok(nil), ent.val...)
+			}
 		case "noitemsep":
 			parsepToks = nil
 			spacingSet = true
 			zeroParsep = true
 			nosep = false
 			sepToks = stringToToks("0pt")
-		case "nosep":
+		case "nosep", "nolistsep":
+			// nolistsep is the deprecated spelling: enumitem.sty gives it the same
+			// four zeroes (\partopsep, \topsep, \itemsep, \parsep).
 			parsepToks = nil
+			topsepToks = nil
 			spacingSet = true
 			zeroParsep = true
 			nosep = true
@@ -318,6 +348,109 @@ func (e *Engine) doEnumitemOpt() {
 		out = append(out, assignToks("parskip", append([]tok(nil), parsepToks...))...)
 	}
 
+	if topsepToks != nil {
+		// The opener already emitted \addvspace\@topsepadd with \@topsepadd =
+		// \topsep (+ \partopsep), and closes with \@topsepadd too (latex.go,
+		// \gotex@listtopsp): swap the old \topsep for the new one in both.
+		minus := chTok('-', catOther)
+		out = append(out, csTok("vskip"), minus, csTok("topsep"), csTok("relax"))
+		out = append(out, csTok("advance"), csTok("@topsepadd"), minus, csTok("topsep"))
+		out = append(out, assignToks("topsep", topsepToks)...)
+		out = append(out, csTok("advance"), csTok("@topsepadd"), csTok("topsep"))
+		out = append(out, csTok("vskip"), csTok("topsep"), csTok("relax"))
+	}
+
+	if labelStar && (kind == "itemize" || kind == "enumerate") {
+		out = append(out, e.labelStarToks(kind, suffix)...)
+	}
+
+	e.push(out)
+}
+
+// labelStarToks gives leftmargin=* for itemize and enumerate: the opener added
+// its fixed indent to \leftskip; take it back and add the width of this level's
+// label (an enumerate label at value 1, measured in a group so the counter is
+// left alone) plus \labelsep, as enumitem's \enit@calcleft does with
+// labelindent=0.
+func (e *Engine) labelStarToks(kind, suffix string) []tok {
+	var label []tok
+	if kind == "enumerate" {
+		label = append(assignToks("c@enum"+suffix, stringToToks("1")), csTok("labelenum"+suffix))
+	} else {
+		label = []tok{csTok("labelitem" + suffix)}
+	}
+	out := []tok{csTok("advance"), csTok("leftskip"), chTok('-', catOther)}
+	out = append(out, stringToToks(listIndent)...)
+	out = append(out, csTok("relax"), csTok("setbox"), csTok("@tempboxa"), csTok("hbox"), chTok('{', catBegin))
+	out = append(out, label...)
+	out = append(out, chTok('}', catEnd))
+	out = append(out, csTok("advance"), csTok("leftskip"), csTok("wd"), csTok("@tempboxa"))
+	return append(out, csTok("advance"), csTok("leftskip"), csTok("labelsep"))
+}
+
+// listIndent is the indent the itemize and enumerate openers add to \leftskip
+// (latex.go, \advance\leftskip by24pt).
+const listIndent = "24pt"
+
+// setlistDefaults returns the \setlist options stored for a list of this kind at
+// this level, most general first: all lists, all lists at the level, the kind,
+// the kind at the level. Each is a macro \gotex@sl@<kind>@<level> defined by
+// \@enumitemset, so a \setlist inside a group ends with it.
+func (e *Engine) setlistDefaults(kind string, level int) []tok {
+	lv := strconv.Itoa(level)
+	var out []tok
+	for _, k := range [][2]string{{"", ""}, {"", lv}, {kind, ""}, {kind, lv}} {
+		m := e.eq[setlistMacro(k[0], k[1])]
+		if m == nil || m.kind != mMacro || len(m.body) == 0 {
+			continue
+		}
+		if len(out) > 0 {
+			out = append(out, chTok(',', catOther))
+		}
+		out = append(out, m.body...)
+	}
+	return out
+}
+
+func setlistMacro(kind, level string) string { return "gotex@sl@" + kind + "@" + level }
+
+// doEnumitemSet implements \@enumitemset{<star>}{<targets>}{<options>}, the body
+// of \setlist[<targets>]{<options>} (star = "*" for \setlist*, which appends).
+// Targets are list names and levels, comma separated; no name means every list
+// and no level every level, as in enumitem.
+func (e *Engine) doEnumitemSet() {
+	appendTo := strings.TrimSpace(e.toksToString(e.grabUndelimited())) == "*"
+	targets := e.grabUndelimited()
+	opts := e.grabUndelimited()
+	var kinds, levels []string
+	for _, seg := range splitTopLevel(targets, ',') {
+		s := strings.TrimSpace(e.toksToString(trimSpaceToks(seg)))
+		if s == "" {
+			continue
+		}
+		if _, err := strconv.Atoi(s); err == nil {
+			levels = append(levels, s)
+		} else {
+			kinds = append(kinds, s)
+		}
+	}
+	if len(kinds) == 0 {
+		kinds = []string{""}
+	}
+	if len(levels) == 0 {
+		levels = []string{""}
+	}
+	var out []tok
+	for _, k := range kinds {
+		for _, l := range levels {
+			name := setlistMacro(k, l)
+			body := append([]tok(nil), opts...)
+			if m := e.eq[name]; appendTo && m != nil && m.kind == mMacro && len(m.body) > 0 {
+				body = append(append(append([]tok(nil), m.body...), chTok(',', catOther)), opts...)
+			}
+			out = append(out, defToks(name, body)...)
+		}
+	}
 	e.push(out)
 }
 
