@@ -366,7 +366,8 @@ func TestNFSSRefusesImproperAtSizes(t *testing.T) {
 	} {
 		f, ok := nfssSelect(nfssT1, "lmr", "m", "n", c.pt)
 		if !ok {
-			if c.pt > 0 {
+			// Only a negative size is covered by no range (see nfssSelect).
+			if c.pt >= 0 {
 				t.Errorf("size %v: not selected", c.pt)
 			}
 			continue

@@ -199,3 +199,33 @@ func TestNFSSPrintScaled(t *testing.T) {
 		}
 	}
 }
+
+// A shape that lists exact sizes loads the nearest one (\try@size@substitution,
+// ltfsstrc.dtx), and §1259 judges that size, not the one \fontsize asked for.
+// Measured with tectonic 0.17.0 (\fontname\font, \f@size) for OT1/cmr/m/n:
+//
+//	\fontsize{0}     -> cmr5  at 5pt,     no error
+//	\fontsize{4}     -> cmr5  at 5pt,     no error
+//	\fontsize{11.5}  -> cmr12 at 12pt,    no error
+//	\fontsize{3000}  -> cmr17 at 24.88pt, no error
+func TestNFSSImproperJudgesTheLoadedSize(t *testing.T) {
+	for _, c := range []struct {
+		pt   float64
+		file string
+		at   int64
+	}{
+		{0, "cmr5", 5 * 65536},
+		{4, "cmr5", 5 * 65536},
+		{11.5, "cmr12", 12 * 65536},
+		{3000, "cmr17", nfssSp(24.88)},
+	} {
+		f, ok := nfssSelect(nfssOT1, "cmr", "m", "n", c.pt)
+		if !ok {
+			t.Errorf("size %v: not selected", c.pt)
+			continue
+		}
+		if f.File != c.file || f.AtSp != c.at || len(f.Errors) != 0 {
+			t.Errorf("size %v: loads %s at %d sp, errors %v; tectonic: %s at %d sp, none", c.pt, f.File, f.AtSp, f.Errors, c.file, c.at)
+		}
+	}
+}

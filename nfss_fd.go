@@ -373,7 +373,12 @@ func nfssSelect(enc nfssEncoding, family, series, shape string, pt float64) (nfs
 	if !ok {
 		return nfssFont{}, false
 	}
-	if msg, improper := improperAtSize(size); improper {
+	// TeX judges the size \font receives, which is the size the shape loads
+	// (f.AtSp, after \try@size@substitution), not the one NFSS asked for:
+	// ltfsstrc.dtx \try@size@substitution sets \f@size to the nearest listed size
+	// before \font@name is built, so OT1 cmr at 0pt or 3000pt loads cmr5 or cmr17
+	// at 24.88pt with no error (tectonic 0.17.0, nfss_improper_test.go).
+	if msg, improper := improperAtSize(f.AtSp); improper {
 		f.AtSp = 10 * 65536
 		f.Errors = []string{msg}
 	}
