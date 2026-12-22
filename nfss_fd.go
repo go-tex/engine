@@ -352,8 +352,10 @@ func (f nfssFont) AtPt() float64 { return float64(f.AtSp) / 65536 }
 //
 // An improper size does not fail, because TeX does not: tex.web §1259 (module
 // "Put the (positive) `at' size into s", tex.web:23392-23402) reports
-// "Improper `at' size (<s>pt), replaced by 10pt" and loads the font, chosen for
-// the size NFSS asked for, at 10pt. The error text comes back in Errors, since
+// "Improper `at' size (<s>pt), replaced by 10pt" and loads the font at 10pt. s is
+// the size \font receives, the one the shape's own range or substitution gave
+// (f.AtSp), not necessarily the size NFSS asked for; the design is the one
+// chosen for that. The error text comes back in Errors, since
 // this selector has no log to print to. s <= 0 or s >= 2^27 sp (2048pt) is
 // improper, s being the size rounded to sp: on the unrounded v = pt*65536
 // (Round is half away from zero) v < 0.5 or v >= 2^27-0.5. A size no declared

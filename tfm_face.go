@@ -32,8 +32,10 @@ var lmTFMStem = map[string]string{
 // lmTFMName is the T1 TFM ("ec-lmr9") for an OpenType file name
 // ("lmroman9-regular"), or "" when the file has no TFM here. The OT1 TFM of the
 // same design ("rm-lmr9") has the same \fontdimen 1 to 7 (measured on the
-// embedded files), and the same italic correction for the ASCII letters and
-// digits, which are the only characters tfmItalic answers for.
+// embedded files). The italic correction is NOT the same: the two encodings differ
+// by up to 1000 sp for the ASCII letters and digits, the only characters tfmItalic
+// answers for (tfm_fontdimen_test.go), so it is read from the T1 TFM, the
+// encoding the golden was measured on.
 func lmTFMName(file string) string {
 	stem, style, ok := strings.Cut(file, "-")
 	if !ok {
