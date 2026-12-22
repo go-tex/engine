@@ -3861,6 +3861,8 @@ func (e *Engine) coerceInternalDimen() (int, bool) {
 				return e.boxDim('h'), true
 			case m.kind == mPrim && m.name == "dp":
 				return e.boxDim('d'), true
+			case m.kind == mPrim && m.name == "fontdimen":
+				return e.scanFontDimen(), true
 			case m.kind == mPrim && m.name == "hsize":
 				return e.hsize, true
 			case m.kind == mPrim && m.name == "textwidth":
