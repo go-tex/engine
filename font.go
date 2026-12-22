@@ -753,11 +753,8 @@ type designedFont interface {
 // picks for designPt, set at pt. A font without an optical table has one design.
 func (o *OpenTypeFont) atSizeDesignedFor(designPt, pt float64) fontFace {
 	pt = boundFontPt(pt)
-	if o.optical == nil {
-		return o.atSize(pt)
-	}
 	f, data, name := opticalProgram(o.optical, designPt)
-	if f == nil {
+	if f == nil { // no table (a nil family picks nothing) or a file that will not parse
 		return o.atSize(pt)
 	}
 	return &OpenTypeFont{
