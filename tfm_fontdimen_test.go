@@ -142,7 +142,7 @@ func readDimenGolden(t *testing.T) []string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return strings.Split(strings.TrimSuffix(string(data), "\n"), "\n")
+	return goldenLines(data)
 }
 
 func TestFontdimenAndItalicAgainstPdflatex(t *testing.T) {

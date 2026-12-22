@@ -66,7 +66,7 @@ func TestFontSizeErrorsMatchPdflatex(t *testing.T) {
 	}
 	name10 = texFontName(name10)
 	rows := 0
-	for line := range strings.SplitSeq(strings.TrimRight(string(raw), "\n"), "\n") {
+	for _, line := range goldenLines(raw) {
 		f := strings.Split(line, "\t")
 		if len(f) != 4 {
 			t.Fatalf("golden line %q: %d fields, want 4", line, len(f))

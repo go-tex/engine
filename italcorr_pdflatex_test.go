@@ -138,23 +138,31 @@ func regenItalcorrGolden(t *testing.T, bin string) {
 	}
 }
 
+func parseItalcorrGolden(data []byte) (map[string]float64, error) {
+	want := map[string]float64{}
+	for _, ln := range goldenLines(data) {
+		name, v, ok := strings.Cut(ln, "\t")
+		if !ok {
+			return nil, fmt.Errorf("golden line %q", ln)
+		}
+		f, err := strconv.ParseFloat(v, 64)
+		if err != nil {
+			return nil, fmt.Errorf("golden line %q: %v", ln, err)
+		}
+		want[name] = f
+	}
+	return want, nil
+}
+
 func readItalcorrGolden(t *testing.T) map[string]float64 {
 	t.Helper()
 	data, err := os.ReadFile(italcorrGoldenFile())
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := map[string]float64{}
-	for _, ln := range strings.Split(strings.TrimSuffix(string(data), "\n"), "\n") {
-		name, v, ok := strings.Cut(ln, "\t")
-		if !ok {
-			t.Fatalf("golden line %q", ln)
-		}
-		f, err := strconv.ParseFloat(v, 64)
-		if err != nil {
-			t.Fatalf("golden line %q: %v", ln, err)
-		}
-		want[name] = f
+	want, err := parseItalcorrGolden(data)
+	if err != nil {
+		t.Fatal(err)
 	}
 	if len(want) != len(italcorrRows) {
 		t.Fatalf("golden has %d rows, want %d", len(want), len(italcorrRows))

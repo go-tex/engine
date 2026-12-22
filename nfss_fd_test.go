@@ -229,7 +229,7 @@ func TestNFSSAgainstPdflatex(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	lines := strings.Split(strings.TrimSuffix(string(data), "\n"), "\n")
+	lines := goldenLines(data)
 	if len(lines) != len(rows) {
 		t.Fatalf("golden has %d rows, the tables give %d", len(lines), len(rows))
 	}
@@ -292,7 +292,7 @@ func TestNFSSOracleCanFail(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	lines := strings.Split(strings.TrimSuffix(string(data), "\n"), "\n")
+	lines := goldenLines(data)
 	notFound := func(nfssEncoding, string, string, string, float64) (nfssFont, bool) { return nfssFont{}, false }
 	wrongSize := func(e nfssEncoding, f, s, h string, pt float64) (nfssFont, bool) {
 		r, ok := nfssSelect(e, f, s, h, pt)
