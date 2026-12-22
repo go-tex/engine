@@ -6,7 +6,6 @@ package engine
 import (
 	"os"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 )
@@ -40,6 +39,22 @@ func fontNameOf(t *testing.T, size string) (string, []string) {
 	return strings.TrimSpace(rest), d.FontErrors
 }
 
+// texFontName spells the design of an embedded Latin Modern Roman file ("lmroman17-regular")
+// the way pdflatex's T1 \fontname does ("ec-lmr17"); the rest of the name ("at 10.0pt") is
+// kept as is.
+func texFontName(name string) string {
+	file, rest, _ := strings.Cut(name, " ")
+	if n, ok := strings.CutPrefix(file, "lmroman"); ok {
+		if n, ok = strings.CutSuffix(n, "-regular"); ok {
+			file = "ec-lmr" + n
+		}
+	}
+	if rest == "" {
+		return file
+	}
+	return file + " " + rest
+}
+
 func TestFontSizeErrorsMatchPdflatex(t *testing.T) {
 	raw, err := os.ReadFile("testdata/nfss_improper_pdflatex.golden")
 	if err != nil {
@@ -49,6 +64,7 @@ func TestFontSizeErrorsMatchPdflatex(t *testing.T) {
 	if errs10 != nil {
 		t.Fatalf("10pt: errors %q, want none", errs10)
 	}
+	name10 = texFontName(name10)
 	rows := 0
 	for line := range strings.SplitSeq(strings.TrimRight(string(raw), "\n"), "\n") {
 		f := strings.Split(line, "\t")
@@ -58,6 +74,7 @@ func TestFontSizeErrorsMatchPdflatex(t *testing.T) {
 		rows++
 		size, sp, wantErrs := f[0], f[2], f[3]
 		name, got := fontNameOf(t, size)
+		name = texFontName(name)
 		var want []string
 		if wantErrs != "" {
 			want = strings.Split(wantErrs, " | ")
@@ -69,22 +86,71 @@ func TestFontSizeErrorsMatchPdflatex(t *testing.T) {
 		// \fontsize{10} loads; the face differs from pdflatex's cmr10 when the font is not
 		// found (a known gap, see checkFontSize). Otherwise the font is loaded at the size
 		// asked for, floored to 1pt (the other known gap).
-		if sp == "655360" {
+		// f[1] is pdflatex's \fontname of the font it loaded: NFSS picks the DESIGN for
+		// the size asked for (ec-lmr17 for 2048 to 16383pt, ec-lmr5 for 0) and tex.web
+		// §1259 then replaces only the at size, by 10pt.
+		wantDesign, _, _ := strings.Cut(f[1], " ")
+		gotDesign, _, _ := strings.Cut(name, " ")
+		switch {
+		case wantDesign == "cmr10":
+			// Narrowed rows (16384, 20000, -5): LaTeX's "Font ... not found" recovery
+			// falls back to its default face cmr10; the engine keeps the current face at
+			// 10pt (a known gap, see checkFontSize). Only the size is compared.
 			if name != name10 {
-				t.Errorf("size %s: %s, want the 10pt font %s", size, name, name10)
+				t.Errorf("size %s: %s, want the 10pt font %s (golden: %s)", size, name, name10, f[1])
 			}
-			continue
-		}
-		v, err := strconv.ParseFloat(size, 64)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if at := " at " + formatPt(ptToSP(max(v, 1))); !strings.HasSuffix(name, at) {
-			t.Errorf("size %s: %s, want a font loaded%s", size, name, at)
+		case sp == "1":
+			// Narrowed rows (0.00001, 0.000008): pdflatex loads 1sp, doFontSizeAt floors
+			// to 1pt (known gap). The design is still compared.
+			if gotDesign != wantDesign {
+				t.Errorf("size %s: design %s, pdflatex %s", size, gotDesign, wantDesign)
+			}
+		default:
+			if name != f[1] {
+				t.Errorf("size %s: font %q, pdflatex %q", size, name, f[1])
+			}
 		}
 	}
 	if rows != 13 {
 		t.Fatalf("golden has %d rows, want 13: the table this test was written against", rows)
+	}
+}
+
+// TestFontSizeJudgedInSp: scan_dimen rounds to sp before tex.web §1259 judges the size, so
+// -0.000001pt is 0sp and "Improper `at' size", not LaTeX's "Font ... not found" that -5pt
+// gets (tectonic 0.17.0, T1/lmr: "! Improper `at' size (0.0pt), replaced by 10pt.").
+func TestFontSizeJudgedInSp(t *testing.T) {
+	_, errs := fontNameOf(t, "-0.000001")
+	want := []string{"Improper `at' size (0.0pt), replaced by 10pt"}
+	if !slices.Equal(errs, want) {
+		t.Fatalf("-0.000001pt: errors %q, want %q", errs, want)
+	}
+	if _, errs := fontNameOf(t, "-5"); len(errs) != 1 || !strings.Contains(errs[0], "not found") {
+		t.Fatalf("-5pt: errors %q, want one \"not found\"", errs)
+	}
+}
+
+// TestFontSizeReplacedByTenIsAbsolute: "replaced by 10pt" is TeX's own 10pt, not a table entry
+// to scale by Options.Size, so a 12pt class loads it at 10pt while \fontsize{10} follows the
+// class (tex.web §1259).
+func TestFontSizeReplacedByTenIsAbsolute(t *testing.T) {
+	name := func(size string) string {
+		e, err := compile([]byte(`\documentclass{article}\begin{document}`+
+			`{\fontsize{`+size+`}{12}\selectfont\typeout{ZZV=\fontname\font}}x\end{document}`),
+			Options{Lenient: true, Size: 12})
+		if err != nil {
+			t.Fatal(err)
+		}
+		m := e.Diagnostics().Messages
+		_, rest, _ := strings.Cut(m, "ZZV=")
+		line, _, _ := strings.Cut(rest, "\n")
+		return strings.TrimSpace(line)
+	}
+	if got := name("3000"); !strings.HasSuffix(got, " at 10.0pt") {
+		t.Errorf("size 3000 in a 12pt class: %s, want the replacement loaded at an absolute 10.0pt", got)
+	}
+	if got := name("10"); strings.HasSuffix(got, " at 10.0pt") {
+		t.Errorf("size 10 in a 12pt class: %s, want a size that follows the class", got)
 	}
 }
 
