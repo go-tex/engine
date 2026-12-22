@@ -16,6 +16,11 @@ func TestAtSizeDesignedForWithoutOpticalTable(t *testing.T) {
 	if o.optical != nil {
 		t.Skip("the default font has an optical table")
 	}
+	defer func() {
+		if r := recover(); r != nil {
+			t.Errorf("atSizeDesignedFor panicked on a font without an optical table: %v", r)
+		}
+	}()
 	g := o.atSizeDesignedFor(17, 12)
 	if g == nil {
 		t.Fatal("no face")
