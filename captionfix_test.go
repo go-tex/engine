@@ -110,6 +110,12 @@ func TestNamerefNamesEveryHeading(t *testing.T) {
 		{"starred chapter", "book", `\chapter{One}\chapter*{Preface}\label{a}`, "Preface"},
 		{"part", "book", `\chapter{One}\part{Parts}\label{a}`, "Parts"},
 		{"starred part", "book", `\chapter{One}\part*{Starred}\label{a}`, "Starred"},
+		// The title carries \@mkboth under the headings page style; it is a mark,
+		// not text (book.cls:595), so \nameref gives the bare name.
+		{"contents", "book", `\tableofcontents\label{a}`, "Contents"},
+		{"list of figures", "book", `\listoffigures\label{a}`, "List of Figures"},
+		{"list of tables", "book", `\listoftables\label{a}`, "List of Tables"},
+		{"contents article", "article", `\tableofcontents\label{a}`, "Contents"},
 	} {
 		e, err := compile([]byte(`\documentclass{`+tc.class+`}\begin{document}`+tc.body+`\end{document}`), Options{Lenient: true})
 		if err != nil {
