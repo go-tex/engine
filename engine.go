@@ -459,6 +459,9 @@ type Engine struct {
 	// as an undefined command names the wrong thing entirely. nil until the first
 	// figure is dropped.
 	figuresDropped map[string]int
+	// fontErrors are the errors a real TeX raises loading a font at the size the
+	// document asked for (see checkFontSize), in order. nil until the first.
+	fontErrors []string
 	// graphicsPaths is \graphicspath{{dir1/}{dir2/}}: the directories a relative
 	// \includegraphics name is also looked up in (graphics.sty \Ginput@path).
 	graphicsPaths []string
@@ -2705,6 +2708,16 @@ type Diagnostics struct {
 	// is at fault or the engine is. nil/empty when every figure loaded.
 	FiguresDropped map[string]int
 
+	// FontErrors are the errors a real TeX prints while loading a font at the size
+	// the document asked for, in order, without "! " or the final period: "Improper
+	// `at' size (3000.0pt), replaced by 10pt" (tex.web §1259), or "Dimension too
+	// large" and "LaTeX Error: Font T1/lmr/m/n/-5 not found" for a size no font
+	// declaration covers. The engine recovers as TeX does, at 10pt, and goes on.
+	// Before this field the size was replaced SILENTLY: boundFontPt turned 3000pt
+	// into 10pt and nothing told the caller (go-tex/engine#1074). nil when every
+	// size the document asked for could be loaded.
+	FontErrors []string
+
 	// PackagesWithoutSty names the packages \usepackage asked for and for which no
 	// .sty file could be resolved — not on the document's path, not in a support
 	// tree, not embedded — so that nothing of them ran but what the engine itself
@@ -2903,6 +2916,7 @@ func (e *Engine) Diagnostics() Diagnostics {
 		FontsSubstituted: e.fontSubst,
 		FiguresDropped:   figuresDropped,
 		ExtraBrace:       extraBrace,
+		FontErrors:       slices.Clone(e.fontErrors),
 
 		PackagesWithoutSty: slices.Sorted(maps.Keys(e.pkgNoSty)),
 		ReadsOutsideTree:   e.readsOutside,
@@ -3469,6 +3483,8 @@ func (e *Engine) scanDimenValue(inf bool) (int, int) {
 				return e.getDimen(e.scanInt()), 0
 			case m.kind == mPrim && isFontCharDim(m.name):
 				return e.fontCharDim(m.name), 0
+			case m.kind == mPrim && m.name == "fontdimen":
+				return e.scanFontDimen(), 0
 			case m.kind == mPrim && m.name == "wd":
 				return e.boxDim('w'), 0
 			case m.kind == mPrim && m.name == "ht":
@@ -3867,6 +3883,8 @@ func (e *Engine) coerceInternalDimen() (int, bool) {
 				return e.boxDim('h'), true
 			case m.kind == mPrim && m.name == "dp":
 				return e.boxDim('d'), true
+			case m.kind == mPrim && m.name == "fontdimen":
+				return e.scanFontDimen(), true
 			case m.kind == mPrim && m.name == "hsize":
 				return e.hsize, true
 			case m.kind == mPrim && m.name == "textwidth":

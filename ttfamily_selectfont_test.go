@@ -132,7 +132,7 @@ func TestTTFamilyKeepsFamilyAcrossSelectfontAgainstPdflatex(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	problems, err := ttProblems(strings.Split(strings.TrimSuffix(string(data), "\n"), "\n"), ttEngineFontname(t))
+	problems, err := ttProblems(goldenLines(data), ttEngineFontname(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -149,7 +149,7 @@ func TestTTFamilyOracleCanFail(t *testing.T) {
 		t.Fatal(err)
 	}
 	roman := func(string) string { return "lmroman10-regular" }
-	p, err := ttProblems(strings.Split(strings.TrimSuffix(string(data), "\n"), "\n"), roman)
+	p, err := ttProblems(goldenLines(data), roman)
 	if err != nil || len(p) == 0 {
 		t.Errorf("an all-roman engine: %d problems, err %v", len(p), err)
 	}
