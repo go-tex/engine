@@ -130,7 +130,9 @@ const LaTeX2eClassKernel = `
 \newdimen\Gm@bmargin
 \newdimen\hangindent
 \newdimen\overfullrule
-\newdimen\maxdepth
+% \maxdepth is NOT declared here: it is a named parameter (texparams.go), and a
+% \newdimen shadowed it with a register whose 0pt the page builder never read
+% as latex.ltx:541's 4pt, so every amsart goal line said max depth=0.0.
 \newskip\topskip
 \newskip\parskip
 % \lineskip is a real parameter (see its prim): a \newskip here SHADOWED it, and

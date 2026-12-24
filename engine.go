@@ -74,6 +74,12 @@ func (t tok) String() string {
 // meanings), integer registers, category codes, the grouping save stack, and
 // the \message output buffer.
 type Engine struct {
+	// pageTraceBuf holds this engine's \tracingpages lines (GOTEX_TRACEPAGES=1) until
+	// compile knows which pass is the one that is rendered; see pagetrace.go.
+	pageTraceBuf *strings.Builder
+	// pageTraceOff silences findPageBreak while the float placer tries layouts.
+	pageTraceOff bool
+
 	// tblr is what \DefTblrTemplate and \SetTblrTemplate changed (see tblr.go).
 	tblr tblrStyle
 

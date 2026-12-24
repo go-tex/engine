@@ -37,12 +37,26 @@ func TestNamedDimenAndGlueParams(t *testing.T) {
 		{`\emergencystretch 1in \message{\the\emergencystretch}`, "72.26999pt"},
 		{`\spaceskip=3pt plus 1pt \message{\the\spaceskip}`, "3.0pt plus 1.0pt"},
 		{`\topskip=10pt \message{\the\topskip}`, "10.0pt"},
-		{`\advance\maxdepth by 1pt \message{\the\maxdepth}`, "1.0pt"},
+		// \maxdepth starts at 4pt (latex.ltx:541), so +1pt reads 5.0pt.
+		{`\advance\maxdepth by 1pt \message{\the\maxdepth}`, "5.0pt"},
+		{`\message{\the\maxdepth}`, "4.0pt"},
 	}
 	for _, c := range cases {
 		if got := runExpr(t, c.src); got != c.want {
 			t.Errorf("%s = %q, want %q", c.src, got, c.want)
 		}
+	}
+}
+
+// The LaTeX kernel must leave \maxdepth at latex.ltx:541's 4pt: a \newdimen in the
+// substrate once re-declared it as a fresh 0pt register, and every amsart page
+// trace then printed "max depth=0.0".
+func TestLaTeXKernelKeepsMaxdepth(t *testing.T) {
+	e := New()
+	e.LoadLaTeX()
+	d, ok := e.namedDimen("maxdepth")
+	if !ok || d != ptToSP(4) {
+		t.Errorf("\\maxdepth after LoadLaTeX = %d (ok=%v), want %d (4pt)", d, ok, ptToSP(4))
 	}
 }
 
