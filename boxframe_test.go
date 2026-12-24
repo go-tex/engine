@@ -50,8 +50,8 @@ func TestFbox(t *testing.T) {
 	}
 }
 
-// \framebox[50pt]{a} forces the content box to the requested width; the frame is
-// then that width plus padding on both sides.
+// \framebox[50pt]{a} is 50pt wide in total (latex.ltx 14571-14585): the content
+// box is the width less the padding on both sides.
 func TestFrameboxWidth(t *testing.T) {
 	e := New()
 	e.LoadLaTeX()
@@ -63,11 +63,11 @@ func TestFrameboxWidth(t *testing.T) {
 	if !ok {
 		t.Fatal("no frameNode placed")
 	}
-	if want := 50 * unity; fr.inner.width != want {
-		t.Errorf("inner width = %d sp, want %d (50pt)", fr.inner.width, want)
-	}
 	pad := fboxSep + fboxRule
-	if want := 50*unity + 2*pad; fr.width() != want {
+	if want := 50*unity - 2*pad; fr.inner.width != want {
+		t.Errorf("inner width = %d sp, want %d (50pt less the padding)", fr.inner.width, want)
+	}
+	if want := 50 * unity; fr.width() != want {
 		t.Errorf("frame width = %d sp, want %d", fr.width(), want)
 	}
 }
@@ -86,7 +86,7 @@ func TestFrameboxAlign(t *testing.T) {
 		if !ok {
 			t.Fatalf("pos %s: no frameNode placed", pos)
 		}
-		if want := 40 * unity; fr.inner.width != want {
+		if want := 40*unity - 2*(fboxSep+fboxRule); fr.inner.width != want {
 			t.Errorf("pos %s: inner width = %d sp, want %d", pos, fr.inner.width, want)
 		}
 	}

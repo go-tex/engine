@@ -164,8 +164,81 @@ func (e *Engine) readTitleGroupBoth() (detok, plain string) {
 		}
 		return "", ""
 	}
-	toks := e.expandList(e.grabGroup())
-	return e.toksToString(toks), e.tokensToPlainText(toks)
+	// Twice: a \label written in the title is dropped before expansion; one that a
+	// macro brings in (\ml{} = \label{a}) only shows up after it, as \gotex@rawlabel.
+	toks := dropLabels(e.expandList(dropLabels(e.grabGroup())))
+	return titleToString(toks), e.tokensToPlainText(toks)
+}
+
+// titleToString is toksToString for a title that is retokenised later: an engine
+// internal (\gotex@vspace, which a robust command expanded to) is written
+// \csname…\endcsname, because the plain \name form re-reads as \gotex followed by
+// "@vspace" and is undefined. The numberline marker is the one internal left raw:
+// splitNumberline cuts on it.
+//
+// ONLY the engine's own names: any other @ name (natbib's \NAT@ctype, \z@) is
+// written as toksToString writes it. A \csname there turns a replayed
+// \let\NAT@ctype\z@ into \let\csname…, which printed five more characters than
+// main on 2402.04711. Those names are LaTeX internals that only expansion of a robust
+// command exposes; the cure is to keep robust commands from expanding there.
+func titleToString(ts []tok) string {
+	var b strings.Builder
+	for _, t := range ts {
+		switch {
+		case t.cs_ && strings.HasPrefix(t.cs, "gotex@") && `\`+t.cs != numberlineEnd:
+			b.WriteString("\\csname " + t.cs + "\\endcsname ")
+		case t.cs_:
+			b.WriteString("\\" + t.cs)
+			if isWord(t.cs) {
+				b.WriteByte(' ')
+			}
+		case t.cat == catParam:
+			b.WriteByte('#')
+			b.WriteRune(t.ch)
+		default:
+			b.WriteRune(t.ch)
+		}
+	}
+	return b.String()
+}
+
+// dropLabels removes every \label{…} from a title that is about to be written to
+// the contents. pdflatex writes the title through \protected@write, where \label
+// is not protected: it expands to a write of its own, which is not a write at all
+// in that context, so the label is never defined and nothing of it reaches the
+// .toc/.lof line (read with pdflatex: `\section[Short \label{s1} S]{Long}` leaves
+// "Short  S" in the .toc and \ref{s1} undefined; likewise for \caption). Expanding
+// it here instead put \gotex@rawlabel into the title string, which the list then
+// retokenised as the undefined \gotex.
+func dropLabels(ts []tok) []tok {
+	out := make([]tok, 0, len(ts))
+	for i := 0; i < len(ts); i++ {
+		t := ts[i]
+		if t.cs_ && (t.cs == "label" || t.cs == "gotex@rawlabel") {
+			j := i + 1
+			for j < len(ts) && ts[j].cat == catSpace && !ts[j].cs_ {
+				j++
+			}
+			if j < len(ts) && ts[j].cat == catBegin && !ts[j].cs_ {
+				for depth := 0; j < len(ts); j++ {
+					if ts[j].cs_ {
+						continue
+					}
+					if ts[j].cat == catBegin {
+						depth++
+					} else if ts[j].cat == catEnd {
+						if depth--; depth == 0 {
+							break
+						}
+					}
+				}
+				i = j
+				continue
+			}
+		}
+		out = append(out, t)
+	}
+	return out
 }
 
 // readBraceGroupString reads a {…} group and returns its content fully expanded

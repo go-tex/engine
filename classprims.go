@@ -169,7 +169,8 @@ const LaTeX2eClassLead = `
 % \@startsection{name}{level}{indent}{beforeskip}{afterskip}{style} then *|[toc]|{title}.
 % The unstarred form NUMBERS the heading: when level<=secnumdepth it steps the
 % name's counter and prefixes \the<name>; the starred form is unnumbered. The
-% optional [toc-title] is accepted and ignored.
+% optional [toc-title] is the heading's entry in the contents and the text a
+% \nameref to it gives (\@currentlabelname); the page still shows the long title.
 %
 % The beforeskip (#4) and afterskip (#5) are the real vertical space a heading
 % consumes and MUST be honoured, not replaced by a fixed \medskip: article.cls
@@ -229,7 +230,12 @@ const LaTeX2eClassLead = `
 % continuations take {short}{long}, and \@gxsecplain hands the one title twice.
 \long\def\@gxsecopt#1#2#3#4#5[#6]#7{#5{#1}{#2}{#3}{#4}{#6}{#7}}
 \long\def\@gxsecplain#1#2#3#4#5#6{#5{#1}{#2}{#3}{#4}{#6}{#6}}
-\long\def\@gxstar#1#2#3#4#5#6{\@gxhead{\@tsstyle{#1}{#3}}{\@tstitle{#1}{#6}}{\@tsafter{#1}{#4}}}
+% \@gxname{title}: the name a \label after this heading carries for \nameref.
+% nameref.sty runs \NR@gettitle in \@sect, \@ssect, \@part, \@spart, \@chapter and
+% \@schapter (nameref.sty:150-211), so EVERY heading sets it, starred or not and
+% numbered or not; a heading that did not would leave the previous one's.
+\long\def\@gxname#1{\begingroup\def\label##1{}\def\@mkboth##1##2{}\xdef\@currentlabelname{#1}\endgroup}
+\long\def\@gxstar#1#2#3#4#5#6{\@gxname{#6}\@gxhead{\@tsstyle{#1}{#3}}{\@tstitle{#1}{#6}}{\@tsafter{#1}{#4}}}
 % A sectioning command sets the running MARK, which is how a head shows the
 % section it is on: \@sect runs \csname #1mark\endcsname{#7} (latex.ltx:12796 and
 % :12806, both the display and the run-in heading). An unnumbered-but-not-starred
@@ -241,7 +247,7 @@ const LaTeX2eClassLead = `
 % The marks default to \@gobble (latex.ltx:12870-12872), so this costs nothing
 % until a page style redefines them; \ps@headings does
 % \def\sectionmark##1{\markright{\MakeUppercase{…##1}}}.
-\long\def\@gxnum#1#2#3#4#5#6{\ifnum#2>\c@secnumdepth\csname #1mark\endcsname{#5}\@gxhead{\@tsstyle{#1}{#3}}{\@tstitle{#1}{#6}}{\@tsafter{#1}{#4}}\else\refstepcounter{#1}\csname #1mark\endcsname{#5}\@tocentry{toc}{#2}{\csname the#1\endcsname}{#5}\@gxhead{\@tsstyle{#1}{#3}}{\@tslabel{#1}\@tstitle{#1}{#6}}{\@tsafter{#1}{#4}}\fi}
+\long\def\@gxnum#1#2#3#4#5#6{\@gxname{#5}\ifnum#2>\c@secnumdepth\csname #1mark\endcsname{#5}\@gxhead{\@tsstyle{#1}{#3}}{\@tstitle{#1}{#6}}{\@tsafter{#1}{#4}}\else\refstepcounter{#1}\csname #1mark\endcsname{#5}\@tocentry{toc}{#2}{\csname the#1\endcsname}{#5}\@gxhead{\@tsstyle{#1}{#3}}{\@tslabel{#1}\@tstitle{#1}{#6}}{\@tsafter{#1}{#4}}\fi}
 % titlesec hooks (\titleformat / \titlespacing store per-name macros, see
 % classkernel.go). With nothing stored they expand to the class's own argument, so
 % a document without titlesec sets exactly what it did before.
@@ -365,7 +371,7 @@ const LaTeX2eClassLead = `
   \@afterindenttrue
   \ifdim\@tempskipa<\z@ \@tempskipa-\@tempskipa \@afterindentfalse\fi
   \@gxbeforeskip
-  \@gxhead{#4}{#5}{#3}}
+  \@gxname{#5}\@gxhead{#4}{#5}{#3}}
 % \@afterheading (latex.ltx \@xsect): when the heading's beforeskip was negative
 % (\@afterindentfalse) the paragraph after it is not indented — \section in article
 % and report, where tectonic sets the first paragraph flush with the margin. The
@@ -531,6 +537,10 @@ const LaTeX2eClassLead = `
 %     \parshape (tex.web:20760) is undone and the next paragraph keeps the list's shape.
 %     That needs \parshape to be group-scoped, which it is now (setParShape).
 %   - the item: \gotex@listitem lays the label out as \@item does (ltlists.dtx:1037-1052).
+% \list adds the OUTER \parskip to its opening space (latex.ltx l.14262, which
+% \trivlist reaches as well; the engine's \@trivlist here does not add it, and a
+% center inside an item opens 4pt too close to pdflatex's, an open difference).
+\newdimen\gotex@tripadd \gotex@tripadd=0pt
 \newcount\@listdepth \@listdepth=0
 \newdimen\@totalleftmargin \@totalleftmargin=0pt
 \def\@toodeep{}% LaTeX's "Too deeply nested" (lterror.dtx:718); the depth is capped below
@@ -538,6 +548,7 @@ const LaTeX2eClassLead = `
 \def\@mklab#1{\hfil #1}% ltlists.dtx:902
 \let\makelabel\@mklab
 \def\list#1#2{%
+  \def\gotex@listclose{\endlist}% what closes it: a \list-opened list inside a kernel one
   \ifnum \@listdepth >5\relax \@toodeep \else \global\advance\@listdepth\@ne \fi
   \rightmargin\z@ \listparindent\z@ \itemindent\z@
   \csname @list\romannumeral\the\@listdepth\endcsname
@@ -545,6 +556,7 @@ const LaTeX2eClassLead = `
   \let\makelabel\@mklab
   \@nmbrlistfalse
   #2\relax
+  \gotex@tripadd\parskip
   \@trivlist
   % Again, after: OUR \@trivlist empties \@itemlabel (LaTeX's \trivlist does, its
   % \@trivlist does not), and without this every thebibliography entry lost its
@@ -653,7 +665,7 @@ const LaTeX2eClassLead = `
 % at each end of every list that follows running text (#685). This copy was the
 % CORRECT one, and having two is what let the other three diverge unnoticed, so
 % there is one now and all four call it.
-\def\@trivlist{\gotex@listtopspace\@minipagefalse\begingroup\@listfirsttrue\def\@itemlabel{}}
+\def\@trivlist{\gotex@listtopsp\gotex@tripadd\gotex@tripadd\z@\@minipagefalse\begingroup\@listfirsttrue\def\@itemlabel{}}
 \def\trivlist{\@trivlist}
 % \@endpetrue is \@endparenv's last word (ltlists.dtx), after the space: it is
 % what makes \end run \@doendpe, so the next line is flush unless a blank line

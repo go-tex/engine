@@ -189,12 +189,13 @@ func TestEnumitemSpacing(t *testing.T) {
 		t.Fatalf("noitemsep: expected 2 lines, got %+v", base)
 	}
 	// itemsep=12pt sets \itemsep=12pt: exactly 12pt over the interline baseline.
-	// itemsep=12pt sets BOTH \itemsep and \parsep to 12pt — enumitem's key writes the
-	// pair, as noitemsep/nosep zero the pair — so the gap grows by 24pt over the
-	// baseline, which is itself \itemsep+\parsep at zero.
+	// itemsep=12pt sets \itemsep ALONE (enumitem.sty l.247-248; only noitemsep/nosep
+	// write the pair): the gap grows by 12pt plus the level's untouched \parsep
+	// (4pt at 10pt, latex.ltx \@listI) over the baseline, which is the pair at zero.
+	// listparsep_test.go checks the same key against pdfTeX's line positions.
 	g1 := lead(`[itemsep=12pt]`)
-	if got, want := g1[1].glue, base[1].glue+24*pt; got != want {
-		t.Errorf("itemsep=12pt: inter-item glue = %d, want %d (baseline %d + 2x12pt)", got, want, base[1].glue)
+	if got, want := g1[1].glue, base[1].glue+12*pt+4*pt; got != want {
+		t.Errorf("itemsep=12pt: inter-item glue = %d, want %d (baseline %d + 12pt + parsep 4pt)", got, want, base[1].glue)
 	}
 	// nosep: inter-item glue back to the baseline, and the top \topsep removed.
 	g2 := lead(`[nosep]`)

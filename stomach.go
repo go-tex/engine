@@ -108,6 +108,10 @@ type charNode struct { // a set character from the current font (metrics in sp)
 type discNode struct {
 	penalty int
 	pre     string
+	// preWidth is the width of pre in sp (tex.web's disc_width, §840-842): the
+	// breaker charges it to the line that breaks here (try_break, §869-870).
+	// Liang's own hyphenation points leave it 0.
+	preWidth int
 }
 
 func (kernNode) isNode()    {}
