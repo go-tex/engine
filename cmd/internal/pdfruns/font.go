@@ -201,6 +201,9 @@ func stripSubsetTag(name string) string {
 }
 
 func resolve(doc *reader.Document, o reader.Object) reader.Object {
+	if o == nil {
+		return nil
+	}
 	v, err := doc.Resolve(o)
 	if err != nil {
 		return o
