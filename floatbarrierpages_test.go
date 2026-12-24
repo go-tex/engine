@@ -417,3 +417,24 @@ func TestFloatBarrierSecondAtPageStartSeesTheFloatsBetween(t *testing.T) {
 		})
 	}
 }
+
+// The page loop asks about index len(list) on the last page of a document: an
+// index outside the list is not a forced break.
+func TestIsForcedBreakAt(t *testing.T) {
+	list := []node{penaltyNode{penalty: -10000}, penaltyNode{penalty: -9999}}
+	for _, c := range []struct {
+		i    int
+		want bool
+	}{{0, true}, {1, false}, {-1, false}, {len(list), false}} {
+		func() {
+			defer func() {
+				if r := recover(); r != nil {
+					t.Errorf("isForcedBreakAt(list, %d) has no answer (%v), want %v", c.i, r, c.want)
+				}
+			}()
+			if got := isForcedBreakAt(list, c.i); got != c.want {
+				t.Errorf("isForcedBreakAt(list, %d) = %v, want %v", c.i, got, c.want)
+			}
+		}()
+	}
+}
