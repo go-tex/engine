@@ -539,9 +539,7 @@ func (e *Engine) applyGeometry(opts string) {
 	} else {
 		e.hsize = g.paperW - g.left - g.right
 	}
-	// What geometry computes is the ONE-COLUMN text width. In a two-column document
-	// the column measure has to be taken again from it — see retakeColumnMeasure.
-	e.retakeColumnMeasure()
+	e.publishTextMeasure()
 	// A band the option list did not name is the CLASS's, read from \headheight,
 	// \headsep and \footskip: \Gm@@process subtracts those very registers
 	// (geometry.sty:784-791), and a head=/headsep=/foot= key works by assigning them
@@ -1454,6 +1452,23 @@ func (e *Engine) recordShipBands() {
 	}
 }
 
+// publishTextMeasure takes the one-column width geometry just left in \hsize to
+// the registers that follow it. geometry.sty:764 sets \textwidth, and
+// \Gm@changelayout (geometry.sty:1118-1129) sets \columnwidth from it, \hsize to
+// \columnwidth and \linewidth to \hsize. Without it a box that narrows \hsize
+// alone, or a footnote, read the class's widths.
+func (e *Engine) publishTextMeasure() {
+	e.textWidth = e.hsize
+	e.retakeColumnMeasure() // two-column: \hsize becomes the column width
+	// Zero means "not stated": the register follows \hsize by itself.
+	if e.columnWidth > 0 {
+		e.columnWidth = e.hsize
+	}
+	if e.lineWidth > 0 {
+		e.lineWidth = e.hsize
+	}
+}
+
 // saveGeometryAtBody records the preamble layout when \begin{document} runs.
 func (e *Engine) saveGeometryAtBody() {
 	if e.geom == nil {
@@ -1508,7 +1523,7 @@ func (e *Engine) restoreGeometrySnap() {
 	g := s.g
 	e.geom = &g
 	e.hsize = s.hsize
-	e.retakeColumnMeasure()
+	e.publishTextMeasure()
 	e.vsize = s.vsize
 	e.columnsep = s.columnsep
 	e.setNamedDimen("columnsep", s.columnsep)

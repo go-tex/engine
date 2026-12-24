@@ -38,11 +38,24 @@ package engine
 // Degenerate N. N ≤ 1 is normal single-column typesetting: the preamble and body
 // tokens are simply handed back to the main loop at the current \hsize.
 
+// maxColumns is multicol's own limit on N.
+const maxColumns = 20
+
 // doMulticols implements \begin{multicols}{N}[preamble] … \end{multicols}.
 func (e *Engine) doMulticols() {
 	n := e.readBraceInt()
-	preamble, _ := e.scanOptBracketToks()
+	// multicol looks for the "[" with \@ifnextchar, which does not expand: a body that
+	// opens with an environment must not open its group before the multicols one.
+	preamble, _ := e.scanOptBracketToksNoExpand()
 	body := e.collectEnvBody("multicols")
+
+	// multicol.sty:149-156: an error above 20 columns, then 20 are used.
+	if n > maxColumns {
+		if !e.tolerant() {
+			e.fail("Package multicol Error: Too many columns.")
+		}
+		n = maxColumns
+	}
 
 	if n <= 1 {
 		// Degenerate: typeset preamble then body as ordinary single-column text.
@@ -60,10 +73,17 @@ func (e *Engine) doMulticols() {
 	colWidth := (e.hsize - (n-1)*e.columnsep) / n
 
 	// Typeset the whole body once, broken to the column measure.
-	savedHsize := e.hsize
-	e.hsize = colWidth
-	whole := e.typesetGroupToVbox(append([]tok{csTok("noindent")}, body...))
-	e.hsize = savedHsize
+	inner := append([]tok{csTok("noindent")}, body...)
+	inner = append(inner, csTok("par"))
+	var whole *boxNode
+	e.inMeasureGroup(func() {
+		// \linewidth is the column width inside the columns (pdflatex: 95pt for two
+		// columns in a 200pt minipage), even when a box or a wrapfigure around the
+		// environment stated its own.
+		e.setEngineDimen(saveHsize, &e.hsize, colWidth, false)
+		e.setEngineDimen(saveLineWidth, &e.lineWidth, colWidth, false)
+		whole = e.typesetGroupToVbox(inner)
+	})
 
 	// Slice the single-column vertical list into N balanced pieces and pack each
 	// as a column vbox fixed to the column measure.

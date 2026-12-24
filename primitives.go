@@ -2408,6 +2408,7 @@ func (e *Engine) loadMore() {
 	e.prim("tabularx", func(e *Engine) { e.doTabularx() })
 	e.prim("endtabularx", func(e *Engine) {}) // consumed by doTabularx; defined for safety
 	e.prim("minipage", func(e *Engine) { e.doMinipage() })
+	e.prim("gotex@wrapput", func(e *Engine) { e.doWrapput() })
 	e.prim("endminipage", func(e *Engine) {})                           // consumed by doMinipage; defined for safety
 	e.prim("subfigure", func(e *Engine) { e.doSubfigure("subfigure") }) // subcaption/subfig sub-panel
 	e.prim("endsubfigure", func(e *Engine) {})                          // consumed by doSubfigure

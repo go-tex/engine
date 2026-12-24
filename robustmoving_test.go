@@ -121,7 +121,7 @@ func TestMakeRobustGlobalUndefinedAndAccent(t *testing.T) {
 	if txt := mvlText(e.mvl); !strings.Contains(txt, "U") || strings.Contains(txt, "D") {
 		t.Errorf("\\undefd after \\MakeRobust: %q, want it still undefined", txt)
 	}
-	if got, _ := ckRunErr(t, `\MakeRobust\nosuchcmd`); !strings.Contains(got, "Command \\nosuchcmd undefined") {
+	if got, _ := ckRunErr(t, `\MakeRobust\nosuchcmd`); !strings.Contains(got, "Command `\\nosuchcmd' undefined") {
 		t.Errorf("no error for \\MakeRobust of an undefined command: %q", got)
 	}
 	e = robustDoc(t, `\MakeRobust\'`, `\section{\'et\'e}\tableofcontents`)

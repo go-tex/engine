@@ -471,14 +471,46 @@ const LaTeX2eClassLead = `
 % The width is honoured through a \parbox rather than ignored, because a wrapfigure is
 % narrow by construction (0.3-0.5\textwidth is the norm) and a full-width float would
 % make every one of them cost more vertical space than the real one does.
-\def\wrapfigure{\@ifnextbracket\gotex@wrapfloatopt\gotex@wrapfloat}
-\def\wraptable{\@ifnextbracket\gotex@wraptabopt\gotex@wraptab}
-\def\gotex@wrapfloatopt[#1]#2#3{\@float{figure}\parbox{#3}\bgroup}
-\def\gotex@wrapfloat#1#2{\@float{figure}\parbox{#2}\bgroup}
-\def\gotex@wraptabopt[#1]#2#3{\@float{table}\parbox{#3}\bgroup}
-\def\gotex@wraptab#1#2{\@float{table}\parbox{#2}\bgroup}
-\def\endwrapfigure{\egroup\end@float}
-\def\endwraptable{\egroup\end@float}
+% \wrapfigure and \wraptable are macros, as in wrapfig.sty: the material is set once
+% in a box (\gotex@wfbox), \hsize is the given width, and a width of 0pt is the
+% natural width of what precedes the \caption. \gotex@wrapput (wrapfig.go) places it.
+% What \@arrayparboxrestore (latex.ltx:14647) resets that matters to the text of a
+% \parbox or a minipage; run inside the box's group, by doParbox and doMinipage.
+\def\gotex@parboxreset{\parindent\z@\parskip\z@skip\leftskip\z@skip
+  \rightskip\z@skip\parfillskip 0pt plus 1fil\relax\everypar{}\linewidth\hsize}
+% wrapfig.sty:40-84, as macros: \wrapfigure is an ordinary begin macro and
+% \endwrapfigure its end, so \begin{wrapfigure} and a \newenvironment holding
+% \wrapfigure … \endwrapfigure behave alike. The material is set ONCE, in the box
+% (\hbox for a 0pt width, \vbox otherwise), and that box is reused.
+\newbox\gotex@wfbox
+\def\gotex@wfrestore{\gotex@parboxreset}
+\def\wrapfigure{\gotex@wrapfloat{figure}}
+\def\wraptable{\gotex@wrapfloat{table}}
+\def\gotex@wrapfloat#1{\@ifnextchar[{\gotex@wrapA{#1}}{\gotex@wrapA{#1}[]}}
+\def\gotex@wrapA#1[#2]#3{\@ifnextchar[{\gotex@wrapB{#1}}{\gotex@wrapB{#1}[]}}
+% \ifgotex@wfhbox: the 0pt-width \hbox is still open (wrapfig.sty tests \hsize for
+% this; a part of zero width makes \hsize 0 again once it is closed).
+\newif\ifgotex@wfhbox
+% \gotex@wfhsize and \gotex@wflw keep the surrounding \hsize and \linewidth: material
+% with an unbalanced brace (a listing whose body was read as tokens) closes the wrong
+% group, and the box's \hsize would otherwise outlive the float (a paper went from 31
+% to 491 pages). They are put back after \end@float.
+\newdimen\gotex@wfhsize\newdimen\gotex@wflw
+\def\gotex@wrapB#1[#2]#3{\@float{#1}\global\gotex@wfhsize\hsize\global\gotex@wflw\linewidth
+  \setbox\gotex@wfbox\vbox\bgroup\setlength\hsize{#3}
+  \ifdim\hsize>\z@\gotex@wfrestore\else\linewidth\gotex@wflw\global\gotex@wfhboxtrue
+  \setbox\z@\hbox\bgroup\global\let\gotex@wfcap\caption\let\caption\gotex@wfcaption
+  \ignorespaces\fi}
+\def\gotex@wfcaption{\relax\ifdim\hsize>\z@\else\ifgotex@wfhbox
+  \unskip\egroup\global\gotex@wfhboxfalse\hsize\wd\z@\gotex@wfrestore\box\z@\fi\fi
+  \let\caption\gotex@wfcap\caption}
+% The box is unbreakable, so \penalty\z@ lets it move to the next page when a
+% heading's \nobreak above leaves no other breakpoint; without it the box runs off
+% the page and its caption is lost. \leavevmode keeps \centering centring it.
+\def\endwrapfigure{\ifgotex@wfhbox\unskip\egroup\global\gotex@wfhboxfalse\box\z@\else
+  \par\hrule width\hsize height\z@\fi\egroup\par\penalty\z@\leavevmode\gotex@wrapput\gotex@wfbox\end@float
+  \hsize\gotex@wfhsize\linewidth\gotex@wflw}
+\let\endwraptable\endwrapfigure
 % \usecounter makes a \list NUMBERED (ltlists.dtx:1083): its items step #1 through
 % \refstepcounter (see \gotex@listitem). It was a no-op, so thebibliography's
 % \usecounter{enumiv} numbered nothing and \bibitem kept its own counter beside it.
