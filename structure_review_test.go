@@ -171,7 +171,11 @@ func TestPlainTitleSpaceThreshold(t *testing.T) {
 		`Q\kern.5em plus ultra`:             "Q plus ultra",
 		`Q\hskip 5pt plus -\mydim b`:        "Q b",
 		`Q\kern 1pt minus ultra`:            "Qminus ultra",
-		`Q$\mkern 3mu$ plus ultra`:          "Q plus ultra",
+		// An amount follows, which glue would take (TeX §1061).
+		`A\kern 5pt plus 1pt B`:    "A plus 1pt B",
+		`a\kern1pt plus 2pt b`:     "aplus 2pt b",
+		`a$\mkern1mu plus 2mu b$`:  "aplus 2mu b",
+		`Q$\mkern 3mu$ plus ultra`: "Q plus ultra",
 	} {
 		got := structureEventsOf(t, `\documentclass{article}
 \newdimen\mydim \mydim=5pt \newskip\myskip \myskip=6pt plus 1pt

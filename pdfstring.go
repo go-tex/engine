@@ -126,6 +126,12 @@ func (e *Engine) appendPlain(b *strings.Builder, toks []tok, depth int) {
 				b.WriteByte(' ')
 			}
 			i = end - 1
+		// This departs from hyperref on purpose. \HyPsd@CheckCatcodes
+		// (hyperref.dtx) reads the amount after \kern and \hskip only; \mkern
+		// falls to \HyPsd@CatcodeWarning, which removes the command and leaves
+		// the amount as text: for A$\mkern3mu$B hyperref writes A3muB, this
+		// writes AB. The amount is not part of the title, and this string is
+		// also the structure event's Text, so it is skipped.
 		case t.cs == "mkern":
 			end, _ := e.skipDimen(toks, i+1)
 			i = end - 1
