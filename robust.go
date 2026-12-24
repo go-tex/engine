@@ -31,30 +31,44 @@ func (e *Engine) expandMoving(toks []tok) []tok {
 		kept = append(kept, t)
 	}
 	out := e.expandUnderProtect(kept, "@unexpandable@protect")
-	// What LaTeX writes for a robust command is the \cs<space> itself, with no
-	// \protect before it (pdfTeX 3.141592653-2.6-1.40.26, TeX Live 2025: the .aux
-	// of \section{\one\name} holds "\one  \name  ", and the .toc "\one \name ").
-	// The wrapper's \protect (\noexpand\protect\noexpand) is consumed by the
-	// \noexpand that follows it, which is why \one<space> then reads \name<space>
-	// as its argument when the entry is typeset. Drop the \protect the expansion
-	// of a wrapper leaves in front of its \cs<space>.
+	// No \protect reaches the file. \protected@write (latex.ltx:9110-9119) leaves
+	// \protect\cs in its \edef and hands that to a \write, which expands again when
+	// the page is shipped out, with \protect let to \noexpand: \protect\cs is then
+	// \cs. That holds for the \protect of a robust command's wrapper and for one
+	// written by hand, and \protect\protect leaves one \protect (pdfTeX
+	// 3.141592653-2.6-1.40.26, TeX Live 2025: the .toc of \section{A\protect\fragile
+	// B} holds "A\fragile B"). So drop each \protect and keep the token after it,
+	// which is why \one<space> then reads \name<space> as its argument when the
+	// entry of \section{\one\name} is typeset.
 	res := out[:0:0]
-	for i, t := range out {
-		if t.cs_ && t.cs == "protect" && i+1 < len(out) && out[i+1].cs_ {
-			next := out[i+1].cs
-			_, wrapper := robustInnerName(e.eq[next])
-			if (strings.HasSuffix(next, " ") && e.eq[next] != nil) || wrapper {
-				continue
+	for i := 0; i < len(out); i++ {
+		if out[i].cs_ && out[i].cs == "protect" {
+			// At the end of the text there is no token to keep.
+			if i++; i == len(out) {
+				break
 			}
 		}
-		res = append(res, t)
+		res = append(res, out[i])
 	}
 	return res
 }
 
-// expandForBookmark expands the \protect\cs<space> a moving title still holds, as
-// hyperref's \pdfstringdef does: \protect does nothing in a PDF string, so the
-// robust command's own \cs<space> runs and its text is what the outline shows.
+// expandForBookmark expands what a moving title still holds, for the PDF
+// bookmark. It does only part of what hyperref's \pdfstringdef does
+// (hyperref.sty:372-656).
+//
+// Same: \protect has no effect (\pdfstringdef leaves it at \relax, and its
+// \HyPsd@CheckCatcodes skips the token, :1399-1400), so a robust command's own
+// \cs<space> runs and its text is what the outline shows.
+//
+// Not done here: \pdfstringdef replaces \@ifnextchar and \@protected@testopt
+// (:531-535) by \HyPsd@ifnextchar and \HyPsd@protected@testopt (:1311-1318),
+// which drop the command with a "Token not allowed in a PDF string" warning. The
+// engine runs them, so \@ifstar commands and commands with an optional argument
+// show their text where pdflatex with hyperref shows nothing for the command.
+// Its other redefinitions (:394-530), \pdfstringdefDisableCommands and the
+// removal of leftover unexpandable tokens are not run at this step either; the
+// plain-text rendering that follows (pdfstring.go) handles markup by name.
 func (e *Engine) expandForBookmark(toks []tok) []tok {
 	return e.expandUnderProtect(toks, "@typeset@protect")
 }
