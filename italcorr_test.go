@@ -20,7 +20,16 @@ import (
 // \textsl{f} needs the CONTROL box (GlyphControlBox): read from the flattened
 // outline it was 4.64pt. Not here: \textsf{f} is set in the roman, which is the
 // missing sans family, not the correction.
-// gotex:reference tectonic -- line widths of testdata/parity/italcorr.tex (go-tex/engine#677)
+//
+// ⭐ THE ITALIC CORRECTION IS NOW THE TFM'S, as pdflatex reads it, and no longer
+// the OpenType glyph's max(0, xMax − advance). Every row that ends with a
+// correction moved by exactly TFM − OTF: roman f 0.7922pt against 0.50998pt (+0.2822,
+// the "f-ic" row), italic f 1.7278 against 1.44998, italic o 0.26222 against 0.
+// The TFM figures are asserted against pdflatex itself in
+// tfm_fontdimen_test.go (ic(f), ic(A), ic(T), ic(1), ic(W) of 42 faces and sizes);
+// the rows without a correction are unchanged tectonic widths, and the advances
+// are the OpenType ones until the widths come from the TFM (stage 4).
+// gotex:reference tectonic -- the rows without an italic correction of testdata/parity/italcorr.tex (go-tex/engine#677)
 func TestParityItalicCorrection(t *testing.T) {
 	src, err := os.ReadFile(filepath.Join("testdata", "parity", "italcorr.tex"))
 	if err != nil {
@@ -47,39 +56,44 @@ func TestParityItalicCorrection(t *testing.T) {
 		pt   float64
 	}{
 		{"f", 3.06},
-		{"f-ic", 3.56999},
+		{"f-ic", 3.8522},
 		{"itshape-f", 3.07},
-		{"itshape-f-ic", 4.52},
+		{"itshape-f-ic", 4.7978},
 		{"itshape-d", 5.11},
-		{"itshape-d-ic", 5.6},
-		{"fontcharic-f", 0.50998},
-		{"fontcharic-itshape-f", 1.44998},
-		{"fontcharic-itshape-o", 0},
-		{"textit-f", 4.52},
-		{"textit-d", 5.6},
+		{"itshape-d-ic", 5.8766},
+		{"fontcharic-f", 0.7922},
+		{"fontcharic-itshape-f", 1.7278},
+		{"fontcharic-itshape-o", 0.26222},
+		{"textit-f", 4.7978},
+		{"textit-d", 5.8766},
 		{"textit-f-dot", 5.85},
 		{"textit-f-comma", 5.85},
-		{"textit-f-paren", 8.41},
-		{"textit-f-nocorr", 4.52},
-		{"textit-nocorr-f", 4.52},
+		{"textit-f-paren", 8.6878},
+		{"textit-f-nocorr", 4.7978},
+		{"textit-nocorr-f", 4.7978},
 		{"textit-f-nocorrin", 3.07},
-		{"textit-f-space-x", 13.13},
-		{"textit-f-skip-x", 12.8},
-		{"textit-f-skip-in-x", 11.8},
-		{"textit-f-penalty-x", 9.8},
+		{"textit-f-space-x", 13.408},
+		{"textit-f-skip-x", 13.078},
+		{"textit-f-skip-in-x", 12.078},
+		{"textit-f-penalty-x", 10.078},
 		{"textit-empty", 0},
-		{"textit-ff", 9.04001},
-		{"x-textit-f", 9.8},
-		{"emph-f", 4.52},
-		{"itshape-emph-f", 4.52},
-		{"textup-itshape-f", 4.52},
-		{"itshape-f-textup-x", 9.8},
-		{"textbf-f", 4.37},
+		{"textit-ff", 9.5955},
+		// These three follow pdflatex, not the XeTeX reference: \fontdimen1
+		// of Latin Modern italic is its TFM slant, so \check@icl/\check@icr
+		// skip the correction where pdflatex does (italcorr_pdflatex_test.go
+		// asserts the rule against pdflatex itself). itshape-emph-f also
+		// differs from pdflatex: \em here does not turn a nested \emph upright.
+		{"x-textit-f", 10.078},
+		{"emph-f", 4.7978},
+		{"itshape-emph-f", 3.07},
+		{"textup-itshape-f", 4.7978},
+		{"itshape-f-textup-x", 10.078},
+		{"textbf-f", 4.6439},
 		{"bfseries-f", 3.51},
-		{"textrm-f", 3.56999},
+		{"textrm-f", 3.8522},
 		{"textsc-f", 5.36},
 		{"texttt-f", 5.25},
-		{"textsl-f", 4.69},
+		{"textsl-f", 4.9196},
 	}
 	for _, w := range want {
 		v, ok := got[w.name]

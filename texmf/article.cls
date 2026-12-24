@@ -272,7 +272,7 @@
    \@afterindentfalse
    \secdef\@part\@spart}
 
-\def\@part[#1]#2{%
+\def\@part[#1]#2{\@gxname{#1}%
     \ifnum \c@secnumdepth >\m@ne
       \refstepcounter{part}%
       \addcontentsline{toc}{part}{\thepart\hspace{1em}#1}%
@@ -291,7 +291,7 @@
     \nobreak
     \vskip 3ex
     \@afterheading}
-\def\@spart#1{%
+\def\@spart#1{\@gxname{#1}%
     {\parindent \z@ \raggedright
      \interlinepenalty \@M
      \normalfont

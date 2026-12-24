@@ -267,7 +267,13 @@ format and image type, with its status, plus every remaining gap — lives at
   `capitalise` and `noabbrev` options, `\crefname`/`\Crefname` and
   `\crefformat`), `caption`'s `\captionsetup{name=}`, `longtable`, `url`,
   paragraph columns (`p{}`, with `m`/`b` treated as `p`),
-  `numprint`, `makeidx`, `verbatim`, BibTeX. Any other resolvable `.sty` runs as
+  `numprint`, `makeidx`, `verbatim`, BibTeX. In `article`, `report` and `book`,
+  `\nameref` names the heading,
+  caption or contents list that the `\label` follows (the short title when there
+  is one, and a bare `Contents` for `\tableofcontents`, without the running-head
+  marks), `\captionof` takes its optional short title for the list of figures or
+  tables, and a `\label` written inside a caption or section title is dropped, as
+  in LaTeX, so it reaches neither the list nor the bookmark. Any other resolvable `.sty` runs as
   real TeX macros through the full LaTeX2e option mechanism.
 - **Opt-in and working:** PDF-figure rasterization. `GOTEX_PDFRENDER=1` wires
   `go-tex/pdfrender` into the CLI and a vector `.pdf` figure typesets as a real

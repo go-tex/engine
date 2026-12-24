@@ -11,3 +11,11 @@ testdata/**/*.txt text eol=lf
 # column parsed as a number: a CRLF checkout on windows-latest made row 0 read
 # "5.0pt\r" (go-tex/engine#1044).
 testdata/nfss_pdflatex.golden text eol=lf
+testdata/nfss_improper_pdflatex.golden text eol=lf
+testdata/tfm_fontdimen_pdflatex.golden text eol=lf
+# The italic-correction golden's last column is parsed with strconv.ParseFloat: a
+# CRLF checkout read "0.00000\r" and failed on windows-latest (run 51147380895).
+# Every golden a test reads line by line is pinned; the readers also go through
+# goldenLines, which ignores the line ends.
+testdata/italcorr_pdflatex.golden text eol=lf
+testdata/ttfamily_selectfont_pdflatex.golden text eol=lf
