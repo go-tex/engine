@@ -354,3 +354,34 @@ func TestFootinsGlueReadsTheRegisterOrTheDefault(t *testing.T) {
 		t.Errorf("an explicit 0pt after the kernel: got %+v, want zero", g)
 	}
 }
+
+// tex.web §1005: insert_penalties >= 10000 makes every later breakpoint awful_bad even
+// though page_total is far below the goal. The note below does not fit in what is left
+// of the page, so the page ends at the champion recorded before the note; the same
+// list with a note that fits goes on to a later break.
+func TestAnOverflowingNoteEndsThePageBeforeIt(t *testing.T) {
+	list := func(noteHeight int) []node {
+		return []node{
+			&boxNode{height: ptToSP(30)},
+			glueNode{},
+			&boxNode{height: ptToSP(30)},
+			footnoteNode{body: &boxNode{kind: vbox, height: noteHeight * unity}},
+			glueNode{},
+			&boxNode{height: ptToSP(10)},
+			glueNode{},
+			&boxNode{height: ptToSP(1000)},
+		}
+	}
+	e := New()
+	e.setNamedSkip("topskip", glueSpec{})
+	e.setNamedDimen("maxdepth", 0)
+	e.vsize = ptToSP(100)
+	fit := e.findPageBreak(list(10), 0)
+	over := e.findPageBreak(list(80), 0)
+	if over != 1 {
+		t.Errorf("overflowing note: break at %d, want 1 (the champion before the note)", over)
+	}
+	if fit <= over {
+		t.Errorf("note that fits: break at %d, want later than %d", fit, over)
+	}
+}
