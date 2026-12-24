@@ -129,6 +129,9 @@ func readFootnoteNotesGolden(t *testing.T) map[string]string {
 	}
 	want := map[string]string{}
 	for _, ln := range strings.Split(string(data), "\n") {
+		// A Windows checkout may carry CRLF line ends (core.autocrlf):
+		// the pinned page counts are the same, the "\r" is not data.
+		ln = strings.TrimSuffix(ln, "\r")
 		if ln == "" || strings.HasPrefix(ln, "#") {
 			continue
 		}
