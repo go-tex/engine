@@ -202,6 +202,9 @@ func (e *Engine) Pages() []*boxNode {
 	// Every pagination starts from the document's own numbering: page 1, arabic, until
 	// a pageCounterSetNode on the list says otherwise.
 	e.folioDelta, e.pageNumStyle, e.carrySets = 0, 'a', nil
+	// The trace is the trace of THIS pagination: a second call to Pages must not
+	// append to the first one's.
+	e.pageTrace, e.pageTraceCut = e.pageTrace[:0], false
 	if len(e.landscapeSpans) > 0 {
 		return e.pagesByLandscape()
 	}
@@ -228,6 +231,11 @@ func (e *Engine) pagesPlain() []*boxNode {
 	if floatsEnabled() && e.mvlHasFloats() {
 		return e.pagesWithFloats()
 	}
+	// Only this call and the one-column regions of pagesByRegion trace: the float
+	// placer, two-column and landscape paths break the list in trial pieces whose
+	// state would be wrong, and print nothing.
+	e.pageTraceOn = true
+	defer func() { e.pageTraceOn = false }()
 	return e.paginateSingleList(e.mvl, 0)
 }
 
@@ -263,7 +271,9 @@ func (e *Engine) paginateSingleList(list []node, pageOffset int) []*boxNode {
 				case pageCounterSetNode:
 					// Not a page's own: it goes to whichever page ships next, even in
 					// another region of the list.
-					e.carrySets = append(e.carrySets, c)
+					if !c.trace { // a \tracingpages marker is no write
+						e.carrySets = append(e.carrySets, c)
+					}
 				}
 			}
 		case len(page) > 0:
@@ -367,9 +377,37 @@ func (e *Engine) findPageBreak(list []node, start int) int {
 	page := pageSoFar{total: e.topskipHeightAt(list, start)}
 	maxDepth := e.pageMaxDepth()
 	sawFootnote := false
+	// \tracingpages as TeX read it where this page begins; the markers the main loop
+	// left on the list move it as the scan passes them. Only the shipping
+	// pagination traces: the float placer's trial breaks do not.
+	traceVal := 0
+	if e.pageTraceOn && e.traceMarks > 0 {
+		traceVal = traceStateAt(list, start, e.traceBase)
+		// Markers between the page's start and its first box were read before the
+		// page was frozen (§987 prints the goal at the first box).
+		for i := start; i < len(list); i++ {
+			if _, isBox := topskipFirstHeight(list[i]); isBox {
+				break
+			}
+			if s, ok := list[i].(pageCounterSetNode); ok && s.trace {
+				traceVal = s.value
+			}
+		}
+	}
+	tracing := traceVal > 0
+	if tracing {
+		e.tracePageGoal(vsize, maxDepth) // tex.web §987
+	}
 	best := -1
 	least := math.Inf(1)
+	scanTrace := e.pageTraceOn && e.traceMarks > 0
 	for i := start; i < len(list); i++ {
+		if scanTrace {
+			if s, isMark := list[i].(pageCounterSetNode); isMark && s.trace {
+				traceVal = s.value
+				tracing = traceVal > 0
+			}
+		}
 		if ok, pen := legalPageBreak(list, i, start); ok {
 			// ⛔⛔ THE BADNESS IS COMPUTED FIRST, EVEN FOR A FORCED BREAK, because
 			// tex.web:19553-19560 computes b before it looks at pi at all, and the
@@ -409,6 +447,20 @@ func (e *Engine) findPageBreak(list []node, start int) int {
 			// merely taller than \vsize. With the early return in place, every page
 			// whose glue could have been tightened stopped one item short, and the
 			// shrink was computed and then never consulted.
+			if tracing {
+				c := b
+				if b < awfulBad {
+					switch {
+					case forced:
+						c = float64(pen)
+					case b >= infBad:
+						c = deplorable
+					default:
+						c = b + float64(pen)
+					}
+				}
+				e.tracePageBreak(&page, vsize, b, pen, c, c <= least)
+			}
 			if b >= awfulBad { // overfull beyond what the page's glue can shrink
 				if best >= 0 {
 					return best
@@ -534,7 +586,16 @@ func legalPageBreak(list []node, i, start int) (bool, int) {
 		}
 		return true, n.penalty
 	case glueNode:
-		if i > start && precedesBreak(list[i-1]) {
+		// A \tracingpages marker is no node of TeX's: it must not stand between a
+		// box and the glue that follows it, or tracing would change the layout.
+		j := i - 1
+		for j > start {
+			if s, ok := list[j].(pageCounterSetNode); !ok || !s.trace {
+				break
+			}
+			j--
+		}
+		if i > start && precedesBreak(list[j]) {
 			return true, 0
 		}
 	}
@@ -641,9 +702,14 @@ func skipDiscardable(list []node, i int) int {
 // trimTrailingGlue drops trailing glue/penalty/kern from a page's material.
 func trimTrailingGlue(page []node) []node {
 	for len(page) > 0 {
-		switch page[len(page)-1].(type) {
+		switch last := page[len(page)-1].(type) {
 		case glueNode, penaltyNode, kernNode:
 			page = page[:len(page)-1]
+		case pageCounterSetNode:
+			if !last.trace {
+				return page
+			}
+			page = page[:len(page)-1] // a trace marker is no node of TeX's
 		default:
 			return page
 		}

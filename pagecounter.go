@@ -40,9 +40,17 @@ func (e *Engine) installPageCounter() {
 //
 // so \pagenumbering is a reset to 1 AND a new \thepage; \setcounter{page}{n} is only
 // the reset to n. style 0 keeps the current format.
+//
+// It also carries the value \tracingpages had when the material after it was
+// contributed (trace=true): tex.web §1005 reads \tracingpages in build_page, at each
+// contribution, so a value set in the body, or reset there, must apply to exactly the
+// material that follows. The node is not a \c@page write — folioFor skips it — but it
+// is placed, lifted and ignored by the same code, which is what a zero-size marker
+// on the vertical list needs.
 type pageCounterSetNode struct {
 	value int
 	style byte
+	trace bool // a \tracingpages marker: value is the parameter's value
 }
 
 func (pageCounterSetNode) isNode() {}
@@ -75,13 +83,17 @@ func (e *Engine) mvlHasNodesBesidesPageCounter() bool {
 // returns the list without them (a marker left in a page is one more thing to explain).
 func takePageCounterSets(vlist []node) (sets []pageCounterSetNode, rest []node) {
 	rest = vlist
+	lifted := false
 	for i, n := range vlist {
 		if s, ok := n.(pageCounterSetNode); ok {
-			if sets == nil {
+			if !lifted {
 				rest = append([]node(nil), vlist[:i]...)
+				lifted = true
 			}
-			sets = append(sets, s)
-		} else if sets != nil {
+			if !s.trace { // a \tracingpages marker is dropped, not carried to a folio
+				sets = append(sets, s)
+			}
+		} else if lifted {
 			rest = append(rest, n)
 		}
 	}
