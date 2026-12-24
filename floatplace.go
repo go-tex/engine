@@ -190,6 +190,9 @@ func (e *Engine) doFloatBegin() {
 // clampFloat is \@largefloatcheck (latex.ltx:13075-13082): a float box taller than
 // \textheight is recorded as exactly \textheight tall ("Float too large for page"), so it
 // still fits a float page. Its material is not cut: it overflows the foot of the page.
+// Unlike LaTeX, which tests \ht alone and keeps \dp, this counts the depth and zeroes it:
+// LaTeX's float boxes end in \vskip\z@skip and have none, the engine's carry their last
+// line's, and the placer measures height+depth.
 func clampFloat(box *boxNode, textheight int) {
 	if box.height+box.depth > textheight {
 		box.height, box.depth = textheight, 0
