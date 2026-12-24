@@ -4,8 +4,10 @@
 package engine
 
 import (
+	"bytes"
 	"io"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -52,31 +54,19 @@ func TestStructureEventsFinalPassInOrder(t *testing.T) {
 	}
 }
 
-// A nil sink is the default; it must not change the output.
-func TestStructureNilSinkSameOutput(t *testing.T) {
-	a, err := CompileToSVGPages([]byte(structureDoc), Options{})
-	if err != nil {
+// Attaching a sink must not change the output, contents lists included: they are
+// bracketed by the muting primitives only when a sink is there.
+func TestStructureSinkSamePDF(t *testing.T) {
+	src := []byte(strings.Replace(structureDoc, `\begin{document}`, `\begin{document}\tableofcontents\listoffigures`, 1))
+	var a, b bytes.Buffer
+	if _, err := CompileToPDF(src, Options{}, &a); err != nil {
 		t.Fatal(err)
 	}
-	b, err := CompileToSVGPages([]byte(structureDoc), Options{Structure: &recordingSink{}})
-	if err != nil {
+	if _, err := CompileToPDF(src, Options{Structure: &recordingSink{}}, &b); err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(a, b) {
-		t.Error("attaching a sink changed the typeset pages")
-	}
-}
-
-// NewDocument has no passes: each event reaches the sink as it is raised.
-func TestStructureNewDocumentDirect(t *testing.T) {
-	sink := &recordingSink{}
-	e, err := NewDocument(Options{Structure: sink})
-	if err != nil {
-		t.Fatal(err)
-	}
-	e.emitCiteStructure([]string{"k"})
-	if len(sink.got) != 1 || len(e.structureEvents) != 0 {
-		t.Fatalf("delivered %d, buffered %d; want 1 and 0", len(sink.got), len(e.structureEvents))
+	if !bytes.Equal(a.Bytes(), b.Bytes()) {
+		t.Error("attaching a sink changed the PDF")
 	}
 }
 

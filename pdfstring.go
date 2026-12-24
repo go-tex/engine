@@ -3,7 +3,10 @@
 
 package engine
 
-import "strings"
+import (
+	"strings"
+	"unicode"
+)
 
 // This file renders a title-like token list (a section heading, or \@title/\@author
 // for hyperref's pdfusetitle) as clean plain text, for a PDF bookmark /Title and the
@@ -105,6 +108,30 @@ func (e *Engine) appendPlain(b *strings.Builder, toks []tok, depth int) {
 				b.WriteRune(precompose(t.cs, base))
 				i += adv
 			}
+		// The glue or dimension after a skip or kern is not text (\quad is
+		// \hskip1em\relax): as hyperref, keep a space where one shows.
+		case t.cs == "hskip" || t.cs == "mskip":
+			end, visible := skipGlue(toks, i+1)
+			if visible {
+				b.WriteByte(' ')
+			}
+			i = end - 1
+		case t.cs == "vskip" || t.cs == "kern" || t.cs == "mkern":
+			end, _ := skipGlue(toks, i+1)
+			i = end - 1
+		// \vspace is a macro over the primitive, kept as gotex@vspace (latex.go).
+		case t.cs == "hspace" || t.cs == "vspace" || t.cs == "gotex@vspace":
+			j := i + 1
+			for j < len(toks) && !toks[j].cs_ && (toks[j].ch == '*' || toks[j].cat == catSpace) {
+				j++
+			}
+			end := skipOneGroup(toks, j)
+			if t.cs == "hspace" && end > j {
+				if _, visible := skipGlue(toks[j+1:end-1], 0); visible {
+					b.WriteByte(' ')
+				}
+			}
+			i = end - 1
 		case gobbleCommands[t.cs]:
 			i = skipOneGroup(toks, i+1) - 1 // also drop the {argument}
 		case fontSwitches[t.cs]:
@@ -125,6 +152,62 @@ func (e *Engine) appendPlain(b *strings.Builder, toks []tok, depth int) {
 			// else unknown: drop it (never emit a literal \name)
 		}
 	}
+}
+
+// skipGlue steps over the <glue> or <dimen> at toks[j:] (tex.web §461 scan_glue,
+// §448 scan_dimen): a register, or a signed number and its unit, then optional
+// plus and minus parts. visible is false for a zero or negative amount.
+func skipGlue(toks []tok, j int) (end int, visible bool) {
+	j, visible = skipDimen(toks, j)
+	for _, word := range []string{"plus", "minus"} {
+		if k, ok := matchWord(toks, j, word); ok {
+			j, _ = skipDimen(toks, k)
+		}
+	}
+	return j, visible
+}
+
+// skipDimen steps over one dimension.
+func skipDimen(toks []tok, j int) (int, bool) {
+	negative, nonzero := false, false
+	for ; j < len(toks) && !toks[j].cs_ && (toks[j].cat == catSpace || toks[j].ch == '+' || toks[j].ch == '-'); j++ {
+		negative = negative != (toks[j].ch == '-')
+	}
+	if j < len(toks) && toks[j].cs_ {
+		return j + 1, !negative // a register, or \fill
+	}
+	for ; j < len(toks) && !toks[j].cs_ && strings.ContainsRune("0123456789.,", toks[j].ch); j++ {
+		nonzero = nonzero || (toks[j].ch >= '1' && toks[j].ch <= '9')
+	}
+	if k, ok := matchWord(toks, j, "true"); ok {
+		j = k
+	}
+	for _, unit := range []string{"filll", "fill", "fil", "em", "ex", "pt", "pc", "in", "bp", "cm", "mm", "dd", "cc", "sp", "mu"} {
+		if k, ok := matchWord(toks, j, unit); ok {
+			if k < len(toks) && !toks[k].cs_ && toks[k].cat == catSpace {
+				k++ // the optional space that ends a unit
+			}
+			return k, nonzero && !negative
+		}
+	}
+	if j < len(toks) && toks[j].cs_ {
+		j++ // a factor of a register: .5\parindent
+	}
+	return j, nonzero && !negative
+}
+
+// matchWord matches a TeX keyword after optional spaces, in either case.
+func matchWord(toks []tok, j int, word string) (int, bool) {
+	for j < len(toks) && !toks[j].cs_ && toks[j].cat == catSpace {
+		j++
+	}
+	for _, r := range word {
+		if j >= len(toks) || toks[j].cs_ || unicode.ToLower(toks[j].ch) != r {
+			return 0, false
+		}
+		j++
+	}
+	return j, true
 }
 
 // isAccentCS reports whether a control-sequence name is a text accent (\', \`, \^,

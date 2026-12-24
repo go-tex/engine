@@ -478,15 +478,24 @@ Three kinds of event arrive, in document order:
 - `StructHeading` — `\part` … `\subparagraph` that reach the table of contents
   (numbered ones, and any `\addcontentsline{toc}`): `Level` (-1 part, 0 chapter,
   1 section … 5 subparagraph), `Number`, `Text` (the title as plain text).
-- `StructCaption` — a `\caption`: `Float` (`figure`, `table`), `Number`, `Text`.
-- `StructCite` — `\cite` and its natbib/biblatex variants: `Keys`; `Nocite` is
-  set for `\nocite`.
+- `StructCaption` — a `\caption`: `Float` is the float type (`figure`, `table`,
+  `subfigure`, `algorithm`, any `\newfloat`), `Number`, `Text`.
+- `StructCite` — `\cite`, `\citeauthor`, `\nocite` and natbib's `\citep`,
+  `\citet`, `\citenum`: `Keys`; `Nocite` is set for `\nocite`. biblatex's
+  `\parencite` is not defined by the engine.
+
+A title or citation that a contents list sets again is not raised twice.
 
 A document with cross-references is compiled in several passes; the events of
-the **final** pass only are delivered, once, after it succeeds. `NewDocument`
-(one pass) delivers them as they happen. A nil sink costs nothing: the hooks
-allocate 0 bytes (`BenchmarkStructureHooks/nil`). Not yet emitted: a starred
-`\section*` without `\addcontentsline`, paragraphs, lists, maths, labels.
+the **final** pass only are delivered, once, when typesetting succeeds. Delivery
+precedes PDF rendering, so a render or writer error can follow a delivered
+stream, and a sink that panics propagates to the caller. The buffer is capped at
+32 MiB: a document that loops over citations fails with `capacity exceeded: the
+structure export…` and delivers nothing. `NewDocument` (one pass) delivers as
+events happen; it is plain TeX, where only citations are defined. A nil sink
+costs nothing: the hooks allocate 0 bytes (`BenchmarkStructureHooks/nil`). Not
+yet emitted: a `\section*` the class does not list (`amsart` lists them),
+a `\cite` inside maths, listings captions, paragraphs, lists, maths, labels.
 
 ## Compiling a document you did not write
 

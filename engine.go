@@ -331,6 +331,8 @@ type Engine struct {
 	structureEvents []StructureEvent
 	structureDirect bool
 	structureNocite bool
+	structureMuted  int // inside a contents list, which sets stored titles again
+	structureBytes  int // what structureEvents holds, against maxStructureBytes
 
 	// index (see index.go): \makeindex enables collection, \index records entries
 	// (carried from the aux pass into the render pass exactly like tocEntries),

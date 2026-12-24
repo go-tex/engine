@@ -41,8 +41,12 @@ type tocEntry struct {
 	// for a PDF bookmark /Title (a detokenized title would show literal \name and
 	// accent commands as mojibake; see pdfstring.go).
 	plainTitle string
-	marker     int
-	page       int
+	// classNumber is the number a class wrote into the entry itself, without
+	// \numberline (amsart, \part). The list sets it as part of title; the
+	// structure export reads it here.
+	classNumber string
+	marker      int
+	page        int
 }
 
 // doTOCEntry implements \@tocentry{kind}{level}{number}{title}: it appends a
@@ -110,10 +114,15 @@ const numberlineEnd = `\gotex@numberlineend`
 func (e *Engine) doAddContentsLine() {
 	kind := trimSpaces(e.readBraceGroupString())
 	name := trimSpaces(e.readBraceGroupString())
-	text, plain := e.readTitleGroupBoth()
+	toks := e.readTitleGroup()
+	text, plain := titleToString(toks), e.plainTitle(toks)
 	level, ok := tocAddLevels[name]
 	if kind != "toc" || !ok {
 		return
+	}
+	classNumber := ""
+	if num, rest, ok := e.splitClassNumber(name, toks); ok {
+		classNumber, plain = e.plainTitle(num), e.plainTitle(rest)
 	}
 	number, title := splitNumberline(text)
 	// A numbered section already reached the table by its own route (\@gxnum), so a
@@ -131,14 +140,60 @@ func (e *Engine) doAddContentsLine() {
 	// Take it off by the number the detokenized text yielded.
 	plainTitle := trimSpaces(strings.TrimPrefix(trimSpaces(plain), number))
 	e.tocEntries = append(e.tocEntries, tocEntry{
-		kind:       "toc",
-		level:      level,
-		number:     number,
-		title:      title,
-		plainTitle: plainTitle,
-		marker:     len(e.mvl),
+		kind:        "toc",
+		level:       level,
+		number:      number,
+		title:       title,
+		plainTitle:  plainTitle,
+		classNumber: classNumber,
+		marker:      len(e.mvl),
 	})
 	e.emitTOCStructure(e.tocEntries[len(e.tocEntries)-1])
+}
+
+// amsartTOCCommands are what amsart.cls (\@tocwriteb) wraps an entry in:
+// \toc<name>{Name}{number}{title}.
+var amsartTOCCommands = map[string]bool{
+	"tocpart": true, "tocchapter": true, "tocappendix": true, "tocsection": true,
+	"tocsubsection": true, "tocsubsubsection": true, "tocparagraph": true,
+	"tocsubparagraph": true,
+}
+
+// splitClassNumber separates the number from the title in an entry a class wrote
+// without \numberline: amsart's \toc<name>{Name}{number}{title}, and the
+// \thepart\hspace{1em}title of \@part (classes.dtx).
+func (e *Engine) splitClassNumber(name string, toks []tok) (number, title []tok, ok bool) {
+	for i, t := range toks {
+		switch {
+		case !t.cs_:
+			continue
+		case amsartTOCCommands[t.cs]:
+			var args [3][]tok
+			j := i + 1
+			for k := range args {
+				end := skipOneGroup(toks, j)
+				if end == j {
+					return nil, nil, false
+				}
+				args[k], j = toks[j+1:end-1], end
+			}
+			return args[1], args[2], true
+		case t.cs == "hspace" && name == "part":
+			end := skipOneGroup(toks, i+1)
+			// Only the part's own number: a hand-written \hspace is spacing.
+			thepart := e.toksToString(e.expandList([]tok{{cs_: true, cs: "thepart"}}))
+			if e.plainTitle(toks[:i]) != thepart || e.toksToString(toks[i+1:end]) != "{1em}" {
+				return nil, nil, false
+			}
+			return toks[:i], toks[end:], true
+		}
+	}
+	return nil, nil, false
+}
+
+// plainTitle is the bookmark rendering of a title's tokens.
+func (e *Engine) plainTitle(toks []tok) string {
+	return e.tokensToPlainText(e.expandForBookmark(toks))
 }
 
 // splitNumberline separates "<number>\gotex@numberlineend<title>" into its two
@@ -158,18 +213,23 @@ func splitNumberline(s string) (number, title string) {
 // (see pdfstring.go). Reading once keeps the two in step and consumes the group
 // exactly once.
 func (e *Engine) readTitleGroupBoth() (detok, plain string) {
+	toks := e.readTitleGroup()
+	return titleToString(toks), e.plainTitle(toks)
+}
+
+// readTitleGroup reads a {…} title group, expanded as a moving argument.
+func (e *Engine) readTitleGroup() []tok {
 	e.skipOptSpace()
 	t, ok := e.getNext()
 	if !ok || !(t.cat == catBegin && !t.cs_) {
 		if ok {
 			e.back(t)
 		}
-		return "", ""
+		return nil
 	}
 	// Twice: a \label written in the title is dropped before expansion; one that a
 	// macro brings in (\ml{} = \label{a}) only shows up after it, as \gotex@rawlabel.
-	toks := dropLabels(e.expandMoving(dropLabels(e.grabGroup())))
-	return titleToString(toks), e.tokensToPlainText(e.expandForBookmark(toks))
+	return dropLabels(e.expandMoving(dropLabels(e.grabGroup())))
 }
 
 // titleToString is toksToString for a title that is retokenised later: an engine
@@ -334,7 +394,22 @@ func (e *Engine) emitTOCList(heading string, entries []tocEntry) {
 	b.cs("nobreak")
 	b.cs("smallskip")
 	e.emitTOCEntryTokens(&b, entries)
-	e.push(b.ts)
+	e.pushContents(b)
+}
+
+// pushContents queues a contents list, silent to the structure export: its lines
+// set stored titles again, and a \cite in one is not a second citation.
+func (e *Engine) pushContents(b tocTokens) {
+	if e.structure == nil {
+		e.push(b.ts)
+		return
+	}
+	var w tocTokens
+	w.e = e
+	w.cs("gotex@structuremute")
+	w.ts = append(w.ts, b.ts...)
+	w.cs("gotex@structureunmute")
+	e.push(w.ts)
 }
 
 // doStartTOC implements \@starttoc{kind}: it typesets the recorded entries for that
@@ -350,7 +425,7 @@ func (e *Engine) doStartTOC() {
 	var b tocTokens
 	b.e = e
 	e.emitTOCEntryTokens(&b, e.tocList(kind))
-	e.push(b.ts)
+	e.pushContents(b)
 }
 
 // tocShape is how ONE contents entry is set: the indent it hangs at and the width

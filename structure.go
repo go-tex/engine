@@ -3,6 +3,11 @@
 
 package engine
 
+import (
+	"fmt"
+	"strings"
+)
+
 // This file exports the document's STRUCTURE, as the engine sees it after macro
 // expansion, to a caller-supplied sink — so a converter (go-richdoc/latex) can
 // build a document tree from what the engine really ran instead of re-parsing a
@@ -12,7 +17,9 @@ package engine
 //
 // The events are raised at the points where the engine ALREADY records the
 // construct for its own needs — the contents list (toc.go) and the bibliography
-// (bibtex.go) — so this adds no recognition logic of its own.
+// (bibtex.go) — plus the \citation record a package writes to the .aux when it
+// redefines the cite commands (citationWritten). What a contents list sets again
+// raises nothing.
 //
 // ⛔ Passes. A document with cross-references runs two or more times (compile in
 // api.go), and every pass raises every event. Delivering them as they occur would
@@ -24,12 +31,14 @@ package engine
 // What this first version raises, and what it does not yet:
 //   - StructHeading: every NUMBERED sectioning command (the \@tocentry route), and
 //     every \addcontentsline{toc}{<level>}{…} — so \part, \chapter, and a starred
-//     section the document adds to the contents by hand. A plain \section* is not
-//     raised: it records nothing anywhere today.
-//   - StructCaption: every \caption that reaches the list of figures/tables.
-//   - StructCite: \cite, \citep, \citet, \citeauthor, \citenum and \nocite.
+//     section the document adds to the contents by hand. A \section* is raised
+//     only where the class lists it (amsart does, article does not).
+//   - StructCaption: every \caption that reaches a list of floats.
+//   - StructCite: \cite, \citep, \citet, \citeauthor, \citenum and \nocite, the
+//     engine's own and natbib's.
 //
 // Paragraphs, lists, emphasis, math, labels and references are later events.
+// Citations set inside maths and the captions of listings are not raised.
 
 // StructureKind is the kind of a StructureEvent.
 type StructureKind uint8
@@ -72,7 +81,8 @@ type StructureEvent struct {
 	// plain Unicode — the same string the PDF bookmark carries.
 	Text string
 
-	// Float is the list a caption belongs to: "figure" or "table".
+	// Float is the float type a caption belongs to: "figure", "table",
+	// "subfigure", "algorithm", or whatever \newfloat declared.
 	Float string
 
 	// Keys are the citation keys in the order written. \nocite{*} gives "*".
@@ -90,17 +100,62 @@ type StructureSink interface {
 	Structure(ev StructureEvent)
 }
 
+// maxStructureBytes bounds what one engine buffers for its sink. A loop over
+// \nocite can raise events without typesetting anything, so nothing else limits
+// them. A real paper stays far below it.
+var maxStructureBytes = 32 << 20
+
 // emitStructure raises ev: buffered for compile to deliver from the final pass,
 // or delivered at once for an engine driven through NewDocument.
 func (e *Engine) emitStructure(ev StructureEvent) {
-	if e.structure == nil {
+	if e.structure == nil || e.structureMuted > 0 {
 		return
 	}
 	if e.structureDirect {
 		e.structure.Structure(ev)
 		return
 	}
+	// 128 for the event itself, 16 per key header, plus the bytes held.
+	n := 128 + len(ev.Number) + len(ev.Text)
+	for _, k := range ev.Keys {
+		n += 16 + len(k)
+	}
+	if e.structureBytes += n; e.structureBytes > maxStructureBytes {
+		e.tripStructureCapacity()
+		return
+	}
 	e.structureEvents = append(e.structureEvents, ev)
+}
+
+// tripStructureCapacity ends the run, as tripCapacity does: the loop that raised
+// the events is still there to raise more.
+func (e *Engine) tripStructureCapacity() {
+	e.runaway = true
+	e.lists = nil
+	e.noBase = true
+	e.structureEvents = nil
+	e.fail(fmt.Sprintf("capacity exceeded: the structure export grew past %d bytes "+
+		"(a loop of citations or headings)", maxStructureBytes))
+}
+
+// citationWritten raises the event for a \write of \citation{keys}, the .aux
+// record BibTeX reads. It is how a package that redefines the cite commands is
+// still seen: natbib writes one per cite command (\NAT@sort@cites) and one per
+// key of its \nocite, which alone writes the loop variable \@citeb.
+func (e *Engine) citationWritten(toks []tok) {
+	if len(toks) < 3 || !toks[0].cs_ || toks[0].cs != "string" || !toks[1].cs_ || toks[1].cs != "citation" {
+		return
+	}
+	nocite := false
+	if e.eq["NAT@sort@cites"] != nil {
+		for _, t := range toks[2:] {
+			nocite = nocite || (t.cs_ && t.cs == "@citeb")
+		}
+	}
+	keys := splitComma(strings.Trim(e.toksToString(e.expandList(toks[2:])), "{}"))
+	if len(keys) > 0 {
+		e.emitStructure(StructureEvent{Kind: StructCite, Keys: keys, Nocite: nocite})
+	}
 }
 
 // flushStructure hands the buffered events of this engine — the one compile
@@ -113,6 +168,7 @@ func (e *Engine) flushStructure() {
 		}
 	}
 	e.structureEvents = nil
+	e.structureBytes = 0
 }
 
 // emitTOCStructure raises the event for a contents-list entry just recorded by
@@ -121,7 +177,11 @@ func (e *Engine) flushStructure() {
 // nil-sink refusal is emitStructure's alone.
 func (e *Engine) emitTOCStructure(en tocEntry) {
 	if en.kind == "toc" {
-		e.emitStructure(StructureEvent{Kind: StructHeading, Level: en.level, Number: en.number, Text: en.plainTitle})
+		number := en.number
+		if number == "" {
+			number = en.classNumber
+		}
+		e.emitStructure(StructureEvent{Kind: StructHeading, Level: en.level, Number: number, Text: en.plainTitle})
 		return
 	}
 	e.emitStructure(StructureEvent{Kind: StructCaption, Float: en.kind, Number: en.number, Text: en.plainTitle})
