@@ -39,5 +39,30 @@ func (e *Engine) doWrapput() {
 		return
 	}
 	e.setBox(i, nil)
+	trimLeadingNegativeSpace(b)
 	e.place(alignParbox(b, 'c', e.axisHeight()))
+}
+
+// trimLeadingNegativeSpace zeroes the negative glue and kerns above the first box or
+// rule of b, a vbox. A leading \vspace{-10mm} moves the floated box up beside the text
+// before it in LaTeX; placed as a block, it would be drawn over that text.
+func trimLeadingNegativeSpace(b *boxNode) {
+	for i, n := range b.list {
+		switch v := n.(type) {
+		case glueNode:
+			if v.spec.width < 0 {
+				b.height -= v.spec.width
+				v.spec.width = 0
+				b.list[i] = v
+			}
+		case kernNode:
+			if v.width < 0 {
+				b.height -= v.width
+				v.width = 0
+				b.list[i] = v
+			}
+		case *boxNode, ruleNode:
+			return
+		}
+	}
 }

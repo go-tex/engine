@@ -67,15 +67,34 @@ func (e *Engine) doMinipage() {
 
 // typesetMinipageVbox typesets content as the body of a minipage of the given width:
 // \hsize, \textwidth and \columnwidth all become width, the two-column split is off, and
-// all three are restored afterwards. The subfigure environment is a minipage too
-// (subcaption.sty and subfig build it on \minipage) and shares this one definition.
-func (e *Engine) typesetMinipageVbox(content []tok, width int) *boxNode {
-	savedHsize, savedTW, savedOne, savedCW := e.hsize, e.textWidth, e.oneColHsize, e.columnWidth
-	e.hsize, e.textWidth, e.oneColHsize, e.columnWidth = width, width, 0, width
-	// \linewidth is stated by \gotex@parboxreset in the body's group (see doParbox).
-	vbox := e.typesetGroupToVbox(content) // breaks the paragraphs to e.hsize == width
-	e.hsize, e.textWidth, e.oneColHsize, e.columnWidth = savedHsize, savedTW, savedOne, savedCW
+// all three are restored afterwards, except where the body assigned them \global. The
+// subfigure environment is a minipage too (subcaption.sty and subfig build it on
+// \minipage) and shares this one definition.
+func (e *Engine) typesetMinipageVbox(content []tok, width int) (vbox *boxNode) {
+	savedOne := e.oneColHsize // no TeX name, so nothing can assign it \global
+	e.inMeasureGroup(func() {
+		e.setEngineDimen(saveHsize, &e.hsize, width, false)
+		e.setEngineDimen(saveTextWidth, &e.textWidth, width, false)
+		e.setEngineDimen(saveColumnWidth, &e.columnWidth, width, false)
+		e.oneColHsize = 0
+		// \linewidth is stated by \gotex@parboxreset in the body's group (see doParbox).
+		vbox = e.typesetGroupToVbox(content) // breaks the paragraphs to e.hsize == width
+	})
+	e.oneColHsize = savedOne
 	return vbox
+}
+
+// inMeasureGroup runs fn inside a \begingroup of its own, for an environment that
+// states a measure around its body: the outer values come back from the save stack,
+// so a \global assignment in the body survives. Groups the body left open are
+// closed with it.
+func (e *Engine) inMeasureGroup(fn func()) {
+	depth := len(e.groups)
+	e.beginGroupKind(semiSimpleGroup)
+	fn()
+	for len(e.groups) > depth {
+		e.endGroup()
+	}
 }
 
 // honourColClose takes the \end{minipage} off the front of \beamer@colclose and

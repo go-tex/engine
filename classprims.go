@@ -504,8 +504,11 @@ const LaTeX2eClassLead = `
 \def\gotex@wfcaption{\relax\ifdim\hsize>\z@\else\ifgotex@wfhbox
   \unskip\egroup\global\gotex@wfhboxfalse\hsize\wd\z@\gotex@wfrestore\box\z@\fi\fi
   \let\caption\gotex@wfcap\caption}
+% The box is unbreakable, so \penalty\z@ lets it move to the next page when a
+% heading's \nobreak above leaves no other breakpoint; without it the box runs off
+% the page and its caption is lost. \leavevmode keeps \centering centring it.
 \def\endwrapfigure{\ifgotex@wfhbox\unskip\egroup\global\gotex@wfhboxfalse\box\z@\else
-  \par\hrule width\hsize height\z@\fi\egroup\gotex@wrapput\gotex@wfbox\end@float
+  \par\hrule width\hsize height\z@\fi\egroup\par\penalty\z@\leavevmode\gotex@wrapput\gotex@wfbox\end@float
   \hsize\gotex@wfhsize\linewidth\gotex@wflw}
 \let\endwraptable\endwrapfigure
 % \usecounter makes a \list NUMBERED (ltlists.dtx:1083): its items step #1 through
