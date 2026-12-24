@@ -72,7 +72,6 @@ const FloatPlacementSubstrate = `
 %
 % Measured against tectonic, ink to ink from a figure[h]'s caption to the next line of
 % text: reference 17.28pt, ours 9.60 with the \medskip \end@float carried.
-\def\gotex@setminipage{\@minipagetrue\everypar{\@minipagefalse\everypar{}}}
 \long\def\gotex@inlinefloat#1{\par\addvspace\intextsep\begingroup\gotex@singlespace\def\end@float{\par\endgroup\addvspace\intextsep}\centering\def\@captype{#1}\@ifnextchar[\@gobbleopt\relax}
 \def\@float#1{\gotex@floatbegin{#1}}
 `

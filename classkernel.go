@@ -535,6 +535,10 @@ const LaTeX2eClassKernel = `
 \def\normalmarginpar{\@reversemarginfalse}
 \newif\if@nobreak
 \newif\if@minipage
+% The switch is GLOBAL (latex.ltx:11838-11839): \everypar clears it from inside
+% whatever group the first paragraph opens in.
+\def\@minipagefalse{\global\let\if@minipage\iffalse}
+\def\@minipagetrue{\global\let\if@minipage\iftrue}
 \newif\if@titlepage
 \newif\if@openbib
 \newif\if@restonecol

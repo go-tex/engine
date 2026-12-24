@@ -15,7 +15,8 @@ package engine
 //
 // Column measure. Each column is (\hsize − (N−1)·\columnsep) / N wide, so the N
 // columns plus the N−1 inter-column gaps fill \hsize (integer truncation of the
-// division may leave a few sp of slack at the right edge, which is harmless).
+// division may leave a few sp of slack at the right edge, which is harmless). See
+// multicolWidth for the arithmetic at TeX's limits.
 //
 // Balancing (best-effort). Real LaTeX multicol balances iteratively, trying column
 // heights until the shortest arrangement is found. This implementation balances in
@@ -70,7 +71,7 @@ func (e *Engine) doMulticols() {
 		e.contribute(span)
 	}
 
-	colWidth := (e.hsize - (n-1)*e.columnsep) / n
+	colWidth := e.multicolWidth(n)
 
 	// Typeset the whole body once, broken to the column measure.
 	inner := append([]tok{csTok("noindent")}, body...)
@@ -115,6 +116,28 @@ func (e *Engine) doMulticols() {
 		row = append(row, b)
 	}
 	e.contribute(hpackSP(row, packNatural, 0))
+}
+
+// multicolWidth is the column measure of n columns, computed in the order of
+// multicol.sty:288-290:
+//
+//	\hsize\linewidth \advance\hsize\columnsep
+//	\advance\hsize-\col@number\columnsep
+//	\divide\hsize\col@number
+//
+// The product n·\columnsep is a <factor><internal dimen>, which TeX refuses beyond
+// \maxdimen ("Dimension too large", tex.web §460) and replaces by \maxdimen. The
+// sums are taken in 64 bits: int is 32 bits on 386 and arm, where 19 gaps of a
+// large \columnsep wrapped round to a positive width.
+func (e *Engine) multicolWidth(n int) int {
+	product := int64(n) * int64(e.columnsep)
+	if product > maxDimenSP || product < -maxDimenSP {
+		if !e.tolerant() {
+			e.fail("Dimension too large.")
+		}
+		product = max(min(product, maxDimenSP), -maxDimenSP)
+	}
+	return int((int64(e.hsize) + int64(e.columnsep) - product) / int64(n))
 }
 
 // balanceVList slices a vertical list into n pieces of roughly equal height. For

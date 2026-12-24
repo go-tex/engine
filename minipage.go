@@ -18,7 +18,7 @@ package engine
 // build), fixes the resulting vbox to that width, re-anchors it per [pos] and places
 // it inline.
 func (e *Engine) doMinipage() {
-	// latex.ltx:11853 opens \@iiiminipage with \leavevmode, so a minipage met in
+	// latex.ltx:11854 opens \@iiiminipage with \leavevmode, so a minipage met in
 	// VERTICAL mode starts a paragraph and the next one joins it on the same line.
 	// Without it each minipage became its own paragraph: two side-by-side panels
 	// took two lines, and a \vbox holding two 40pt panels measured 61pt where
@@ -29,19 +29,8 @@ func (e *Engine) doMinipage() {
 	width := e.readBraceDimen()
 	body := e.collectEnvBody("minipage")
 
-	// \noindent prefix: like \parbox, the body's first paragraph has no \parindent
-	// box (which would overflow a narrow box and defeat line breaking).
-	//
-	// The body runs in a group of its own, its last paragraph ended inside it:
-	// latex.ltx:11855 opens the box with \vbox\bgroup, so \centering, \raggedright,
-	// \parindent, \parskip, \leftskip... set inside the minipage end with it.
-	// Without the group they outlived it, and the paragraph holding the minipage
-	// and every one after it were set centred.
-	content := append([]tok{csTok("noindent"), csTok("begingroup"), csTok("gotex@parboxreset")}, body...)
-	content = append(content, csTok("par"), csTok("endgroup"))
-
 	// A minipage is the one place where \textwidth legitimately stops being the page
-	// measure. latex.ltx:11855-11861, \@iiiminipage:
+	// measure. latex.ltx:11858-11862, \@iiiminipage:
 	//
 	//	\setbox\@tempboxa\vbox\bgroup
 	//	  \color@begingroup
@@ -59,18 +48,29 @@ func (e *Engine) doMinipage() {
 	// full measure — three times too wide, and its proportional height three times
 	// too tall (#406). oneColHsize goes with it: inside the box there is no
 	// two-column split for \textwidth to span.
-	vbox := e.typesetMinipageVbox(content, width)
+	vbox := e.typesetMinipageVbox(body, width)
 
 	vbox.width = width
 	e.place(alignParbox(vbox, pos, e.axisHeight()))
 }
 
-// typesetMinipageVbox typesets content as the body of a minipage of the given width:
+// typesetMinipageVbox typesets body as the body of a minipage of the given width:
 // \hsize, \textwidth and \columnwidth all become width, the two-column split is off, and
 // all three are restored afterwards, except where the body assigned them \global. The
 // subfigure environment is a minipage too (subcaption.sty and subfig build it on
 // \minipage) and shares this one definition.
-func (e *Engine) typesetMinipageVbox(content []tok, width int) (vbox *boxNode) {
+func (e *Engine) typesetMinipageVbox(body []tok, width int) (vbox *boxNode) {
+	// The body runs in a group of its own, its last paragraph ended inside it:
+	// latex.ltx:11858 opens the box with \vbox\bgroup, so \centering, \raggedright,
+	// \parindent, \parskip, \leftskip... set inside the minipage end with it.
+	//
+	// \@parboxrestore (l.11862) zeroes \parindent, so no \noindent is needed, and
+	// one would start a paragraph before the body: \@setminipage (l.11867) must
+	// meet the body's own first paragraph or list. \endminipage clears the switch
+	// after the last \par (l.11870-11878).
+	content := append([]tok{csTok("begingroup"), csTok("gotex@parboxreset"), csTok("gotex@setminipage")}, body...)
+	content = append(content, csTok("par"), csTok("@minipagefalse"), csTok("endgroup"))
+
 	savedOne := e.oneColHsize // no TeX name, so nothing can assign it \global
 	e.inMeasureGroup(func() {
 		e.setEngineDimen(saveHsize, &e.hsize, width, false)
