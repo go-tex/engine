@@ -78,7 +78,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
-        with: { go-version: '1.27.4' }
+        with: { go-version: '1.27.5' }
       - run: go vet ./...
       # ⛔ gofmt was not gated, and two files reached main unformatted: a trailing
       # comment duplicated onto a line it did not belong to, and doc-comment list
@@ -200,7 +200,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
-        with: { go-version: '1.27.4' }
+        with: { go-version: '1.27.5' }
       # Bounded on purpose. On 2026-08-19 this step sat on an unreachable Ubuntu
       # mirror for over an hour, in several repositories at once, and the lane
       # reported "in progress" the whole time — a hung lane is indistinguishable
@@ -229,11 +229,12 @@ jobs:
         timeout-minutes: 10
         run: sudo apt-get update && sudo apt-get install -y qemu-user qemu-user-binfmt
       # Pinned: v0.245.0 is the first go-fleettools/fleettools release that ships
-      # cmd/testshard. That release requires Go 1.27.5, and setup-go exports
+      # cmd/testshard; v0.245.1 is the follow-up (a name that begins twice is red, a
+      # SIGHUP ignored at start stays ignored). That release requires Go 1.27.5, and setup-go exports
       # GOTOOLCHAIN=local, so the toolchain is named for this one command: only the
       # tool is built with it, the engine's tests keep the version set above.
       - name: install testshard
-        run: GOTOOLCHAIN=go1.27.5 GOBIN="$RUNNER_TEMP/bin" go install github.com/go-fleettools/fleettools/cmd/testshard@v0.245.0 && echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+        run: GOTOOLCHAIN=go1.27.5 GOBIN="$RUNNER_TEMP/bin" go install github.com/go-fleettools/fleettools/cmd/testshard@v0.245.1 && echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
       - name: test under qemu
         run: |
           arch="${{ matrix.goarch }}"
@@ -281,7 +282,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
-        with: { go-version: '1.27.4' }
+        with: { go-version: '1.27.5' }
       - run: GOOS=${{ matrix.goos }} GOARCH=wasm go build ./...
   fidelity:
     name: fidelity vs real LaTeX (tectonic)
@@ -289,7 +290,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
-        with: { go-version: '1.27.4' }
+        with: { go-version: '1.27.5' }
       - name: install poppler
         run: sudo apt-get update && sudo apt-get install -y poppler-utils
       - name: install tectonic

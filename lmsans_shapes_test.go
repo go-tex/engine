@@ -3,7 +3,11 @@
 
 package engine
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/go-tex/tfm"
+)
 
 // With the default family, \textsf{\textbf{W}} is LMSans10-Bold, \textsf{\textit{W}}
 // LMSans10-Oblique and \textsf{\textbf{\textit{W}}} LMSans10-BoldOblique, as tulmss.fd
@@ -17,14 +21,17 @@ func TestLMSansBoldAndObliqueShapes(t *testing.T) {
 		name  string
 		src   string
 		bytes []byte
+		// tfm names the TFM whose italic correction of W the text command
+		// \textsf / \textbf appends (the kernel's \check@icr); "" for a switch.
+		tfm string
 	}{
-		{"regular", `\textsf{W}`, lmSansRegular},
-		{"bold", `\textsf{\textbf{W}}`, lmSansBold},
-		{"bold in the other order", `\textbf{\textsf{W}}`, lmSansBold},
+		{"regular", `\textsf{W}`, lmSansRegular, "ec-lmss10"},
+		{"bold", `\textsf{\textbf{W}}`, lmSansBold, "ec-lmssbx10"},
+		{"bold in the other order", `\textbf{\textsf{W}}`, lmSansBold, "ec-lmssbx10"},
 		// Switches, not \textit: that one adds an italic correction after the W.
-		{"italic is the oblique", `{\sffamily\itshape W}`, lmSansOblique},
-		{"slanted is the oblique", `{\sffamily\slshape W}`, lmSansOblique},
-		{"bold italic is the bold oblique", `{\sffamily\bfseries\itshape W}`, lmSansBoldOblique},
+		{"italic is the oblique", `{\sffamily\itshape W}`, lmSansOblique, ""},
+		{"slanted is the oblique", `{\sffamily\slshape W}`, lmSansOblique, ""},
+		{"bold italic is the bold oblique", `{\sffamily\bfseries\itshape W}`, lmSansBoldOblique, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f, err := NewOpenTypeFont(tc.bytes, size)
@@ -32,6 +39,21 @@ func TestLMSansBoldAndObliqueShapes(t *testing.T) {
 				t.Fatal(err)
 			}
 			want, _, _ := f.charDimsSP('W')
+			if tc.tfm != "" {
+				// Since the italic correction comes from the TFM, as pdflatex
+				// reads it (tfm_fontdimen_test.go), a text command's width is
+				// the advance plus that correction.
+				tf, err := loadTFM(tc.tfm)
+				if err != nil {
+					t.Fatal(err)
+				}
+				s, err := tf.Scale(tfm.Sp(nfssSp(size)))
+				if err != nil {
+					t.Fatal(err)
+				}
+				_, _, _, ic, _ := s.Char('W')
+				want += int(ic)
+			}
 			e, err := buildEngine(Options{}, true)
 			if err != nil {
 				t.Fatal(err)

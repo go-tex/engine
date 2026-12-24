@@ -429,10 +429,12 @@ const LaTeX2eClassKernel = `
 % in a group between \check@icl and \check@icr; \check@icr runs \maybe@ic AFTER
 % the group, so it sees the token that follows the closing brace and puts the
 % last glyph's \/ in the outer list — unless that token is in \nocorrlist, or
-% the outer font is slanted (\fontdimen1 > 0). XeTeX reports \fontdimen1 = 0 for
-% Latin Modern italic as well, so under the reference the correction is made
-% after every \textit{…} not followed by "," or ".": {\itshape f} is 3.07pt and
-% \textit{f} 4.52pt there. These used to be {#2##1}, with no correction at all.
+% the font current at the check is slanted (\fontdimen1 > 0: the inner font for
+% \check@icl, which runs after #2, the outer one for \check@icr). \fontdimen1 is
+% the TFM's slant, 0.25pt for Latin Modern italic as in pdflatex, so \textit{f}
+% inside italic text gets no correction (italcorr_pdflatex_test.go). XeTeX
+% reports 0 there and corrects every \textit{…}. These used to be {#2##1}, with
+% no correction at all.
 %
 % Departures: \DeclareRobustCommand is \protected\long\def here, and the math
 % branch is {#2##1} where the kernel has \nfss@text (an \mbox at math sizes),
@@ -478,8 +480,9 @@ const LaTeX2eClassKernel = `
 \DeclareTextFontCommand{\textsc}{\scshape}
 \DeclareTextFontCommand{\textup}{\upshape}
 \DeclareTextFontCommand{\textnormal}{\normalfont}
-% \emph is \em's text command, and \em is \itshape when \fontdimen1 is 0 —
-% always, under XeTeX's Latin Modern (a nested \emph stays italic there).
+% \emph is \em's text command. In LaTeX \em is \itshape when \fontdimen1 is 0
+% and \eminnershape (upright) otherwise; here it is always \itshape, so a nested
+% \emph stays italic where pdflatex sets it upright.
 \DeclareTextFontCommand{\emph}{\itshape}
 % Which engine is this? A document asks before it chooses how to include a
 % graphic, which font machinery to load, or which encoding package to use — and
@@ -720,9 +723,67 @@ const LaTeX2eClassKernel = `
 % ── no-op / best-effort declaration commands ────────────────────────────────
 % \DeclareRobustCommand / \CheckCommand behave like \newcommand (a Go primitive);
 % \@star@or@long (kernel-helper layer) consumes an optional leading '*'.
-\def\DeclareRobustCommand{\@star@or@long\newcommand}
+\def\DeclareRobustCommand{\@star@or@long\declare@robustcommand}
+% latex.ltx:1324-1352, line for line apart from the \@latex@info and the
+% \@rc@ifdefinable that this engine's \newcommand has no use for: \cs becomes
+% \protect\cs<space> and the body lives in the control sequence "cs<space>". A
+% \protect that is \@typeset@protect (typesetting) vanishes and \cs<space> runs; a
+% \protect that is \string or \@unexpandable@protect (a title, a mark, a bookmark,
+% \protected@edef) keeps \cs whole. \x@protect is added only when \string\cs equals
+% its own \meaning, that is for a control symbol such as \\ .
+\def\declare@robustcommand#1{%
+   \edef\reserved@a{\string#1}%
+   \def\reserved@b{#1}%
+   \edef\reserved@b{\expandafter\strip@prefix\meaning\reserved@b}%
+   \edef#1{%
+      \ifx\reserved@a\reserved@b
+         \noexpand\x@protect
+         \noexpand#1%
+      \fi
+      \noexpand\protect
+      \expandafter\noexpand\csname
+         \expandafter\@gobble\string#1 \endcsname
+   }%
+   \expandafter\newcommand\csname
+      \expandafter\@gobble\string#1 \endcsname
+}
+\def\x@protect#1{%
+   \ifx\protect\@typeset@protect\else
+      \@x@protect#1%
+   \fi
+}
+\def\@x@protect#1\fi#2#3{%
+   \fi\protect#1%
+}
 \def\CheckCommand{\@star@or@long\newcommand}
-\def\MakeRobust#1{}
+% \MakeRobust\cs (latex.ltx 2020 and later): what \DeclareRobustCommand does to a
+% command that is already defined, without redefining it. The old meaning moves to
+% \cs<space> and \cs becomes \protect\cs<space>. A command that already has a
+% \cs<space> is robust and is left alone. latex.ltx:1434-1462: an undefined \cs is
+% an error ("Command \cs undefined. There is nothing here to make robust") and
+% stays undefined, and the change is global (\global\let, \xdef), also in a group.
+\def\MakeRobust#1{%
+   \@ifundefined{\expandafter\@gobble\string#1}{%
+      \@latex@error{Command \string#1 undefined.\MessageBreak
+         There is nothing here to make robust}\@eha
+   }{%
+      \@ifundefined{\expandafter\@gobble\string#1\space}{%
+         \edef\reserved@a{\string#1}%
+         \def\reserved@b{#1}%
+         \edef\reserved@b{\expandafter\strip@prefix\meaning\reserved@b}%
+         \global\expandafter\let\csname\expandafter\@gobble\string#1 \endcsname#1%
+         \xdef#1{%
+            \ifx\reserved@a\reserved@b
+               \noexpand\x@protect
+               \noexpand#1%
+            \fi
+            \noexpand\protect
+            \expandafter\noexpand\csname
+               \expandafter\@gobble\string#1 \endcsname
+         }%
+      }{}%
+   }%
+}
 % \NeedsTeXFormat{fmt}[date] / \ProvidesFile/\ProvidesClass/\ProvidesPackage
 % {name}[date]: eat the required group then, only when a '[' actually follows,
 % the optional [date]. \@gobbleoptonly (\def\@gobbleoptonly[#1]{}) comes from the
@@ -1247,11 +1308,14 @@ const LaTeX2eClassKernel = `
 % width "(60,40)". Both are engine primitives here, so the picture form is
 % dispatched in front of them and falls back to the primitive otherwise. The
 % bodies are ltpictur's own (latex.ltx:11673-11689, 11786-11789).
+% latex.ltx declares both with \DeclareRobustCommand: they must survive a moving
+% argument (\section, \caption, the .toc) unexpanded, or \@ifnextchar is
+% expanded inside the \write and the heading is lost.
 \let\gotex@origmakebox\makebox
 \let\gotex@origframebox\framebox
-\def\makebox{\leavevmode\@ifnextchar(\@makepicbox\gotex@origmakebox}
-\def\framebox{\@ifnextchar(\@framepicbox\gotex@origframebox}
-\def\@makepicbox(#1,#2){%
+\protected\def\makebox{\@ifnextchar(\@makepicbox\gotex@origmakebox}
+\protected\def\framebox{\@ifnextchar(\@framepicbox\gotex@origframebox}
+\def\@makepicbox(#1,#2){\leavevmode
   \@ifnextbracket{\@imakepicbox(#1,#2)}{\@imakepicbox(#1,#2)[]}}
 \long\def\@imakepicbox(#1,#2)[#3]#4{%
   \@defaultunitsset\@tempdimc{#2}\unitlength

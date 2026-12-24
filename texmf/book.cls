@@ -312,7 +312,7 @@
   \null\vfil
   \secdef\@part\@spart}
 
-\def\@part[#1]#2{%
+\def\@part[#1]#2{\@gxname{#1}%
     \ifnum \c@secnumdepth >-2\relax
       \refstepcounter{part}%
       \addcontentsline{toc}{part}{\thepart\hspace{1em}#1}%
@@ -330,7 +330,7 @@
      \fi
      \Huge \bfseries #2\par}%
     \@endpart}
-\def\@spart#1{%
+\def\@spart#1{\@gxname{#1}%
     {\centering
      \interlinepenalty \@M
      \normalfont
@@ -352,7 +352,7 @@
                     \global\@topnum\z@
                     \@afterindentfalse
                     \secdef\@chapter\@schapter}
-\def\@chapter[#1]#2{\ifnum \c@secnumdepth >\m@ne
+\def\@chapter[#1]#2{\@gxname{#1}\ifnum \c@secnumdepth >\m@ne
                        \if@mainmatter
                          \refstepcounter{chapter}%
                          \typeout{\@chapapp\space\thechapter.}%
@@ -387,7 +387,7 @@
     \Huge \bfseries #1\par\nobreak
     \vskip 40\p@
   }}
-\def\@schapter#1{\if@twocolumn
+\def\@schapter#1{\@gxname{#1}\if@twocolumn
                    \@topnewpage[\@makeschapterhead{#1}]%
                  \else
                    \@makeschapterhead{#1}%
