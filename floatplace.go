@@ -183,7 +183,17 @@ func (e *Engine) doFloatBegin() {
 	box := e.typesetGroupToVbox(append(append(pre, csTok("centering")), body...))
 	e.endGroup()
 	box.width = e.hsize
+	clampFloat(box, e.effectiveVsize())
 	e.contribute(&floatNode{box: box, place: place, kind: kind})
+}
+
+// clampFloat is \@largefloatcheck (latex.ltx:13075-13082): a float box taller than
+// \textheight is recorded as exactly \textheight tall ("Float too large for page"), so it
+// still fits a float page. Its material is not cut: it overflows the foot of the page.
+func clampFloat(box *boxNode, textheight int) {
+	if box.height+box.depth > textheight {
+		box.height, box.depth = textheight, 0
+	}
 }
 
 // floatSpecifier applies \@resethfps (ltoutput.dtx:5900-5914): a float asked for with
