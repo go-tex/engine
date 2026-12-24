@@ -193,9 +193,19 @@ func TestRobustInnerNameShape(t *testing.T) {
 		{"x@protect not followed by cs", mac(cs("x@protect"), letter, cs("protect"), cs("foo ")), "", false},
 	}
 	for _, c := range cases {
-		got, ok := robustInnerName(c.m)
-		if got != c.want || ok != c.ok {
+		got, ok, panicked := robustInnerNameSafe(c.m)
+		if panicked != nil {
+			t.Errorf("%s: robustInnerName panicked: %v", c.name, panicked)
+		} else if got != c.want || ok != c.ok {
 			t.Errorf("%s: robustInnerName = %q, %v; want %q, %v", c.name, got, ok, c.want, c.ok)
 		}
 	}
+}
+
+// robustInnerNameSafe turns a panic into a value, so a missing clause shows up as
+// an assertion about the answer and not as a crash.
+func robustInnerNameSafe(m *meaning) (name string, ok bool, panicked any) {
+	defer func() { panicked = recover() }()
+	name, ok = robustInnerName(m)
+	return
 }
