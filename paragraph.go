@@ -15,6 +15,15 @@ package engine
 // rule).
 var ignoreDepth = ptToSP(-1000)
 
+// endParagraphAtDisplay ends a paragraph that a display interrupts: tex.web §1145
+// calls line_break(display_widow_penalty), so its last line before the display is
+// charged \displaywidowpenalty, not \widowpenalty (§890 final_widow_penalty).
+func (e *Engine) endParagraphAtDisplay() {
+	e.atDisplay = true
+	defer func() { e.atDisplay = false }()
+	e.endParagraph()
+}
+
 // endParagraph finishes the current paragraph: it appends \parfillskip and a
 // forced break, runs the line breaker, and contributes the packed lines to the
 // main vertical list. A no-op when no paragraph is in progress.
@@ -168,8 +177,71 @@ func (e *Engine) layoutSegment(hlist []node) {
 				e.contribute(n)
 			}
 		}
+		e.appendInterlinePenalty(i, lines, list, ln)
 	}
 	e.normalParagraph()
+}
+
+// appendInterlinePenalty is tex.web's "Append a penalty node, if a nonzero
+// penalty is appropriate" (:17445-17455), run after each line box:
+//
+//	if cur_line+1<>best_line then
+//	  begin pen:=inter_line_penalty;
+//	  if cur_line=prev_graf+1 then pen:=pen+club_penalty;
+//	  if cur_line+2=best_line then pen:=pen+final_widow_penalty;
+//	  if disc_break then pen:=pen+broken_penalty;
+//	  if pen<>0 then … append a penalty node …
+//
+// ⛔⛔ NONE OF THIS EXISTED. \clubpenalty, \widowpenalty, \interlinepenalty and
+// \brokenpenalty were entries in texparams.go that a document could set and read
+// back and that reached no page — so a widow or a club line cost nothing, and
+// \samepage (latex.go, \interlinepenalty\@M) was a command that did nothing at
+// all. The engine inserted NO penalty between the lines of a paragraph.
+//
+// The spec is in the prose above the code (:17438-17443), and three of its
+// clauses are easy to get wrong:
+//
+//   - ⛔ THE FOUR TERMS ADD. They are not alternatives: "pen will be set to the
+//     SUM of all relevant penalties for the current line".
+//   - ⛔ A TWO-LINE PARAGRAPH GETS BOTH. "Breaking between lines of a two-line
+//     paragraph gets both club-line and widow-line penalties" — with one break,
+//     i==0 is the first line and i==len-2 the penultimate, so both clauses fire
+//     on the same node and the test below pins that sum.
+//   - ⛔ THE FINAL LINE IS NEVER PENALISED, which is the `cur_line+1<>best_line`
+//     guard: there is no break after it to discourage.
+//
+// ⚠ final_widow_penalty is NOT simply \widowpenalty: it is an explicit ARGUMENT
+// of line_break (:16027-16028, "the amount of additional penalty to be inserted
+// before the final line"), and the two call sites choose it — :21181 passes
+// widow_penalty for an ordinary paragraph, :21764 passes display_widow_penalty
+// for one that ends at a display. This engine breaks paragraphs in one place and
+// takes the display case from e.atDisplay, set by endParagraphAtDisplay at the
+// five display call sites (equation.go twice, math.go, mathalign.go twice).
+func (e *Engine) appendInterlinePenalty(i int, lines []Line, list []node, ln Line) {
+	if i+1 >= len(lines) { // cur_line+1 = best_line: the final line
+		return
+	}
+	pen := e.namedInt("interlinepenalty")
+	if i == 0 {
+		pen += e.namedInt("clubpenalty")
+	}
+	if i+2 == len(lines) {
+		if e.atDisplay {
+			pen += e.namedInt("displaywidowpenalty")
+		} else {
+			pen += e.namedInt("widowpenalty")
+		}
+	}
+	// disc_break: this line ended AT a discretionary, which is the same test the
+	// hyphen-appending code above makes on list[ln.End].
+	if ln.End < len(list) {
+		if _, isDisc := list[ln.End].(discNode); isDisc {
+			pen += e.namedInt("brokenpenalty")
+		}
+	}
+	if pen != 0 {
+		e.contribute(penaltyNode{penalty: pen})
+	}
 }
 
 // normalParagraph is tex.web's procedure of the same name (:20756-20761), run at
@@ -748,13 +820,11 @@ func toItems(list []node) []Item {
 			items[i] = Penalty(0, float64(c.penalty), false)
 		case discNode:
 			// A flagged (hyphen) break; consecutive flagged breaks are demerited. The
-			// width is 0: the hyphen glyph is real material only on the line that
-			// breaks here (layoutSegment appends it), and the linebreak library folds
-			// a penalty's width into the running line total even when the break is NOT
-			// taken there — so a non-zero width here would inflate every line holding
-			// an unbroken hyphenation point. A corpus A/B (see the PR) confirmed 0 is
-			// the faithful choice on the current library.
-			items[i] = Penalty(0, float64(c.penalty), true)
+			// width is the pre-break material's (tex.web §840-842, §869-870: try_break
+			// adds disc_width to the line that breaks here, and only to that line);
+			// linebreak v1.13.0 does exactly that. The hyphens of the engine's own
+			// Liang pass still carry 0 (see hyphenation.go).
+			items[i] = Penalty(spToPt(c.preWidth), float64(c.penalty), true)
 
 		case ruleNode:
 			items[i] = Box(spToPt(c.width))

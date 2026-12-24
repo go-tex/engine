@@ -337,6 +337,9 @@ type nfssFont struct {
 	File        string
 	AtSp        int64
 	Substituted bool
+	// Errors are the TeX errors the selection raises, without "! " or the final
+	// period, in the order TeX reports them (see nfssSelect).
+	Errors []string
 }
 
 // AtPt is the size in points.
@@ -346,16 +349,84 @@ func (f nfssFont) AtPt() float64 { return float64(f.AtSp) / 65536 }
 // \fontfamily{family} \fontseries{series} \fontshape{shape} \fontsize{pt}.
 // ok is false when the shape is declared nowhere, where LaTeX would fall back to
 // its default font with a warning.
+//
+// An improper size does not fail, because TeX does not: tex.web §1259 (module
+// "Put the (positive) `at' size into s", tex.web:23392-23402) reports
+// "Improper `at' size (<s>pt), replaced by 10pt" and loads the font at 10pt. s is
+// the size \font receives, the one the shape's own range or substitution gave
+// (f.AtSp), not necessarily the size NFSS asked for; the design is the one
+// chosen for that. The error text comes back in Errors, since
+// this selector has no log to print to. s <= 0 or s >= 2^27 sp (2048pt) is
+// improper, s being the size rounded to sp: on the unrounded v = pt*65536
+// (Round is half away from zero) v < 0.5 or v >= 2^27-0.5. A size no declared
+// range covers (negative, or past maxdimen, which \fontsize clamps with its own
+// "Dimension too large") is still ok=false: LaTeX falls back to its default
+// font there, measured against pdflatex in nfss_improper_test.go. NaN and Inf are not dimensions TeX can scan, so they stay refused (they also
+// convert to int64 differently on arm64 and amd64).
 func nfssSelect(enc nfssEncoding, family, series, shape string, pt float64) (nfssFont, bool) {
-	// tex.web §1259 refuses an at size s with s <= 0 or s >= 2^27 sp (2048pt)
-	// ("Improper `at' size"), s being the size rounded to sp. That is, on the
-	// unrounded v = pt*65536 (Round is half away from zero): v < 0.5 or
-	// v >= 2^27-0.5. Written as one negated test, NaN and Inf fail it too; they
-	// convert to int64 differently on arm64 and amd64, so they never get there.
-	if v := pt * 65536; !(v >= 0.5 && v < float64(1<<27)-0.5) {
+	v := pt * 65536
+	if math.IsNaN(v) || math.IsInf(v, 0) {
 		return nfssFont{}, false
 	}
-	return nfssSelectDepth(enc, family+"/"+series+"/"+shape, nfssSp(pt), 0)
+	const lim = float64(1 << 62)
+	v = math.Max(-lim, math.Min(lim, v))
+	size := sizeToInt64(math.Round(v))
+	f, ok := nfssSelectDepth(enc, family+"/"+series+"/"+shape, size, 0)
+	if !ok {
+		return nfssFont{}, false
+	}
+	// TeX judges the size \font receives, which is the size the shape loads
+	// (f.AtSp, after \try@size@substitution), not the one NFSS asked for:
+	// ltfsstrc.dtx \try@size@substitution sets \f@size to the nearest listed size
+	// before \font@name is built, so OT1 cmr at 0pt or 3000pt loads cmr5 or cmr17
+	// at 24.88pt with no error (tectonic 0.17.0, nfss_improper_test.go).
+	if msg, improper := improperAtSize(f.AtSp); improper {
+		f.AtSp = 10 * 65536
+		f.Errors = []string{msg}
+	}
+	return f, true
+}
+
+// improperAtSize is tex.web §1259's test on an `at' size of s sp, and the error
+// TeX prints for it: s <= 0 or s >= 2^27 sp (2048pt) is improper and replaced by
+// 10pt. nfssSelect and the engine's own size path (checkFontSize) share it, so
+// the rule measured against pdflatex is the one a document gets.
+func improperAtSize(size int64) (string, bool) {
+	if size > 0 && size < 1<<27 {
+		return "", false
+	}
+	return "Improper `at' size (" + nfssPrintScaled(size) + "pt), replaced by 10pt", true
+}
+
+// sizeToInt64 converts a rounded size to int64. It is a variable only so a test
+// can give it the arm64 answer for NaN (0) on a host where the hardware answers
+// MinInt64: the NaN guard in nfssSelect is observable on arm64 alone.
+var sizeToInt64 = func(v float64) int64 { return int64(v) }
+
+// nfssPrintScaled is tex.web §103 print_scaled: s in sp as a decimal number of
+// points with the fewest digits that read back as the same sp.
+func nfssPrintScaled(s int64) string {
+	var b strings.Builder
+	if s < 0 {
+		b.WriteByte('-')
+		s = -s
+	}
+	b.WriteString(strconv.FormatInt(s/65536, 10))
+	b.WriteByte('.')
+	s = 10*(s%65536) + 5
+	delta := int64(10)
+	for {
+		if delta > 65536 {
+			s = s + 32768 - 50000 // round the last digit
+		}
+		b.WriteByte(byte('0' + s/65536))
+		s = 10 * (s % 65536)
+		delta *= 10
+		if s <= delta {
+			break
+		}
+	}
+	return b.String()
 }
 
 func nfssSelectDepth(enc nfssEncoding, fss string, size int64, depth int) (nfssFont, bool) {

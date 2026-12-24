@@ -699,6 +699,15 @@ func (e *Engine) expandMacroInMathSource(src, name string) (string, bool) {
 	if m.kind != mMacro {
 		return "", false
 	}
+	// A robust command is \protect\cs<space> and its body lives in \cs<space>. In a
+	// formula \protect is \@typeset@protect (empty), so \cs<space> runs: take that
+	// macro's definition here, where the arguments are still in the source string
+	// (they cannot be read from the token list the wrapper's body is).
+	if inner, ok := robustInnerName(m); ok {
+		if im := e.eq[inner]; im != nil && im.kind == mMacro {
+			m = im
+		}
+	}
 	if len(m.params) == 0 {
 		return replaceMathCS(src, name, e.flattenMathBody(e.toksToString(m.body))), true
 	}
@@ -941,6 +950,11 @@ var mathNoise = map[string]struct {
 	"hfil": {0, ``}, "hfill": {0, ``}, "hss": {0, ``}, "hfilneg": {0, ``},
 	"vfil": {0, ``}, "vfill": {0, ``}, "vss": {0, ``}, "vfilneg": {0, ``},
 	"qedhere": {0, ``}, "noalign": {1, ``},
+	// \leavevmode reaches a formula through \mbox, \makebox and \fbox, which open with
+	// it (latex.ltx:14457): a macro body flattened for the maths layer is
+	// \newcommand{\foo}[1]{\mbox{#1}} → \leavevmode\hbox{…}, and the layer printed the
+	// name as text. In maths mode it is a no-op (tex.web §1090 acts in vertical mode only).
+	"leavevmode": {0, ``},
 	// \tag{n} is the equation's NUMBER, not part of the formula. The equation
 	// environment reads it (equation.go) but \[ … \tag{1}\] does not go through that
 	// path, so the tag reached the maths layer and dropped the whole display: one
@@ -1762,7 +1776,7 @@ func (e *Engine) collectMathUntilCS(close string) string {
 // on its own line; inline math joins the current line (starting one if needed).
 func (e *Engine) placeMath(m mathNode, display bool) {
 	if display {
-		e.endParagraph()
+		e.endParagraphAtDisplay()
 		fil := glueNode{spec: glueSpec{stretch: unity, stretchOrder: 1}}
 		e.placeDisplay([]*boxNode{hpackSP([]node{fil, m, fil}, packTo, e.hsize)})
 		return

@@ -481,8 +481,10 @@ func scoreGraphics(refG, gotG []graphic, s *subScores, mark func(cat, label stri
 	// ⛔ LIMIT: two figures of EQUAL size and no distinguishing id are the same
 	// figure to this score, so swapping them is invisible (graphics 1.0, moved 0).
 	// Images carry an id (pixel grid); a form (every included PDF figure) has none,
-	// because hashing its stream was measured to differ between pdflatex and gotex
-	// for the same figure (see pdfruns.Graphic.ID). Pinned by
+	// because hashing the stream of the OUTER form (the wrapper pdflatex adds for a
+	// figure included with trim or clip) was measured to differ between pdflatex
+	// and gotex for the same figure (see pdfruns.Graphic.ID); the inner form was not
+	// hashed. Pinned by
 	// TestGraphicsEqualSizeFormsSwapUndetected.
 	usedR, usedG := make([]bool, len(refG)), make([]bool, len(gotG))
 	matched := 0

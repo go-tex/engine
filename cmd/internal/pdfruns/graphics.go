@@ -16,10 +16,12 @@ type Graphic struct {
 	Kind           string // "image", "form" or "inline"
 	// ID is the graphic's content identity, independent of where it is placed: an
 	// image is "image:<width>x<height>" (the pixel grid, not the encoding, which
-	// two engines choose differently). A form has NO ID: hashing its decoded
-	// stream was measured on 10 papers and the same included figure hashes
-	// differently in pdflatex and gotex (graphics 0.629 -> 0.518, moved 18 -> 4 on
-	// one paper). It is also empty for an inline image or an unreadable /Width, and
+	// two engines choose differently). A form has NO ID: hashing the decoded stream
+	// of the OUTER form (the one pdflatex adds around a figure included with trim
+	// or clip) was measured on 10 papers and differs between pdflatex and gotex for
+	// the same figure (graphics 0.629 -> 0.518, moved 18 -> 4 on one paper); that
+	// does not hold for the figure's own inner form, which is not hashed here. It is
+	// also empty for an inline image or an unreadable /Width, and
 	// an empty ID is "unknown", which a comparison must treat as compatible with
 	// any other, never as equal.
 	ID string

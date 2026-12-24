@@ -79,8 +79,11 @@ type Engine struct {
 
 	// input: a stack of token lists (top = most recent), plus the base string.
 	lists [][]tok
-	base  []rune
-	bpos  int
+	// backSlab is where back takes its one-token lists from, a chunk at a time
+	// (see back).
+	backSlab []tok
+	base     []rune
+	bpos     int
 
 	catcode [256]cat
 	// catHigh holds the catcodes of characters past the table, see catOf.
@@ -166,6 +169,7 @@ type Engine struct {
 
 	// paragraph-builder state (horizontal mode at top level)
 	inPar            bool   // a paragraph is being accumulated
+	atDisplay        bool   // the paragraph being ended is cut by a display (\displaywidowpenalty)
 	restrictedH      bool   // an \hbox's list is being built (TeX's -hmode); \par does nothing
 	parList          []node // the current paragraph's horizontal list
 	everypar         []tok  // \everypar hook, fired at each paragraph start
@@ -314,6 +318,11 @@ type Engine struct {
 	// \listoffigures / \listoftables — LaTeX's .toc/.lof/.lot two-pass mechanism.
 	tocEntries []tocEntry // recorded during the current run
 	tocSource  []tocEntry // entries carried from the aux pass, rendered by \tableofcontents
+	// tocShort is the [Short] title of the sectioning command being run, waiting for
+	// the \@tocentry that records its heading (toc.go, \gotex@tocshort).
+	tocShort *tocEntry
+	// tocLongOnly: the class lists the LONG title and ignores [Short] (revtex4-2).
+	tocLongOnly bool
 
 	// structure export (see structure.go): the caller's sink, this engine's
 	// buffered events, whether they go straight to the sink (NewDocument), and
@@ -338,6 +347,7 @@ type Engine struct {
 	buildingFootnote bool
 	levels           []mouthLevel // the input levels below this one (see pushInputLevel)
 	noBase           bool         // when true, getNext does not fall through to the base string
+	lookaheadExpands bool         // expandList runs \@ifstar / \@ifnextchar (a robust command's own body, robust.go)
 	// boxLists is the stack of lists being built by buildBoxList, innermost last.
 	// Only \lastskip reads it: TeX's "current list" is the box's when one is open.
 	boxLists []*[]node
@@ -458,6 +468,9 @@ type Engine struct {
 	// as an undefined command names the wrong thing entirely. nil until the first
 	// figure is dropped.
 	figuresDropped map[string]int
+	// fontErrors are the errors a real TeX raises loading a font at the size the
+	// document asked for (see checkFontSize), in order. nil until the first.
+	fontErrors []string
 	// graphicsPaths is \graphicspath{{dir1/}{dir2/}}: the directories a relative
 	// \includegraphics name is also looked up in (graphics.sty \Ginput@path).
 	graphicsPaths []string
@@ -976,8 +989,24 @@ func (e *Engine) back(t tok) {
 	if e.align != nil {
 		e.align.unread(t)
 	}
-	e.lists = append(e.lists, []tok{t})
+	// Every scanner that looks one token ahead (optional spaces, signs, =,
+	// keywords) comes through here, so a fresh one-element slice per call was
+	// a third of a list-heavy document's allocations. The lists are carved
+	// from a shared chunk instead; the capacity of each is capped at 1, so an
+	// append to one copies and never writes into its neighbour.
+	if len(e.backSlab) == 0 {
+		e.backSlab = make([]tok, backSlabSize)
+	}
+	l := e.backSlab[0:1:1]
+	l[0] = t
+	e.backSlab = e.backSlab[1:]
+	e.lists = append(e.lists, l)
 }
+
+// backSlabSize is how many one-token lists back carves from one allocation.
+// A chunk stays alive while any of its lists is on the input, so it is kept
+// small.
+const backSlabSize = 64
 
 // scan reads the next token from the base string using current catcodes.
 func (e *Engine) scan() (tok, bool) {
@@ -2688,6 +2717,16 @@ type Diagnostics struct {
 	// is at fault or the engine is. nil/empty when every figure loaded.
 	FiguresDropped map[string]int
 
+	// FontErrors are the errors a real TeX prints while loading a font at the size
+	// the document asked for, in order, without "! " or the final period: "Improper
+	// `at' size (3000.0pt), replaced by 10pt" (tex.web §1259), or "Dimension too
+	// large" and "LaTeX Error: Font T1/lmr/m/n/-5 not found" for a size no font
+	// declaration covers. The engine recovers as TeX does, at 10pt, and goes on.
+	// Before this field the size was replaced SILENTLY: boundFontPt turned 3000pt
+	// into 10pt and nothing told the caller (go-tex/engine#1074). nil when every
+	// size the document asked for could be loaded.
+	FontErrors []string
+
 	// PackagesWithoutSty names the packages \usepackage asked for and for which no
 	// .sty file could be resolved — not on the document's path, not in a support
 	// tree, not embedded — so that nothing of them ran but what the engine itself
@@ -2886,6 +2925,7 @@ func (e *Engine) Diagnostics() Diagnostics {
 		FontsSubstituted: e.fontSubst,
 		FiguresDropped:   figuresDropped,
 		ExtraBrace:       extraBrace,
+		FontErrors:       slices.Clone(e.fontErrors),
 
 		PackagesWithoutSty: slices.Sorted(maps.Keys(e.pkgNoSty)),
 		ReadsOutsideTree:   e.readsOutside,
@@ -3174,6 +3214,9 @@ func (e *Engine) scanInt() int {
 				if m.kind == mPrim && m.name == "lastpenalty" {
 					return sign * e.lastPenalty()
 				}
+				if m.kind == mPrim && m.name == "hyphenchar" {
+					return sign * e.scanHyphenChar()
+				}
 				if m.kind == mPrim {
 					if v, ok := e.groupQuery(m.name); ok {
 						return sign * v
@@ -3449,6 +3492,8 @@ func (e *Engine) scanDimenValue(inf bool) (int, int) {
 				return e.getDimen(e.scanInt()), 0
 			case m.kind == mPrim && isFontCharDim(m.name):
 				return e.fontCharDim(m.name), 0
+			case m.kind == mPrim && m.name == "fontdimen":
+				return e.scanFontDimen(), 0
 			case m.kind == mPrim && m.name == "wd":
 				return e.boxDim('w'), 0
 			case m.kind == mPrim && m.name == "ht":
@@ -3847,6 +3892,8 @@ func (e *Engine) coerceInternalDimen() (int, bool) {
 				return e.boxDim('h'), true
 			case m.kind == mPrim && m.name == "dp":
 				return e.boxDim('d'), true
+			case m.kind == mPrim && m.name == "fontdimen":
+				return e.scanFontDimen(), true
 			case m.kind == mPrim && m.name == "hsize":
 				return e.hsize, true
 			case m.kind == mPrim && m.name == "textwidth":
