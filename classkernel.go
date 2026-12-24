@@ -769,7 +769,7 @@ const LaTeX2eClassKernel = `
    \count@=\escapechar
    \escapechar=92\relax
    \@ifundefined{\expandafter\@gobble\string#1}{%
-      \@latex@error{Command \string#1 undefined.\MessageBreak
+      \@latex@error{Command ` + "`" + `\string#1' undefined.\MessageBreak
          There is nothing here to make robust}\@eha
    }{%
       \@ifundefined{\expandafter\@gobble\string#1\space}{%
@@ -917,8 +917,13 @@ const LaTeX2eClassKernel = `
 \def\addcontentsline#1#2#3{\@tocadd{#1}{#2}{#3}}
 % \numberline{N} is how a class hands the entry's NUMBER inside its title text.
 % It expands to the number followed by a marker the recorder splits on, so the
-% number lands in its own box instead of running into the title.
+% number lands in its own box instead of running into the title. The recorder
+% cuts an \addcontentsline text at the first marker only; one that is typeset
+% (\section{A\protect\numberline{3}B}, in the heading and in its entry) is the
+% space LaTeX's number box, \hb@xt@\@tempdima (latex.ltx:12916), leaves after a
+% short number.
 \def\numberline#1{#1\gotex@numberlineend}
+\protected\def\gotex@numberlineend{\quad}
 % \addtocontents{ext}{text} puts \@writefile{ext}{text} in the .aux, written as
 % \protected@write writes it (latex.ltx:12889-12892, :6749-6758). The engine's own
 % contents, figure and table lists do not come from there, and both readings of the

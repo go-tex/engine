@@ -100,7 +100,7 @@ var tocAddLevels = map[string]int{
 // numberlineEnd is what \numberline{N} leaves after the number (classkernel.go),
 // so the recorder can tell the entry's number from its title. A class writes the
 // two as one argument: "\numberline{3}The Third Chapter".
-const numberlineEnd = `\gotex@numberlineend`
+const numberlineEnd = `\csname gotex@numberlineend\endcsname`
 
 // doAddContentsLine implements \addcontentsline{kind}{name}{text} for the names
 // in tocAddLevels. The number, when the class supplied one, arrives inside the
@@ -173,8 +173,8 @@ func (e *Engine) readTitleGroupBoth() (detok, plain string) {
 // titleToString is toksToString for a title that is retokenised later: an engine
 // internal (\gotex@vspace, which a robust command expanded to) is written
 // \csname…\endcsname, because the plain \name form re-reads as \gotex followed by
-// "@vspace" and is undefined. The numberline marker is the one internal left raw:
-// splitNumberline cuts on it.
+// "@vspace" and is undefined. That includes the numberline marker, which
+// splitNumberline cuts on in this form (numberlineEnd).
 //
 // ONLY the engine's own names: any other @ name (natbib's \NAT@ctype, \z@) is
 // written as toksToString writes it. A \csname there turns a replayed
@@ -185,7 +185,7 @@ func titleToString(ts []tok) string {
 	var b strings.Builder
 	for _, t := range ts {
 		switch {
-		case t.cs_ && strings.HasPrefix(t.cs, "gotex@") && `\`+t.cs != numberlineEnd:
+		case t.cs_ && strings.HasPrefix(t.cs, "gotex@"):
 			b.WriteString("\\csname " + t.cs + "\\endcsname ")
 		case t.cs_:
 			b.WriteString("\\" + t.cs)
