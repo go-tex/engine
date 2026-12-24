@@ -211,13 +211,6 @@ func (e *Engine) Pages() []*boxNode {
 // pagesPlain is the pagination of the whole main list: regions, the float placer, or
 // the single-column breaker.
 func (e *Engine) pagesPlain() []*boxNode {
-	// Only the float placer gives a \FloatBarrier a meaning; every other route sees the
-	// list as if the barrier had never been there (see stripBarriers).
-	if !(floatsEnabled() && e.mvlHasFloats() && !(len(e.colRegions) > 0 && e.hasTwoColumnRegion())) {
-		mvl, regs := e.mvl, e.colRegions
-		e.mvl, e.colRegions = stripBarriers(mvl, regs)
-		defer func() { e.mvl, e.colRegions = mvl, regs }()
-	}
 	// \onecolumn / \twocolumn split the document into page-aligned regions (both
 	// commands \clearpage first — verified against the reference), each paginated in
 	// its own column mode; see twocolumn.go.

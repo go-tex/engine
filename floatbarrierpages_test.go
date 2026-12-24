@@ -207,3 +207,28 @@ func TestFloatBarrierSectionOption(t *testing.T) {
 		})
 	}
 }
+
+// The page numbers (\pageref, the table of contents) come from the same list the pages are
+// cut from: a barrier with nothing to flush moves neither. The label and the heading sit
+// on page 3, as in pdflatex.
+func TestFloatBarrierKeepsPageNumbers(t *testing.T) {
+	body := wlines(1, 92, `\FloatBarrier`) + `\subsection*{S}\addcontentsline{toc}{subsection}{Tail}` +
+		`W93Z\label{x}\par\FloatBarrier` + "\n" + wlines(94, 95, `\FloatBarrier`) + `P=\pageref{x}.`
+	src := `\documentclass{article}\usepackage{placeins}\begin{document}` + "\n" + body + `\end{document}`
+	withTempDir(t, map[string]string{"placeins.sty": placeinsSty(false, false, false)}, func() {
+		e, err := compile([]byte(src), Options{Lenient: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var b strings.Builder
+		for _, p := range e.Pages() {
+			collectChars([]node{p}, &b)
+		}
+		if !strings.Contains(b.String(), "P=3.") {
+			t.Errorf("\\pageref of a label on page 3: %q", b.String()[max(0, b.Len()-40):])
+		}
+		if len(e.tocEntries) != 1 || e.pageOfIndex(e.tocEntries[0].marker) != 3 {
+			t.Errorf("TOC entries %+v, want one on page 3", e.tocEntries)
+		}
+	})
+}

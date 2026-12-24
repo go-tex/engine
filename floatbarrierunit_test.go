@@ -1,31 +1,37 @@
 package engine
 
-import "testing"
+import (
+	"reflect"
+	"testing"
+)
 
-// With no barrier in the list stripBarriers hands the SAME list and regions back: a copy
-// would cost an allocation per page-building call on every document without \FloatBarrier.
-func TestStripBarriersWithoutBarrierReturnsTheInputs(t *testing.T) {
-	list := []node{&floatNode{}, &floatNode{}}
-	regs := []colRegion{{at: 1}}
-	gl, gr := stripBarriers(list, regs)
-	if len(gl) != 2 || &gl[0] != &list[0] {
-		t.Error("the list was copied although it holds no barrier")
+// A landscape range takes the marks that sit after its first node, up to and including its
+// end, moved to its own coordinates; a mark at the head of the document is the first range's.
+func TestRebaseBarriersSplitsAtRangeBounds(t *testing.T) {
+	bars := []barrierAt{{at: 0}, {at: 2}, {at: 3}, {at: 5}}
+	ats := func(bs []barrierAt) (out []int) {
+		for _, b := range bs {
+			out = append(out, b.at)
+		}
+		return out
 	}
-	if len(gr) != 1 || &gr[0] != &regs[0] {
-		t.Error("the regions were copied although the list holds no barrier")
+	for _, c := range []struct {
+		from, to int
+		want     []int
+	}{{0, 2, []int{0, 2}}, {2, 5, []int{1, 3}}, {5, 7, nil}} {
+		if got := ats(rebaseBarriers(bars, c.from, c.to)); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("[%d, %d): marks at %v, want %v", c.from, c.to, got, c.want)
+		}
 	}
 }
 
-// And with one, it is removed and a region that sat after it moves back by one.
-func TestStripBarriersRemovesTheBarrierAndMovesRegions(t *testing.T) {
-	a, b := &floatNode{}, &floatNode{}
-	list := []node{a, floatBarrierNode{}, b}
-	gl, gr := stripBarriers(list, []colRegion{{at: 2}, {at: 0}})
-	if len(gl) != 2 || gl[0] != node(a) || gl[1] != node(b) {
-		t.Fatalf("stripped list = %v", gl)
-	}
-	if gr[0].at != 1 || gr[1].at != 0 {
-		t.Errorf("regions at %d, %d; want 1, 0", gr[0].at, gr[1].at)
+// A \FloatBarrier in a footnote sits on the footnote's own list, not the page's: it leaves
+// no mark indexing the main list.
+func TestBarrierInFootnoteLeavesNoMark(t *testing.T) {
+	e := &Engine{buildingFootnote: true}
+	e.markBarrier(barrierAt{})
+	if len(e.barriers) != 0 {
+		t.Errorf("marks = %v", e.barriers)
 	}
 }
 

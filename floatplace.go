@@ -103,58 +103,6 @@ type floatNode struct {
 
 func (*floatNode) isNode() {}
 
-// floatBarrierNode marks a \FloatBarrier (placeins) in the main vertical list. Only
-// pagesWithFloats gives it a meaning; pagesPlain strips it for every other route.
-//
-// The flags are placeins' package options, read when the barrier is met: below keeps a
-// bottom float from counting (\@fb@botlist empty), above drops the closing
-// \suppressfloats[t] (\@fb@topbarrier empty), and topOnly is that \suppressfloats[t] on
-// its own, which the [section] option runs after a heading.
-type floatBarrierNode struct{ below, above, topOnly bool }
-
-func (floatBarrierNode) isNode() {}
-
-// stripBarriers removes every floatBarrierNode from list and moves the column regions that
-// index it back accordingly. It returns the list and regions unchanged (no copy) when there
-// is no barrier. With nothing held back, placeins' \FloatBarrier is `\par` and
-// `\suppressfloats[t]` (placeins.sty:30-47): it leaves no node in the list, so the glue
-// that follows a line keeps the legal break it had. A kern in its place would have
-// removed that break (legalPageBreak accepts glue only after a box, kern-less).
-func stripBarriers(list []node, regs []colRegion) ([]node, []colRegion) {
-	first := -1
-	for i, n := range list {
-		if _, ok := n.(floatBarrierNode); ok {
-			first = i
-			break
-		}
-	}
-	if first < 0 {
-		return list, regs
-	}
-	out := make([]node, 0, len(list))
-	// removed[i] is how many barriers lie before index i.
-	removed := make([]int, len(list)+1)
-	for i, n := range list {
-		removed[i+1] = removed[i]
-		if _, ok := n.(floatBarrierNode); ok {
-			removed[i+1]++
-			continue
-		}
-		out = append(out, n)
-	}
-	var nr []colRegion
-	if len(regs) > 0 {
-		nr = make([]colRegion, len(regs))
-		for i, r := range regs {
-			if r.at >= 0 && r.at <= len(list) {
-				r.at -= removed[r.at]
-			}
-			nr[i] = r
-		}
-	}
-	return out, nr
-}
-
 // barrierAt is a \FloatBarrier met in the text stream: at is the text index it sits at and
 // seq how many floats were captured before it, the same two conventions anchoredFloat uses.
 type barrierAt struct {
@@ -432,16 +380,24 @@ func (e *Engine) pagesWithFloats() []*boxNode {
 	var floats []anchoredFloat
 	var barriers []barrierAt // \FloatBarrier, kept out of text so no break sees it
 	bi := 0                  // first barrier not yet consumed
-	for _, n := range e.mvl {
+	mi := 0                  // first e.barriers entry not yet moved to text coordinates
+	// takeBarriers converts the marks sitting before mvl index i.
+	takeBarriers := func(i int) {
+		for ; mi < len(e.barriers) && e.barriers[mi].at <= i; mi++ {
+			b := e.barriers[mi]
+			b.at, b.seq = len(text), len(floats)
+			barriers = append(barriers, b)
+		}
+	}
+	for i, n := range e.mvl {
+		takeBarriers(i)
 		if fn, ok := n.(*floatNode); ok {
 			floats = append(floats, anchoredFloat{f: fn, c: classifyFloat(fn.place), at: len(text), seq: len(floats)})
-		} else if fb, ok := n.(floatBarrierNode); ok {
-			barriers = append(barriers, barrierAt{at: len(text), seq: len(floats),
-				below: fb.below, above: fb.above, topOnly: fb.topOnly})
 		} else {
 			text = append(text, n)
 		}
 	}
+	takeBarriers(len(e.mvl))
 
 	flTrace("%d flottant(s) extraits du flux, %d nœud(s) de texte, %d \\FloatBarrier", len(floats), len(text), len(barriers))
 
