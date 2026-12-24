@@ -326,7 +326,7 @@ const LaTeX2eClassKernel = `
 \def\fontfamily#1{\@gobbleone@nil}
 \def\fontseries#1{\gotex@fontseries{#1}}
 \def\fontshape#1{\gotex@fontshape{#1}}
-\def\fontsize#1#2{\edef\f@size{#1}\def\gotex@pendingsize{\gotex@fontsizeat{#1}\gotex@notefontsize{#2}\gotex@setstrutbox\let\gotex@pendingsize\relax}}
+\def\fontsize#1#2{\gotex@setfsize{#1}\def\gotex@pendingsize{\gotex@fontsizeat{#1}\gotex@notefontsize{#2}\gotex@setstrutbox\let\gotex@pendingsize\relax}}
 \def\@gobbleone@nil{}
 \def\usefont#1#2#3#4{}
 % Line numbering (the lineno package, which several conference classes turn on
@@ -1209,6 +1209,16 @@ const LaTeX2eClassKernel = `
 \def\@nnil{\@nil}
 \def\remove@to@nnil#1\@nnil{}
 \def\@defaultunits{\afterassignment\remove@to@nnil}
+% \strip@pt is latex.ltx:10078-10084: the number of a dimension, "pt" dropped
+% (and ".0" with it). latex.ltx:11033-11034 \set@fontsize uses it to give \f@size
+% as a bare number whatever unit the class wrote (IEEEtran compsoc: 10bp), which
+% IEEEtran.cls:1043 then reads as \f@size pt. The P and T are catcode 12 as the
+% printed "pt" is; the numeric codes stand for the backquoted letters here.
+\begingroup
+  \catcode80=12 \catcode84=12 \lccode80=112 \lccode84=116
+  \lowercase{\def\x{\def\rem@pt##1.##2PT{##1\ifnum##2>\z@.##2\fi}}}
+\expandafter\endgroup\x
+\def\strip@pt{\expandafter\rem@pt\the}
 \def\@defaultunitsset#1#2#3{\@defaultunits#1\dimexpr#2#3\relax\relax\@nnil}
 \long\def\put(#1,#2)#3{%
   \@defaultunitsset\@tempdimc{#2}\unitlength

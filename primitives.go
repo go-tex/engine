@@ -441,7 +441,8 @@ func (e *Engine) doGlobal() {
 		e.doSettodim('h', true)
 	case "settodepth":
 		e.doSettodim('d', true)
-	case "hsize", "textwidth", "columnwidth", "linewidth", "vsize", "parindent", "baselineskip":
+	case "hsize", "textwidth", "columnwidth", "linewidth", "vsize", "parindent", "baselineskip",
+		"columnsep", "columnseprule":
 		// \global\hsize=… : the engine's own dimension parameters are scoped like
 		// registers now, so the global flag has to reach the assignment or the
 		// enclosing group would put the old value back.
@@ -748,6 +749,10 @@ func (e *Engine) engineDimenParam(t tok, global bool) (get func() int, set func(
 		return func() int { return e.lineskiplimit }, func(v int) {
 			e.setEngineDimen(saveLineskiplimit, &e.lineskiplimit, v, global)
 		}, true
+	case "columnsep":
+		return func() int { return e.columnsep }, func(v int) { e.setEngineDimen(saveColumnsep, &e.columnsep, v, global) }, true
+	case "columnseprule":
+		return func() int { return e.columnseprule }, func(v int) { e.setEngineDimen(saveColumnseprule, &e.columnseprule, v, global) }, true
 	case "prevdepth":
 		// NOT setEngineDimen, and that is the one thing not to take by analogy with
 		// the four above. tex.web §213:
@@ -804,6 +809,10 @@ const (
 	// \ifglobalcolors\global\fi). See setNamedColor. The item keys by name; oldi
 	// is the displaced value and oldd is 1 when the name had one.
 	saveColorName = 24
+	// \columnsep and \columnseprule are \newdimen's in LaTeX (latex.ltx), so an
+	// assignment inside a group is undone at its end.
+	saveColumnsep     = 25
+	saveColumnseprule = 26
 )
 
 // setEngineDimen assigns one of the engine's dimension parameters, recording the
@@ -2355,6 +2364,8 @@ func (e *Engine) loadMore() {
 	// \gotex@fontsizeat{size}: put the font at the size a class size table
 	// (size1x.clo) states for one of \tiny…\Huge, read against its \normalsize.
 	e.prim("gotex@fontsizeat", func(e *Engine) { e.doFontSizeAt() })
+	// \gotex@setfsize{size}: \f@size as latex.ltx's \set@fontsize leaves it.
+	e.prim("gotex@setfsize", func(e *Engine) { e.doSetFSize() })
 	// \gotex@classnormalsize{size}: the size the class states for \normalsize.
 	e.prim("gotex@classnormalsize", func(e *Engine) { e.doClassNormalsize() })
 	e.prim("includegraphics", func(e *Engine) { e.doIncludegraphics() })
@@ -2939,8 +2950,14 @@ func (e *Engine) loadStomach() {
 	e.prim("multicols", func(e *Engine) { e.doMulticols() })
 	e.registerLandscapePrims()
 	e.prim("endmulticols", func(e *Engine) {}) // consumed by doMulticols; defined for safety
-	e.prim("columnsep", func(e *Engine) { e.scanEquals(); e.columnsep = e.scanDimen() })
-	e.prim("columnseprule", func(e *Engine) { e.scanEquals(); e.columnseprule = e.scanDimen() })
+	e.prim("columnsep", func(e *Engine) {
+		e.scanEquals()
+		e.setEngineDimen(saveColumnsep, &e.columnsep, e.scanDimen(), false)
+	})
+	e.prim("columnseprule", func(e *Engine) {
+		e.scanEquals()
+		e.setEngineDimen(saveColumnseprule, &e.columnseprule, e.scanDimen(), false)
+	})
 	// \twocolumn[span] / \onecolumn switch the page column mode (twocolumn.go). Under the
 	// two-column opt-in they start a fresh region; otherwise they keep the historical
 	// no-op (gobble the optional [span] and do nothing), so the default corpus is untouched.
