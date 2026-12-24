@@ -187,7 +187,6 @@ func TestRobustValueInListsHeadsAndNameref(t *testing.T) {
 		`\def\my@x{MYX}\DeclareRobustCommand\pub{a \my@x b}` +
 		`\makeatother`
 	const title = `\ar{p}{q} \op[k]{z} \st* \pub`
-	const want = "<p|q>(k,z)Sd" // squashed prefix; the tail is checked apart
 	e := robustToc(t, `\documentclass{article}`+defs+`\pagestyle{myheadings}\begin{document}`+
 		`\markboth{`+title+`}{`+title+`}\section{Sec \label{s}}`+
 		`\begin{figure}\caption{`+title+`\label{f}}\end{figure}\clearpage\listoffigures `+
@@ -207,5 +206,4 @@ func TestRobustValueInListsHeadsAndNameref(t *testing.T) {
 			t.Errorf("figure bookmark %q", en.plainTitle)
 		}
 	}
-	_ = want
 }

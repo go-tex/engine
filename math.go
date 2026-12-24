@@ -280,6 +280,10 @@ func (e *Engine) makeMath(src string, display bool) mathNode {
 	if r == nil {
 		return mathNode{}
 	}
+	// \protect is \@typeset@protect, that is \relax, where a formula is typeset
+	// (latex.ltx:1355): a moving argument keeps it before a robust command
+	// (\protect\Hs<space>), and the maths layer has no use for it.
+	src = strings.ReplaceAll(src, "\\protect ", "")
 	size := e.mathSizes()
 	// \scriptspace (tex.web §247) is read at typesetting time, so a group-local
 	// \scriptspace=0pt applies to the formulas inside it. WithScriptSpace shares
@@ -698,6 +702,15 @@ func (e *Engine) expandMacroInMathSource(src, name string) (string, bool) {
 	}
 	if m.kind != mMacro {
 		return "", false
+	}
+	// A robust command is \protect\cs<space> and its body lives in \cs<space>. In a
+	// formula \protect is \@typeset@protect (empty), so \cs<space> runs: take that
+	// macro's definition here, where the arguments are still in the source string
+	// (they cannot be read from the token list the wrapper's body is).
+	if inner, ok := robustInnerName(m); ok {
+		if im := e.eq[inner]; im != nil && im.kind == mMacro {
+			m = im
+		}
 	}
 	if len(m.params) == 0 {
 		return replaceMathCS(src, name, e.flattenMathBody(e.toksToString(m.body))), true

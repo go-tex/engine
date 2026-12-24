@@ -3,6 +3,8 @@
 
 package engine
 
+import "strings"
+
 // expandMoving expands the tokens of a moving argument (a heading or caption
 // title on its way to the contents list and the bookmarks) the way LaTeX writes
 // one: with \protect set to \@unexpandable@protect (latex.ltx:1322, :1355-1366, as
@@ -54,4 +56,18 @@ func (e *Engine) expandUnderProtect(toks []tok, as string) []tok {
 		delete(e.eq, "protect")
 	}
 	return out
+}
+
+// robustInnerName reports whether m is the wrapper \DeclareRobustCommand leaves in
+// \cs, a parameterless macro whose whole body is \protect\cs<space>, and returns the
+// name of \cs<space>, where the real definition is.
+func robustInnerName(m *meaning) (string, bool) {
+	if m == nil || m.kind != mMacro || len(m.params) != 0 || len(m.body) != 2 {
+		return "", false
+	}
+	p, c := m.body[0], m.body[1]
+	if !p.cs_ || p.cs != "protect" || !c.cs_ || !strings.HasSuffix(c.cs, " ") {
+		return "", false
+	}
+	return c.cs, true
 }
