@@ -109,6 +109,39 @@ func TestStructureOddEntries(t *testing.T) {
 	})
 }
 
+// Each kind has its own name, the one a test failure prints.
+func TestStructureKindNames(t *testing.T) {
+	for kind, want := range map[StructureKind]string{
+		StructHeading: "heading",
+		StructCaption: "caption",
+		StructCite:    "cite",
+		0:             "unknown",
+	} {
+		if got := kind.String(); got != want {
+			t.Errorf("StructureKind(%d) = %q, want %q", kind, got, want)
+		}
+	}
+}
+
+// With no sink a contents list is queued as it stands: nothing to mute.
+func TestStructureContentsNotWrappedWithoutSink(t *testing.T) {
+	e := New()
+	e.pushContents(tocTokens{e: e, ts: []tok{csTok("relax")}})
+	got := e.lists[len(e.lists)-1]
+	if len(got) != 1 || got[0].cs != "relax" {
+		t.Errorf("queued %d tokens (%v), want the one given", len(got), got)
+	}
+}
+
+// A citation of no key is not an event.
+func TestStructureNoKeysNoEvent(t *testing.T) {
+	sink := &recordingSink{}
+	e := New()
+	e.structure, e.structureDirect = sink, true
+	e.emitCiteStructure(nil)
+	wantEvents(t, sink.got, nil)
+}
+
 // A contents list sets the stored titles again; that is not a second occurrence.
 func TestStructureContentsListsRaiseNothing(t *testing.T) {
 	cite := func(k string) StructureEvent { return StructureEvent{Kind: StructCite, Keys: []string{k}} }
