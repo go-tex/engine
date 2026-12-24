@@ -293,3 +293,32 @@ func TestFootnoteLowersTheGoalNotTheTotal(t *testing.T) {
 		t.Errorf("badness = %v, want 0 at the lowered goal", b)
 	}
 }
+
+// footinsGlue returns the register's own glue when it has a width, and the class
+// default (size10.clo:203, 9pt plus 4pt minus 2pt) when nobody set it.
+func TestFootinsGlueReadsTheRegisterOrTheDefault(t *testing.T) {
+	e := New()
+	if err := e.LoadLaTeX(); err != nil {
+		t.Fatal(err)
+	}
+	e.SetFont(spMock{})
+	m := e.eq["footins"]
+	if m == nil || m.kind != mCountRef {
+		t.Fatal("no \\footins register")
+	}
+	def := glueSpec{width: 9 * unity, stretch: 4 * unity, shrink: 2 * unity}
+	own := glueSpec{width: 7 * unity, stretch: 3 * unity, shrink: unity}
+	e.storeSkip(e.getCount(m.code), own)
+	if g := e.footinsGlue(); g != own {
+		t.Errorf("a set register: got %+v, want %+v", g, own)
+	}
+	// Width zero with a stretch is still "unset": the default stands.
+	e.storeSkip(e.getCount(m.code), glueSpec{stretch: 5 * unity, shrink: 5 * unity})
+	if g := e.footinsGlue(); g != def {
+		t.Errorf("a zero-width register: got %+v, want the default %+v", g, def)
+	}
+	e.storeSkip(e.getCount(m.code), glueSpec{})
+	if g := e.footinsGlue(); g != def {
+		t.Errorf("an empty register: got %+v, want the default %+v", g, def)
+	}
+}
