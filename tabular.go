@@ -994,6 +994,14 @@ func (e *Engine) readCmidTrim() (trimL, trimR bool) {
 // buildAlignedCell builds a cell's horizontal list and wraps it with \hfil glue
 // so it aligns left, centre or right when packed to the column width.
 func (e *Engine) buildAlignedCell(toks []tok, align byte, pwidth int) []node {
+	if align == 'p' {
+		// \@startpbox does \setlength\hsize{#1}\@arrayparboxrestore
+		// (latex.ltx:12290), whose \linewidth\hsize (11821) makes the column
+		// width the cell's measure, whatever surrounds the table.
+		saved, savedLine := e.hsize, e.lineWidth
+		defer func() { e.hsize, e.lineWidth = saved, savedLine }()
+		e.hsize, e.lineWidth = pwidth, pwidth
+	}
 	content := e.buildCellHList(trimSpaceToks(toks))
 	if align == 'p' { // paragraph column: line-break to the fixed width as a vbox
 		return []node{e.breakToVbox(content, pwidth)}
