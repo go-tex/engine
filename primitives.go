@@ -1999,7 +1999,7 @@ func (e *Engine) loadMore() {
 	e.prim("renewcommandx", func(e *Engine) { e.doNewcommandx(xpDeclare) })
 	e.prim("providecommandx", func(e *Engine) { e.doNewcommandx(xpProvide) })
 	e.prim("DeclareRobustCommandx", func(e *Engine) { e.doNewcommandx(xpDeclare) })
-	e.prim("renewcommand", func(e *Engine) { e.doNewcommand() })
+	e.prim("renewcommand", func(e *Engine) { e.doRenewcommand() })
 	e.prim("providecommand", func(e *Engine) { e.doProvidecommand() })
 	e.prim("newenvironment", func(e *Engine) { e.doNewenvironment() })
 	e.prim("renewenvironment", func(e *Engine) { e.doNewenvironment() })
@@ -2635,6 +2635,7 @@ func (e *Engine) loadMore() {
 	// [key=value] argument of a list environment and reconfigures the current list
 	// group; \@enumitemrec records an enumerate's final counter value for [resume].
 	e.prim("@enumitemopt", func(e *Engine) { e.doEnumitemOpt() })
+	e.prim("@enumitemset", func(e *Engine) { e.doEnumitemSet() })
 	e.prim("@enumitemrec", func(e *Engine) { e.recordEnumitemResume() })
 	e.loadStomach()
 }

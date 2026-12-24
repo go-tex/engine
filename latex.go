@@ -385,6 +385,29 @@ const MiniLaTeXKernel = `
 \def\@iteminterspace{\if@listfirst\@listfirstfalse\else
   \@tempskipa\itemsep\advance\@tempskipa\parsep
   \ifdim\@tempskipa>\z@\vskip\@tempskipa\fi\fi}
+% itemize and enumerate are \list{..}{..} in latex.ltx (\enumerate, \itemize after
+% l.14390), and \list (l.14223-14244) runs \@list<level> (latex.ltx's size10.clo:47-87, which sets
+% \topsep, \parsep and \itemsep for that depth) BEFORE \@trivlist, then sets
+% \parskip\parsep (l.14238). The depth is \@listdepth, shared by every kind of list:
+% an itemize inside an enumerate inside an itemize is level iii, not i.
+% \gotex@listlevel is the first half (the group the caller opened holds the
+% registers), \gotex@listend the \endlist decrement (l.14287-14289).
+\def\gotex@listlevel{\ifnum\@listdepth>5\relax\else\global\advance\@listdepth\@ne\fi
+  \ifcsname @list\romannumeral\the\@listdepth\endcsname
+    \csname @list\romannumeral\the\@listdepth\endcsname\fi}
+\def\gotex@listend{\global\advance\@listdepth\m@ne}
+% \gotex@widest: within a group, every counter conversion prints enumitem's widest
+% default (enumitem.sty l.584-588), for leftmargin=* (enumitem.go, labelStarToks).
+\def\gotex@wd@alph#1{m}\def\gotex@wd@Alph#1{M}\def\gotex@wd@roman#1{viii}\def\gotex@wd@Roman#1{VIII}
+\def\gotex@widest{\let\@alph\gotex@wd@alph\let\@Alph\gotex@wd@Alph\let\@roman\gotex@wd@roman
+  \let\romannumeral\gotex@wd@roman\let\@Roman\gotex@wd@Roman}
+% Between items, as \@item does it (latex.ltx l.14370-14374): the FIRST item takes
+% \addvspace{-\parskip} (the paragraph that follows brings the \parsep back, so
+% \topsep is not paid twice); the others \addvspace\itemsep, and the paragraph's own
+% \parskip (= \parsep) brings the rest. It is \addvspace, not \vskip: a glue already
+% there (a \vskip-5pt before the \item) is merged by maximum, not summed.
+\def\gotex@iteminterspace{\if@listfirst\@listfirstfalse\vskip-\parskip\else
+  \addvspace\itemsep\fi}
 % \@listitem{counter}{what \ref prints}{what the PAGE shows}: a numbered item.
 %
 % The third argument exists because the first two uses were ONE. It read
@@ -483,19 +506,57 @@ const MiniLaTeXKernel = `
 % ⛔ \if@noskipsec \leavevmode \fi FIRST, as \@trivlist opens (ltlists.dtx:596): a
 % run-in heading still pending is set as its own paragraph before the list begins,
 % else \begin{itemize} directly after \paragraph{…} loses the heading's text.
-\def\gotex@listtopspace{\if@noskipsec \leavevmode \fi \@topsepadd\topsep
+\def\gotex@listtopsp#1{\if@noskipsec \leavevmode \fi \@topsepadd\topsep
   \ifvmode\advance\@topsepadd\partopsep\else\par\fi
-  \addvspace\@topsepadd}
-\def\itemize{\gotex@listtopspace\begingroup\@listfirsttrue\advance\leftskip by24pt\advance\c@itemdepth by1\relax\ifcase\c@itemdepth\or\def\item{\par\@iteminterspace\@ifnextbracket{\@itemopt}{\@bulletitem\labelitemi}}\or\def\item{\par\@iteminterspace\@ifnextbracket{\@itemopt}{\@bulletitem\labelitemii}}\or\def\item{\par\@iteminterspace\@ifnextbracket{\@itemopt}{\@bulletitem\labelitemiii}}\else\def\item{\par\@iteminterspace\@ifnextbracket{\@itemopt}{\@bulletitem\labelitemiv}}\fi\@enumitemopt{itemize}}
-\def\enditemize{\par\endgroup\gotex@endparenv}
-\def\enumerate{\gotex@listtopspace\begingroup\@listfirsttrue\advance\leftskip by24pt\advance\c@enumdepth by1\relax\ifcase\c@enumdepth\or\c@enumi=0\relax\def\item{\par\@iteminterspace\@ifnextbracket{\@itemopt}{\@listitem{enumi}\labelenumi}}\or\c@enumii=0\relax\def\item{\par\@iteminterspace\@ifnextbracket{\@itemopt}{\@listitem{enumii}\labelenumii}}\or\c@enumiii=0\relax\def\item{\par\@iteminterspace\@ifnextbracket{\@itemopt}{\@listitem{enumiii}\labelenumiii}}\else\c@enumiv=0\relax\def\item{\par\@iteminterspace\@ifnextbracket{\@itemopt}{\@listitem{enumiv}\labelenumiv}}\fi\@enumitemopt{enumerate}}
-\def\endenumerate{\par\@enumitemrec\endgroup\gotex@endparenv}
+  \advance\@topsepadd#1\addvspace\@topsepadd\advance\@topsepadd-#1}
+\def\gotex@listtopspace{\gotex@listtopsp\z@}
+% ⭐ The opening space is \@topsep = \@topsepadd + the OUTER \parskip (latex.ltx
+% l.14262, \advance\@topsep \parskip, before \list sets \parskip to \parsep):
+% the first item then adds \addvspace{-\parskip} of the NEW \parskip (l.14370),
+% which only cancels the glue the item's paragraph opens with. Inside a list the
+% outer \parskip is the enclosing level's \parsep, so a nested list opens with
+% \topsep + that \parsep; at the top \parskip is 0 and nothing changes.
+% ⛔ \list-built environments (itemize, enumerate, description) pass \parskip
+% (\gotex@listtopsp\parskip), as \list does; \trivlist-built ones (center, theorem)
+% go through \gotex@listtopspace, which adds none. (latex.ltx:14262 does add the
+% outer \parskip in \trivlist too; what was measured, pdfTeX, is that a top-level
+% center opens topsep+partopsep whatever \parskip is, because the item's
+% \addvspace{-\parskip} cancels it. A center INSIDE an item still opens too close:
+% 19.93 here, 23.91 in pdflatex; open.) Adding it for center opened a
+% centred block 6pt too far under \parskip .5pc. (Not a cure for the lost Figure 1
+% caption of 2604.01487: that is a page-packing defect, the page box ignoring \maxdepth.)
+% ⛔ \@enumitemopt runs BETWEEN \gotex@listlevel and the body, as enumitem's keys run
+% in \list's second argument: its spacing keys set \topsep, \parsep, \itemsep before
+% \gotex@listtopsp reads them (setting them after meant undoing a space already laid,
+% which a preceding \addvspace made wrong: go-tex/engine#1060), and it hands the
+% body, as #1, the keys that need this level's counter and indent.
+\def\itemize{\def\gotex@listclose{\par\gotex@endparenv\gotex@listend}\gotex@listlevel\@enumitemopt{itemize}\gotex@itemize@body}
+\def\gotex@itemize@body#1{\gotex@listtopsp\parskip\@listfirsttrue\advance\leftskip by24pt\advance\c@itemdepth by1\relax\ifcase\c@itemdepth\or\def\item{\par\gotex@iteminterspace\@ifnextbracket{\@itemopt}{\@bulletitem\labelitemi}}\or\def\item{\par\gotex@iteminterspace\@ifnextbracket{\@itemopt}{\@bulletitem\labelitemii}}\or\def\item{\par\gotex@iteminterspace\@ifnextbracket{\@itemopt}{\@bulletitem\labelitemiii}}\else\def\item{\par\gotex@iteminterspace\@ifnextbracket{\@itemopt}{\@bulletitem\labelitemiv}}\fi\parskip\parsep#1}
+% ⛔ A class may redefine \itemize through \list and keep this \enditemize (ceurart
+% does): latex.ltx's \enditemize IS \endlist, which closes the group \list opened, and
+% this one closes the kernel's own. So the closing follows the OPENING: whichever opener
+% ran last (the kernel's \itemize, \enumerate, \description, or \list) left in its group
+% the macro \gotex@listclose that closes what it opened, and \end... runs that. It used
+% to compare \itemize with the kernel's copy, which any wrapper
+% (\renewcommand{\itemize}{\olditemize...}, \renewenvironment, \appto) breaks.
+% (Without it every such list leaked its group, \@itemdepth stayed raised, and the
+% second list printed the second-level bullet: 2508.00738, 2508.00749.)
+\def\gotex@listclose{\endlist}
+\def\enditemize{\gotex@listclose}
+\def\enumerate{\def\gotex@listclose{\par\@enumitemrec\gotex@endparenv\gotex@listend}\gotex@listlevel\@enumitemopt{enumerate}\gotex@enumerate@body}
+\def\gotex@enumerate@body#1{\gotex@listtopsp\parskip\@listfirsttrue\advance\leftskip by24pt\advance\c@enumdepth by1\relax\ifcase\c@enumdepth\or\c@enumi=0\relax\def\item{\par\gotex@iteminterspace\@ifnextbracket{\@itemopt}{\@listitem{enumi}\labelenumi}}\or\c@enumii=0\relax\def\item{\par\gotex@iteminterspace\@ifnextbracket{\@itemopt}{\@listitem{enumii}\labelenumii}}\or\c@enumiii=0\relax\def\item{\par\gotex@iteminterspace\@ifnextbracket{\@itemopt}{\@listitem{enumiii}\labelenumiii}}\else\c@enumiv=0\relax\def\item{\par\gotex@iteminterspace\@ifnextbracket{\@itemopt}{\@listitem{enumiv}\labelenumiv}}\fi\parskip\parsep#1}
+\def\endenumerate{\gotex@listclose}
 % description: each \item[term] sets the bold term in the left margin, with the
 % following text indented like the other list environments. \item here always
 % takes a [label]; the label may overflow the 24pt margin (not reflowed onto a
 % separate line as full LaTeX would) — acceptable for this kernel.
-\long\def\description{\gotex@listtopspace\begingroup\@listfirsttrue\advance\leftskip by24pt\def\item{\@descitem}\@enumitemopt{description}}
-\long\def\enddescription{\par\endgroup\gotex@endparenv}
+% It steps \@listdepth like the other two (latex.ltx's description is a \list), so a
+% list nested in it is one level deeper. Its own depth, \enitdp@description (the
+% name enumitem.sty gives it), is what \setlist[description,<n>] is looked up by.
+\newcount\enitdp@description
+\long\def\description{\gotex@listlevel\@enumitemopt{description}\gotex@description@body}
+\long\def\gotex@description@body#1{\gotex@listtopsp\parskip\begingroup\def\gotex@listclose{\par\endgroup\gotex@endparenv\gotex@listend}\advance\enitdp@description by1\relax\@listfirsttrue\advance\leftskip by24pt\def\item{\@descitem}\parskip\parsep#1}
+\long\def\enddescription{\gotex@listclose}
 \newcount\c@bibitem
 \def\thebibitem{\the\c@bibitem}
 \long\def\thebibliography#1{\par\bigskip\noindent\bf References\rm\par\smallskip\c@bibitem=0\begingroup\leftskip=24pt}
@@ -2225,9 +2286,11 @@ const MiniLaTeXKernel = `
 % beside that former gobbler so a later line of this format cannot shadow it again.
 \let\algnewcommand\newcommand
 \let\algrenewcommand\renewcommand
-\def\setlist{\@ifnextbracket\@setlistopt\@setlistarg}
-\def\@setlistopt[#1]#2{}
-\def\@setlistarg#1{}
+% enumitem's \setlist[<lists,levels>]{<options>}: stored by \@enumitemset and
+% read back by \@enumitemopt when a list opens (enumitem.go). \setlist* appends.
+\def\setlist{\@ifstar{\@setlistst*}{\@setlistst{}}}
+\def\@setlistst#1{\@ifnextbracket{\@setlistopt{#1}}{\@setlistopt{#1}[]}}
+\def\@setlistopt#1[#2]#3{\@enumitemset{#1}{#2}{#3}}
 \def\RequirePackage{\usepackage}
 \def\and{\quad}
 % CONFIGURATION commands that carry no content. Since #302 an undefined control
@@ -2627,14 +2690,29 @@ func (e *Engine) LoadLaTeX() error {
 // body). When a second bracket [default] is present, the FIRST of the nargs
 // parameters becomes optional: at call time #1 comes from a bracketed [..]
 // argument if one is supplied, otherwise from default (standard LaTeX semantics).
-func (e *Engine) doNewcommand() { e.doNewcommandMode(false) }
+func (e *Engine) doNewcommand() { e.doNewcommandMode(cmdNew) }
+
+// cmdMode says which of \newcommand, \renewcommand and \providecommand is read:
+// they share a grammar but differ on a braced name that carries a count.
+type cmdMode uint8
+
+const (
+	cmdNew cmdMode = iota
+	cmdRenew
+	cmdProvide
+)
+
+// doRenewcommand is \renewcommand: the grammar of \newcommand, except for a
+// braced name carrying an argument count (see scanKernelCmdName).
+func (e *Engine) doRenewcommand() { e.doNewcommandMode(cmdRenew) }
 
 // doProvidecommand implements \providecommand: it reads and consumes the same
 // grammar as \newcommand but only defines \name when it is not already defined,
 // so a fallback definition never clobbers a real one.
-func (e *Engine) doProvidecommand() { e.doNewcommandMode(true) }
+func (e *Engine) doProvidecommand() { e.doNewcommandMode(cmdProvide) }
 
-func (e *Engine) doNewcommandMode(provide bool) {
+func (e *Engine) doNewcommandMode(mode cmdMode) {
+	provide := mode == cmdProvide
 	// ltdefns.dtx: \newcommand and friends go through \@star@or@long, which sets
 	//
 	//	\@ifstar{\let\l@ngrel@x\relax …}{\let\l@ngrel@x\long …}
@@ -2644,7 +2722,7 @@ func (e *Engine) doNewcommandMode(provide bool) {
 	// short, the \par check of tex.web §392 fires on ordinary documents — measured,
 	// 10 of 12 real talks tripped it.
 	star := e.peekStar() // \newcommand* / \renewcommand* / \providecommand*: short form
-	name := e.scanCmdName()
+	name := e.scanKernelCmdName(mode)
 	nargs := e.scanOptBracketInt()
 	optDefault, optArg := e.scanOptBracketToks() // optional [default]: 1st arg optional
 	e.skipOptSpace()
@@ -2813,6 +2891,145 @@ func (e *Engine) scanCmdName() string {
 	}
 	e.back(t)
 	return ""
+}
+
+// braceLookAhead bounds how far scanKernelCmdName reads for a closing brace.
+const braceLookAhead = 64
+
+// scanKernelCmdName is the name reader of \newcommand, \renewcommand and
+// \providecommand, which follow latex.ltx rather than the looser readers of
+// \newcommandx and \NewDocumentCommand (those keep scanCmdName).
+//
+// latex.ltx:1241 is \new@command#1{\@testopt{\@newcommand#1}0}. The braces
+// delimit #1 and vanish on substitution, so \newcommand{\pnumber[1]}{B} reads as
+// \@testopt{\@newcommand\pnumber[1]}0{B}; \@testopt (\kernel@ifnextchar[) then
+// appends [0] when no [ follows, giving \@newcommand\pnumber[1][0]{B}: ONE
+// OPTIONAL argument with default 0 (pdfTeX 1.40.26: \pnumber{x} is <<0>>x,
+// \pnumber[x] is <<x>>). \renewcommand goes through \renew@command, which tests
+// \@ifundefined on the whole "\pnumber[1]" string, raises "Command … undefined"
+// and carries on with \new@command\pnumber and the [1] still in the input, which
+// \@testopt accepts: a plain one-argument macro. \providecommand goes through
+// \provide@command, which reaches \new@command\pnumber[1] the same way but with
+// no error: a plain one-argument macro too.
+//
+// Anything other than a single [n] after the name (\x[2][d]) is an error in
+// pdflatex too (\@xargdef takes the second [ as its body); report it and let the
+// tokens through, so what follows is mis-read as it is there.
+//
+// The look-ahead stops at \verb and \par and after braceLookAhead tokens: a brace
+// that never closes must not tokenise a later \verb argument. Then everything read
+// is handed back and the name stands alone.
+func (e *Engine) scanKernelCmdName(mode cmdMode) string {
+	e.skipOptSpace()
+	t, ok := e.getNext()
+	if !ok {
+		return ""
+	}
+	if !(t.cat == catBegin && !t.cs_) {
+		if t.cs_ {
+			return t.cs
+		}
+		e.back(t)
+		return ""
+	}
+	n, ok := e.getNext()
+	name := ""
+	if ok && n.cs_ {
+		name = n.cs
+	}
+	var rest []tok
+	closed := false
+	for depth := 0; len(rest) < braceLookAhead; {
+		c, ok := e.getNext()
+		if !ok {
+			break
+		}
+		if c.cs_ && (c.cs == "verb" || c.cs == "par") {
+			e.back(c)
+			break
+		}
+		if !c.cs_ && c.cat == catBegin {
+			depth++
+		} else if !c.cs_ && c.cat == catEnd {
+			if depth == 0 {
+				closed = true
+				break
+			}
+			depth--
+		}
+		rest = append(rest, c)
+	}
+	back := func(toks []tok) {
+		for i := len(toks) - 1; i >= 0; i-- {
+			e.back(toks[i])
+		}
+	}
+	if !closed {
+		back(rest)
+		return name
+	}
+	if len(rest) == 0 {
+		return name
+	}
+	spelled := "\\" + name
+	for _, c := range rest {
+		spelled += c.String()
+	}
+	switch mode {
+	case cmdRenew:
+		e.reportNewcommand("Command " + spelled + " undefined")
+		back(rest)
+		return name
+	case cmdProvide:
+		// \provide@command (latex.ltx:1342) tests \@ifundefined on the string
+		// "x[1]", which is never defined, and so goes on with \new@command\x[1]:
+		// the braces are gone, \@testopt sees the [ and adds no [0], so the count
+		// is a plain mandatory count. If \x itself exists, \@ifdefinable raises
+		// "Command \x already defined" and the definition is skipped.
+		if name != "" && e.eq[name] != nil {
+			e.reportNewcommand("Command \\" + name + " already defined")
+		}
+		back(rest)
+		return name
+	}
+	if !isBracketCount(rest) {
+		e.reportNewcommand("braced \\newcommand name " + spelled + " is not \\name[n]")
+		back(rest)
+		return name
+	}
+	e.skipOptSpace()
+	if c, ok := e.getNext(); ok {
+		next := c.is('[', catOther)
+		e.back(c)
+		if !next {
+			back([]tok{chTok('[', catOther), chTok('0', catOther), chTok(']', catOther)})
+		}
+	}
+	back(rest)
+	return name
+}
+
+// isBracketCount reports whether toks spell exactly [n], n one or more digits.
+func isBracketCount(toks []tok) bool {
+	if len(toks) < 3 || !toks[0].is('[', catOther) || !toks[len(toks)-1].is(']', catOther) {
+		return false
+	}
+	for _, c := range toks[1 : len(toks)-1] {
+		if c.cs_ || c.ch < '0' || c.ch > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+// reportNewcommand raises what pdflatex raises as a LaTeX error for a braced
+// \newcommand name: strict mode stops, lenient mode tallies it and carries on.
+func (e *Engine) reportNewcommand(msg string) {
+	if e.tolerant() {
+		e.recordSkippedLength("newcommand: " + msg)
+		return
+	}
+	e.fail(msg)
 }
 
 // scanOptBracketInt reads an optional [n] and returns n (0 if absent).

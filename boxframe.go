@@ -13,8 +13,9 @@ import "strings"
 // frame is monochrome (black), matching the rest of the engine's single-colour
 // output.
 //
-// \framebox's first optional argument forces the content-box width; the second
-// ([pos] = l/c/r, default c) aligns the content within that width using fil glue.
+// \framebox's first optional argument is the TOTAL width, frame included
+// (latex.ltx 14571-14606); the second ([pos] = l/c/r, default c) aligns the
+// content within it using fil glue.
 // A frameNode carries the packed inner hbox and the two thicknesses; its outer
 // dimensions add sep+rule on every side (2*(sep+rule) to the width, sep+rule to
 // the height and to the depth), so it packs and paints like any other box item.
@@ -92,7 +93,24 @@ func (e *Engine) doFramebox() frameNode {
 	list, _ := e.grabHboxList()
 	var inner *boxNode
 	if hasWidth {
-		inner = hpackSP(alignList(list, pos), packTo, width)
+		// \framebox[W] is W wide in TOTAL (latex.ltx 14571-14585): the content and
+		// its \fboxsep paddings are packed to W and \@frameb@x{\kern-\fboxrule}
+		// pulls the frame's two rules back over the box. The inner box here is
+		// what the frame surrounds, so it is W-2(sep+rule) wide. The rules sit
+		// over the outer \fboxrule of the padding, so an l or r aligned content
+		// starts (ends) \fboxrule further out than the inner box's edge.
+		fil := glueNode{spec: glueSpec{stretch: unity, stretchOrder: 1}}
+		pull := kernNode{width: -rule}
+		var items []node
+		switch pos {
+		case 'l':
+			items = append(append([]node{pull}, list...), fil)
+		case 'r':
+			items = append(append([]node{fil}, list...), pull)
+		default:
+			items = alignList(list, pos)
+		}
+		inner = hpackSP(items, packTo, width-2*(sep+rule))
 	} else {
 		inner = hpackSP(list, packNatural, 0)
 	}
