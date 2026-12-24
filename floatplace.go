@@ -476,6 +476,7 @@ func (e *Engine) pagesWithFloats() []*boxNode {
 		return stop
 	}
 
+	pendingSuppress := false // a flushing barrier's \suppressfloats[t], for the next page
 pageLoop:
 	for start < len(text) || len(deferred) > 0 || fi < len(floats) {
 		// A \FloatBarrier reached at the page start fires after the replay below, and the
@@ -604,7 +605,10 @@ pageLoop:
 			continue
 		}
 		var top, bottom []anchoredFloat
-		suppressTop := false // \suppressfloats[t] from a \FloatBarrier on this page
+		// \suppressfloats[t] from a \FloatBarrier on this page, or from one that flushed
+		// onto float pages just before it.
+		suppressTop := pendingSuppress
+		pendingSuppress = false
 		topH, topUsed, botH := 0, 0, 0
 		flTrace("***Start page %d: %d flottant(s) en attente", len(pages)+1, len(deferred))
 
@@ -786,6 +790,9 @@ pageLoop:
 				if flushDeferred() {
 					break pageLoop
 				}
+				// placeins.sty:47 runs \@fb@topbarrier once the floats are dumped, so on
+				// the page where the text resumes: carry it over.
+				pendingSuppress = !bar.above
 				continue pageLoop
 			}
 			if !bar.above {

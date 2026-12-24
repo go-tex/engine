@@ -142,6 +142,45 @@ func TestFloatBarrierDeferredFloatJoinsTheNextTextPage(t *testing.T) {
 	}
 }
 
+// A barrier that flushes onto float pages still runs placeins' \suppressfloats[t] once
+// they are shipped: a [t] float met in the text that follows must not take the top of the
+// page where that text resumes (tectonic: it goes to the next page). With the [above]
+// option there is no suppression and it does take that top.
+func TestFloatBarrierFlushStillClosesTheTopOfTheNextPage(t *testing.T) {
+	const fig = `\begin{figure}[t]\rule{1cm}{0.45\textheight}\caption{f}\end{figure}` + "\n"
+	src := `\documentclass{article}\usepackage{placeins}\begin{document}` + "\nx\\par\n" +
+		fig + fig + fig + `\FloatBarrier` + "\n" + wlines(1, 3, "") +
+		`\begin{table}[t]\rule{1cm}{40pt}\caption{TABMARK}\end{table}` + "\n" + wlines(4, 60, "") + `\end{document}`
+	for _, c := range []struct {
+		name  string
+		above bool
+		onTop bool // the table shares the page of W1Z
+	}{{"suppressed", false, false}, {"above", true, true}} {
+		t.Run(c.name, func(t *testing.T) {
+			withTempDir(t, map[string]string{"placeins.sty": placeinsSty(false, c.above, false)}, func() {
+				e, err := compile([]byte(src), Options{Lenient: true})
+				if err != nil {
+					t.Fatal(err)
+				}
+				text, table := 0, 0
+				for i, p := range e.Pages() {
+					var b strings.Builder
+					collectChars([]node{p}, &b)
+					if strings.Contains(b.String(), "W1Z") {
+						text = i + 1
+					}
+					if strings.Contains(b.String(), "TABMARK") {
+						table = i + 1
+					}
+				}
+				if text == 0 || table == 0 || (text == table) != c.onTop {
+					t.Errorf("text resumes on page %d, the table is on page %d, want same page: %v", text, table, c.onTop)
+				}
+			})
+		})
+	}
+}
+
 // The package options: [below] keeps the barrier from flushing bottom floats (pdflatex:
 // 1 page, 2 without the option), [above] keeps it from closing the top of the page to
 // new floats (1 page, 2 without the option).
