@@ -759,23 +759,30 @@ const LaTeX2eClassKernel = `
 % \MakeRobust\cs (latex.ltx 2020 and later): what \DeclareRobustCommand does to a
 % command that is already defined, without redefining it. The old meaning moves to
 % \cs<space> and \cs becomes \protect\cs<space>. A command that already has a
-% \cs<space> is robust and is left alone.
+% \cs<space> is robust and is left alone. latex.ltx:1434-1462: an undefined \cs is
+% an error ("Command \cs undefined. There is nothing here to make robust") and
+% stays undefined, and the change is global (\global\let, \xdef), also in a group.
 \def\MakeRobust#1{%
-   \expandafter\ifx\csname\expandafter\@gobble\string#1 \endcsname\relax
-      \edef\reserved@a{\string#1}%
-      \def\reserved@b{#1}%
-      \edef\reserved@b{\expandafter\strip@prefix\meaning\reserved@b}%
-      \expandafter\let\csname\expandafter\@gobble\string#1 \endcsname#1%
-      \edef#1{%
-         \ifx\reserved@a\reserved@b
-            \noexpand\x@protect
-            \noexpand#1%
-         \fi
-         \noexpand\protect
-         \expandafter\noexpand\csname
-            \expandafter\@gobble\string#1 \endcsname
-      }%
-   \fi
+   \@ifundefined{\expandafter\@gobble\string#1}{%
+      \@latex@error{Command \string#1 undefined.\MessageBreak
+         There is nothing here to make robust}\@eha
+   }{%
+      \@ifundefined{\expandafter\@gobble\string#1\space}{%
+         \edef\reserved@a{\string#1}%
+         \def\reserved@b{#1}%
+         \edef\reserved@b{\expandafter\strip@prefix\meaning\reserved@b}%
+         \global\expandafter\let\csname\expandafter\@gobble\string#1 \endcsname#1%
+         \xdef#1{%
+            \ifx\reserved@a\reserved@b
+               \noexpand\x@protect
+               \noexpand#1%
+            \fi
+            \noexpand\protect
+            \expandafter\noexpand\csname
+               \expandafter\@gobble\string#1 \endcsname
+         }%
+      }{}%
+   }%
 }
 % \NeedsTeXFormat{fmt}[date] / \ProvidesFile/\ProvidesClass/\ProvidesPackage
 % {name}[date]: eat the required group then, only when a '[' actually follows,

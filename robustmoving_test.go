@@ -106,12 +106,46 @@ func TestRobustInFormulaInTitle(t *testing.T) {
 	}
 }
 
+// \MakeRobust (latex.ltx:1434-1462, pdfTeX 3.141592653-2.6-1.40.26, TeX Live 2025):
+// global even inside a group (probe: \newcommand\gg{x}\begingroup\MakeRobust\gg
+// \endgroup leaves \gg = macro:->\protect \gg<space>), an undefined command is an
+// error and stays undefined (probe: "! LaTeX Error: Command `\undefd' undefined.",
+// then \undefd is still \relax-undefined), and after \MakeRobust\' the bookmark
+// of \section{\'et\'e} is été (probe .out: \376\377\000\351\000t\000\351).
+func TestMakeRobustGlobalUndefinedAndAccent(t *testing.T) {
+	e := robustDoc(t, `\newcommand\mk{x}\begingroup\MakeRobust\mk\endgroup`, `\section{\mk}\tableofcontents`)
+	if got := tocTitles(e); len(got) != 1 || got[0] != `\mk ` {
+		t.Errorf("MakeRobust inside a group: contents text %q, want [\\mk ]", got)
+	}
+	e = robustDoc(t, `\MakeRobust\undefd`, `\ifx\undefd\relax U\else D\fi`)
+	if txt := mvlText(e.mvl); !strings.Contains(txt, "U") || strings.Contains(txt, "D") {
+		t.Errorf("\\undefd after \\MakeRobust: %q, want it still undefined", txt)
+	}
+	if got, _ := ckRunErr(t, `\MakeRobust\nosuchcmd`); !strings.Contains(got, "Command \\nosuchcmd undefined") {
+		t.Errorf("no error for \\MakeRobust of an undefined command: %q", got)
+	}
+	e = robustDoc(t, `\MakeRobust\'`, `\section{\'et\'e}\tableofcontents`)
+	if len(e.tocEntries) != 1 || e.tocEntries[0].plainTitle != "été" {
+		t.Errorf("bookmark after \\MakeRobust\\': %+v, want été", e.tocEntries)
+	}
+}
+
 // An argument given without braces: \one\name takes \name whole, as the argument
 // of the macro that precedes it, in the contents list and on the page.
 func TestRobustUnbracedArgument(t *testing.T) {
-	// \name is fragile, so it expands when the title is written and the robust
-	// \one finds N as its argument when the entry is read back (latex.ltx:
-	// \protect\one<space> is all that \one leaves behind at write time).
+	// Probed with pdfTeX 3.141592653-2.6-1.40.26 (TeX Live 2025/dev Debian, latex.ltx
+	// /usr/share/texlive/texmf-dist/tex/latex/base/latex.ltx), \documentclass{article},
+	// \tableofcontents\section{\one\name}, two runs:
+	//   both \DeclareRobustCommand (\name{N}, \one[1]{(#1)}): .toc "\numberline {1}\one \name ",
+	//     page text "1 (N)"  (so the answer is (N), not ()N: no \protect is written)
+	//   \newcommand\name{N}, robust \one: .toc "\numberline {1}\one N", page "1 (N)"
+	//   \newcommand\name{e}, \section{\'\name}: .toc "\'e", page "1 é"
+	// A robust \name read back as the argument of \one:
+	both := robustDoc(t, `\DeclareRobustCommand\name{N}\DeclareRobustCommand\one[1]{(#1)}`, `\tableofcontents\section{\one\name}`)
+	if txt := mvlText(both.mvl); !strings.Contains(txt, "1(N)") || strings.Contains(txt, "()N") {
+		t.Errorf("both robust: %q, pdflatex prints (N)", txt)
+	}
+	// \name is fragile here, so it expands when the title is written.
 	decl := `\newcommand\name{N}\DeclareRobustCommand\one[1]{(#1)}`
 	e := robustDoc(t, decl, `\tableofcontents\section{\one\name}`)
 	ref := robustDoc(t, `\newcommand\name{N}\newcommand\one[1]{(#1)}`, `\tableofcontents\section{\one\name}`)

@@ -317,7 +317,7 @@ func TestClassKernelNoOps(t *testing.T) {
 		`\MakeUppercase{abc}\MakeLowercase{ABC}\message{case}`,
 		`\addcontentsline{toc}{section}{Intro}\addtocontents{lof}{x}\message{toc}`,
 		`\addvspace{4pt}\addpenalty{5}\message{vspace}`,
-		`\MakeRobust\somecmd\@nomath\x\message{robust}`,
+		`\def\somecmd{}\MakeRobust\somecmd\@nomath\x\message{robust}`,
 		`\nobreakspace\null\message{struct}`,
 		`\@fontswitch{a}{b}\message{fontswitch}`,
 	}

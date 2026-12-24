@@ -30,7 +30,26 @@ func (e *Engine) expandMoving(toks []tok) []tok {
 		}
 		kept = append(kept, t)
 	}
-	return e.expandUnderProtect(kept, "@unexpandable@protect")
+	out := e.expandUnderProtect(kept, "@unexpandable@protect")
+	// What LaTeX writes for a robust command is the \cs<space> itself, with no
+	// \protect before it (pdfTeX 3.141592653-2.6-1.40.26, TeX Live 2025: the .aux
+	// of \section{\one\name} holds "\one  \name  ", and the .toc "\one \name ").
+	// The wrapper's \protect (\noexpand\protect\noexpand) is consumed by the
+	// \noexpand that follows it, which is why \one<space> then reads \name<space>
+	// as its argument when the entry is typeset. Drop the \protect the expansion
+	// of a wrapper leaves in front of its \cs<space>.
+	res := out[:0:0]
+	for i, t := range out {
+		if t.cs_ && t.cs == "protect" && i+1 < len(out) && out[i+1].cs_ {
+			next := out[i+1].cs
+			_, wrapper := robustInnerName(e.eq[next])
+			if (strings.HasSuffix(next, " ") && e.eq[next] != nil) || wrapper {
+				continue
+			}
+		}
+		res = append(res, t)
+	}
+	return res
 }
 
 // expandForBookmark expands the \protect\cs<space> a moving title still holds, as
@@ -62,10 +81,18 @@ func (e *Engine) expandUnderProtect(toks []tok, as string) []tok {
 // \cs, a parameterless macro whose whole body is \protect\cs<space>, and returns the
 // name of \cs<space>, where the real definition is.
 func robustInnerName(m *meaning) (string, bool) {
-	if m == nil || m.kind != mMacro || len(m.params) != 0 || len(m.body) != 2 {
+	if m == nil || m.kind != mMacro || len(m.params) != 0 {
 		return "", false
 	}
-	p, c := m.body[0], m.body[1]
+	body := m.body
+	// a control symbol (\' \\ ...) carries \x@protect\cs in front
+	if len(body) == 4 && body[0].cs_ && body[0].cs == "x@protect" && body[1].cs_ {
+		body = body[2:]
+	}
+	if len(body) != 2 {
+		return "", false
+	}
+	p, c := body[0], body[1]
 	if !p.cs_ || p.cs != "protect" || !c.cs_ || !strings.HasSuffix(c.cs, " ") {
 		return "", false
 	}

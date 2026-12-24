@@ -77,7 +77,9 @@ func TestRobustInSectionAndCaption(t *testing.T) {
 	for _, en := range e.tocEntries {
 		got = append(got, en.title)
 	}
-	want := []string{`A \protect \rb {x} b`, `C \protect \rb {y} d`}
+	// pdfTeX 3.141592653-2.6-1.40.26 (TeX Live 2025), \DeclareRobustCommand\rb[1],
+	// \section{A \rb{x} b}: the .toc line is \numberline {1}A \rb {x} b, no \protect.
+	want := []string{`A \rb {x} b`, `C \rb {y} d`}
 	if len(got) < 2 || got[0] != want[0] || got[1] != want[1] {
 		t.Errorf("entries %q, want %q", got, want)
 	}
@@ -163,8 +165,9 @@ func TestMakeRobust(t *testing.T) {
 	if len(e.tocEntries) != 2 {
 		t.Fatalf("%d entries, want 2", len(e.tocEntries))
 	}
-	if g := e.tocEntries[0].title; g != `A \protect \fr [k] b` {
-		t.Errorf("contents text %q, want a kept \\protect \\fr [k]", g)
+	// pdfTeX 3.141592653-2.6-1.40.26 (TeX Live 2025): .toc "A \fr [k] b" and "\fr ".
+	if g := e.tocEntries[0].title; g != `A \fr [k] b` {
+		t.Errorf("contents text %q, want a kept \\fr [k]", g)
 	}
 	for i, want := range []string{"A (k) b", "(d)"} {
 		if g := e.tocEntries[i].plainTitle; g != want {
