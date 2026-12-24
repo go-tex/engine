@@ -171,9 +171,12 @@ func (e *Engine) queueFootnoteText(mark string, text []tok) {
 // so a note inside one keeps the box width. The previous \hsize is back on every exit,
 // a panic from a strict error included.
 func (e *Engine) typesetFootnoteAtColumnWidth(mark string, text []tok) *boxNode {
-	saved := e.hsize
-	defer func() { e.hsize = saved }()
+	// \@footnotetext does \hsize\columnwidth then \@parboxrestore, whose
+	// \linewidth\hsize (latex.ltx:13187, 11821) drops any surrounding measure.
+	saved, savedLine := e.hsize, e.lineWidth
+	defer func() { e.hsize, e.lineWidth = saved, savedLine }()
 	e.hsize = e.columnWidthValue()
+	e.lineWidth = e.hsize
 	return e.typesetGroupToVbox(e.footnoteTextBody(mark, text))
 }
 
