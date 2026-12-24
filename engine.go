@@ -339,6 +339,7 @@ type Engine struct {
 	buildingFootnote bool
 	levels           []mouthLevel // the input levels below this one (see pushInputLevel)
 	noBase           bool         // when true, getNext does not fall through to the base string
+	lookaheadExpands bool         // expandList runs \@ifstar / \@ifnextchar (a robust command's own body, robust.go)
 	// boxLists is the stack of lists being built by buildBoxList, innermost last.
 	// Only \lastskip reads it: TeX's "current list" is the box's when one is open.
 	boxLists []*[]node
