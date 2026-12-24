@@ -234,7 +234,7 @@ const LaTeX2eClassLead = `
 % nameref.sty runs \NR@gettitle in \@sect, \@ssect, \@part, \@spart, \@chapter and
 % \@schapter (nameref.sty:150-211), so EVERY heading sets it, starred or not and
 % numbered or not; a heading that did not would leave the previous one's.
-\long\def\@gxname#1{\begingroup\def\label##1{}\def\@mkboth##1##2{}\xdef\@currentlabelname{#1}\endgroup}
+\long\def\@gxname#1{\begingroup\def\label##1{}\def\@mkboth##1##2{}\protected@xdef\@currentlabelname{#1}\endgroup}
 \long\def\@gxstar#1#2#3#4#5#6{\@gxname{#6}\@gxhead{\@tsstyle{#1}{#3}}{\@tstitle{#1}{#6}}{\@tsafter{#1}{#4}}}
 % A sectioning command sets the running MARK, which is how a head shows the
 % section it is on: \@sect runs \csname #1mark\endcsname{#7} (latex.ltx:12796 and

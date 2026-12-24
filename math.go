@@ -699,6 +699,15 @@ func (e *Engine) expandMacroInMathSource(src, name string) (string, bool) {
 	if m.kind != mMacro {
 		return "", false
 	}
+	// A robust command is \protect\cs<space> and its body lives in \cs<space>. In a
+	// formula \protect is \@typeset@protect (empty), so \cs<space> runs: take that
+	// macro's definition here, where the arguments are still in the source string
+	// (they cannot be read from the token list the wrapper's body is).
+	if inner, ok := robustInnerName(m); ok {
+		if im := e.eq[inner]; im != nil && im.kind == mMacro {
+			m = im
+		}
+	}
 	if len(m.params) == 0 {
 		return replaceMathCS(src, name, e.flattenMathBody(e.toksToString(m.body))), true
 	}
