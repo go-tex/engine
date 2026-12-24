@@ -297,8 +297,13 @@ type Engine struct {
 	keptNativeEnv map[string]bool
 
 	labelMarks map[string]int // \label → len(mvl) at declaration, this run
-	labelPages map[string]int // \label → page number, carried from the aux pass
-	err        error
+	// citeWarns: each undefined-citation warning of this run, by where in the main
+	// vertical list its \cite stood, so Diagnostics can say which page it landed on
+	// (see citeText). refUndefined is latex.ltx's \G@refundefined.
+	citeWarns    []citeWarn
+	refUndefined bool
+	labelPages   map[string]int // \label → page number, carried from the aux pass
+	err          error
 
 	// BibTeX bibliography (see bibtex.go): which keys were \cite'd/\nocite'd (and
 	// their first-citation order), whether \nocite{*} requested every entry, the
@@ -2907,7 +2912,7 @@ func (e *Engine) Diagnostics() Diagnostics {
 		OverfullLines:    e.badBox.overfull,
 		UnderfullLines:   e.badBox.underfull,
 		WorstOverfull:    e.badBox.worst,
-		Messages:         e.out.String(),
+		Messages:         e.resolveCiteWarnPages(e.out.String()),
 		Shows:            e.shows.String(),
 		RunawayArgs:      e.runawayArgs,
 		RunawayMacros:    e.runawayMacros,

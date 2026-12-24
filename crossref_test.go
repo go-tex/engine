@@ -130,7 +130,7 @@ func TestBibitemLabels(t *testing.T) {
 }
 
 // \cite brackets and comma-joins the numbers of the cited entries; an unknown key
-// resolves to "??".
+// resolves to a single bold "?" (latex.ltx \@citex), unlike \ref's "??".
 func TestCite(t *testing.T) {
 	e := New()
 	e.LoadLaTeX()
@@ -139,8 +139,8 @@ func TestCite(t *testing.T) {
 	if _, err := e.Run(`\noindent\cite{a} \cite{a,b} \cite{x}`); err != nil {
 		t.Fatal(err)
 	}
-	if got := mvlText(e.mvl); got != "[1][1,2][??]" { // spaces are glue, not chars
-		t.Errorf("cites typeset %q, want %q", got, "[1][1,2][??]")
+	if got := mvlText(e.mvl); got != "[1][1,2][?]" { // spaces are glue, not chars
+		t.Errorf("cites typeset %q, want %q", got, "[1][1,2][?]")
 	}
 }
 
