@@ -42,8 +42,11 @@ func (e *Engine) expandMoving(toks []tok) []tok {
 	// entry of \section{\one\name} is typeset.
 	res := out[:0:0]
 	for i := 0; i < len(out); i++ {
-		if out[i].cs_ && out[i].cs == "protect" && i+1 < len(out) {
-			i++
+		if out[i].cs_ && out[i].cs == "protect" {
+			// At the end of the text there is no token to keep.
+			if i++; i == len(out) {
+				break
+			}
 		}
 		res = append(res, out[i])
 	}

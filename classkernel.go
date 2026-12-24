@@ -786,7 +786,7 @@ const LaTeX2eClassKernel = `
             \expandafter\noexpand\csname
                \expandafter\@gobble\string#1 \endcsname
          }%
-      }{}%
+      }{\@latex@info{Command ` + "`" + `\string#1' is already robust}}%
    }%
    \escapechar=\count@
 }

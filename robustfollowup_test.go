@@ -25,6 +25,7 @@ func TestExplicitProtectInToc(t *testing.T) {
 		{`C\protect\rob D`, `C\rob D`},
 		{`K\protect\relax L \protect\textbf{M}`, `K\relax L \textbf {M}`},
 		{`T\protect\protect\fragile U`, `T\protect FRAGU`},
+		{`V\protect`, `V`},
 	} {
 		e := robustDoc(t, decl, `\tableofcontents\section{`+c.title+`}`)
 		got := tocTitles(e)
@@ -48,6 +49,17 @@ func TestMakeRobustEscapechar(t *testing.T) {
 			`\edef\after{\the\escapechar}\escapechar=92\relax\message{[\after|\meaning\esc|\expandafter\meaning\csname esc \endcsname]}\makeatother`)
 		if w := "[" + want + `|macro:->\protect \esc |\long macro:->ESC]`; !strings.Contains(got, w) {
 			t.Errorf("\\escapechar=%s: %q, want %q", esc, got, w)
+		}
+	}
+}
+
+// Making an already robust command robust again only leaves an info in the log
+// (latex.ltx:1458).
+func TestMakeRobustAlreadyRobust(t *testing.T) {
+	got := robustMsg(t, `\DeclareRobustCommand\rob{ROB}\makeatletter\MakeRobust\rob\message{[\meaning\rob]}\makeatother`)
+	for _, w := range []string{"LaTeX Info: Command `\\rob' is already robust", `[macro:->\protect \rob ]`} {
+		if !strings.Contains(got, w) {
+			t.Errorf("%q, want %q", got, w)
 		}
 	}
 }
