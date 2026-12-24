@@ -17,6 +17,14 @@ import "strings"
 // the literal "\end{verbatim}" and sets each line on its own, left-aligned.
 func (e *Engine) doVerbatim() {
 	const end = `\end{verbatim}`
+	// Inside a body an environment collected up front (multicols, minipage) the
+	// text and its \end{verbatim} are pending tokens, not source: reading on would
+	// take the document that follows, and closing \begin's group here would leave
+	// the pending \end to close the one around it. The body is set as ordinary
+	// text: its catcodes are already fixed (go-tex/engine#1084).
+	if pendingHoldsEndOf(e.lists, "verbatim") {
+		return
+	}
 	startOff := e.bpos
 	rest := string(e.base[e.bpos:])
 	idx := strings.Index(rest, end)
@@ -52,6 +60,29 @@ func (e *Engine) doVerbatim() {
 		line++
 	}
 	e.mvlAppendGap()
+}
+
+// pendingHoldsEndOf reports whether the pending token lists carry \end{name}.
+func pendingHoldsEndOf(lists [][]tok, name string) bool {
+	for _, l := range lists {
+		for i, t := range l {
+			if !t.cs_ || t.cs != "end" {
+				continue
+			}
+			rest := l[i+1:]
+			if len(rest) < len(name)+2 {
+				continue
+			}
+			got := ""
+			for _, r := range rest[1 : len(name)+1] {
+				got += string(r.ch)
+			}
+			if rest[0].cat == catBegin && got == name && rest[len(name)+1].cat == catEnd {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // doVerb implements \verb<c>…<c>: the delimiter is the first character after the
