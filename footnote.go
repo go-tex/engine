@@ -37,13 +37,19 @@ func (footnoteNode) isNode() {}
 // in the register. A zero reading means nobody set it — the register is allocated
 // by the class kernel and was never given a value — so the 10pt default stands in
 // rather than being taken for a document that wants no space at all.
-func (e *Engine) footinsSkip() int {
+func (e *Engine) footinsSkip() int { return e.footinsGlue().width }
+
+// footinsGlue is the whole of \skip\footins: width, stretch and shrink. tex.web §1009
+// ("Create a page insertion node") charges all three on the first insert of a page:
+// the width off page_goal, the stretch (by its order) into page_so_far[2+order], the
+// shrink into page_shrink. Width alone, as footinsSkip gives, is a third of it.
+func (e *Engine) footinsGlue() glueSpec {
 	if m := e.eq["footins"]; m != nil && m.kind == mCountRef {
-		if w := e.getSkip(e.getCount(m.code)).width; w > 0 {
-			return w
+		if g := e.getSkip(e.getCount(m.code)); g.width > 0 {
+			return g
 		}
 	}
-	return 9 * unity // size10.clo:203
+	return glueSpec{width: 9 * unity, stretch: 4 * unity, shrink: 2 * unity} // size10.clo:203
 }
 
 // setFootinsSkip stores v in \skip\footins, through the \footins count the way a

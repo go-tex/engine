@@ -72,12 +72,25 @@ type pageSoFar struct {
 	cut int
 }
 
-// addNote is "Create a page insertion node" and the insert case of tex.web:19636-19655:
-// the first note of a page also pays \skip\footins; every note lowers the goal by its
-// height and depth. page_total and page_depth are left alone.
-func (p *pageSoFar) addNote(fn footnoteNode, first bool, footinsSkip int) {
+// addNote is "Create a page insertion node" (tex.web §1009) and the insert case of
+// §1008: the first note of a page pays \skip\footins in full — its width off
+// page_goal, its stretch into page_so_far[2+stretch_order], its shrink into
+// page_shrink (§1009: page_goal:=page_goal-h-width(q); page_so_far[2+stretch_order(q)]
+// += stretch(q); page_shrink += shrink(q)); every note lowers the goal by its height
+// and depth. page_total and page_depth are left alone.
+//
+// §1009 also reports "Infinite glue shrinkage inserted from \skip" for a shrink of
+// non-normal order; the engine's glueSpec carries no shrink order, so the shrink is
+// taken as finite, which is what TeX does after the error.
+func (p *pageSoFar) addNote(fn footnoteNode, first bool, footins glueSpec) {
 	if first {
-		p.cut += footinsSkip
+		p.cut += footins.width
+		o := footins.stretchOrder
+		if o < 0 || o >= len(p.stretch) {
+			o = 0
+		}
+		p.stretch[o] += footins.stretch
+		p.shrink += footins.shrink
 	}
 	p.cut += fn.body.height + fn.body.depth
 }
@@ -480,14 +493,15 @@ func (e *Engine) findPageBreak(list []node, start int) int {
 			}
 		}
 		// ⛔ A NOTE LOWERS THE GOAL; IT IS NOT PAGE_TOTAL. tex.web:19638 and
-		// 19652-19655: "Create a page insertion node" does
+		// 19652-19655 (§1009, §1008): "Create a page insertion node" does
 		// page_goal:=page_goal-h-width(skip n), and each later insert does
 		// page_goal:=page_goal-h, with h the note's height (plus depth, an ins node
 		// holds the vpacked box). page_total and page_depth do not move, so a note
-		// neither reaches the page's depth nor can shrink-stretch the page's glue.
-		// Charging the note to the total, as this did, gave the same badness but
-		// printed g=550.0 where TeX prints g=531.45999 on a page with one note
-		// (\tracingpages), and handed a note's depth to the page_depth rule.
+		// does not reach the page's depth. But the FIRST note of a page also adds the
+		// stretch and shrink of \skip\footins to the page's glue (§1009), so it DOES
+		// change how far the page can stretch or shrink: pdflatex, skip 9pt plus 4pt
+		// minus 2pt, prints "t=106.0 plus 8.0 g=550.0" before the note and
+		// "t=118.0 plus 13.0 minus 2.0 g=531.45999" after it.
 		//
 		// \skip\footins is what the FIRST note of a page costs beyond its own height,
 		// charged once (a flat 16pt per note reserved room nobody used: measured
@@ -495,7 +509,7 @@ func (e *Engine) findPageBreak(list []node, start int) int {
 		// above the bottom of the text block, and the body gave up 88.9pt against
 		// the reference's 35.9).
 		if fn, isFn := list[i].(footnoteNode); isFn {
-			page.addNote(fn, !sawFootnote, e.footinsSkip())
+			page.addNote(fn, !sawFootnote, e.footinsGlue())
 			sawFootnote = true
 			continue
 		}

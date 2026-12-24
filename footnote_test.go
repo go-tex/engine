@@ -266,14 +266,23 @@ func TestFootnoteLowersTheGoalNotTheTotal(t *testing.T) {
 	}
 	var p pageSoFar
 	p.total, p.depth = 100*unity, 3*unity
-	p.addNote(note(10, 2), true, 7*unity)
+	skip := glueSpec{width: 7 * unity, stretch: 4 * unity, shrink: 2 * unity}
+	p.stretch[0], p.shrink = 8*unity, unity
+	p.addNote(note(10, 2), true, skip)
 	if p.total != 100*unity || p.depth != 3*unity {
 		t.Errorf("total/depth = %d/%d, want unchanged 100/3 pt", p.total, p.depth)
+	}
+	// tex.web §1009: the first note adds the skip's stretch and shrink too.
+	if p.stretch[0] != 12*unity || p.shrink != 3*unity {
+		t.Errorf("stretch/shrink = %d/%d, want 12/3 pt", p.stretch[0], p.shrink)
 	}
 	if got, want := p.goalFor(550*unity), (550-7-12)*unity; got != want {
 		t.Errorf("goal after one note = %d, want %d (vsize - skip - height - depth)", got, want)
 	}
-	p.addNote(note(10, 0), false, 7*unity)
+	p.addNote(note(10, 0), false, skip)
+	if p.stretch[0] != 12*unity || p.shrink != 3*unity {
+		t.Errorf("a later note changed the glue: %d/%d", p.stretch[0], p.shrink)
+	}
 	if got, want := p.goalFor(550*unity), (550-7-12-10)*unity; got != want {
 		t.Errorf("goal after two notes = %d, want %d (the skip is paid once)", got, want)
 	}
