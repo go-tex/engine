@@ -470,7 +470,7 @@ type outline struct{ evs []engine.StructureEvent }
 func (o *outline) Structure(ev engine.StructureEvent) { o.evs = append(o.evs, ev) }
 
 var o outline
-_, err := engine.CompileToPDF(src, engine.Options{Structure: &o})
+_, err := engine.CompileToPDF(src, engine.Options{Structure: &o}, io.Discard)
 ```
 
 Three kinds of event arrive, in document order:
@@ -496,6 +496,8 @@ events happen; it is plain TeX, where only citations are defined. A nil sink
 costs nothing: the hooks allocate 0 bytes (`BenchmarkStructureHooks/nil`). Not
 yet emitted: a `\section*` the class does not list (`amsart` lists them),
 a `\cite` inside maths, listings captions, paragraphs, lists, maths, labels.
+`\nofiles` is not defined by the engine; natbib raises a citation from the branch
+that writes it to the `.aux` file, so it would silence those events if it were.
 
 ## Compiling a document you did not write
 

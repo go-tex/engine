@@ -4,8 +4,10 @@
 package engine
 
 import (
+	"bytes"
 	"io"
 	"reflect"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -49,12 +51,12 @@ func TestStructureShortClassEntry(t *testing.T) {
 					t.Errorf("%d groups: the split did not refuse a short entry", groups)
 				}
 			}()
-			number, title, ok := e.splitClassNumber("section", b.ts)
+			number, title, lead, ok := e.splitClassNumber("section", b.ts)
 			switch {
-			case groups < 3 && (ok || number != nil || title != nil):
-				t.Errorf("%d groups: split into %v, %v", groups, number, title)
-			case groups == 3 && (!ok || e.toksToString(number) != "2" || e.toksToString(title) != "x"):
-				t.Errorf("3 groups: got %v, %v, %v", number, title, ok)
+			case groups < 3 && (ok || number != nil || title != nil || lead != ""):
+				t.Errorf("%d groups: split into %v, %v, %q", groups, number, title, lead)
+			case groups == 3 && (!ok || e.toksToString(number) != "2" || e.toksToString(title) != "x" || lead != "S 2. "):
+				t.Errorf("3 groups: got %v, %v, %q, %v", number, title, lead, ok)
 			}
 		}()
 	}
@@ -114,6 +116,71 @@ func TestStructureHandWrittenPartSpace(t *testing.T) {
 \addcontentsline{toc}{part}{Front\hspace{1em}Matter}
 \end{document}
 `), []StructureEvent{{Kind: StructHeading, Level: -1, Text: "Front Matter"}})
+}
+
+var outlineTitle = regexp.MustCompile(`/Title *[(<][^\r\n]*`)
+
+// The bookmark keeps the number hyperref keeps: \HyPsd@tocsection writes
+// "<name> <number>. <title>" for an amsart entry, and \@part's \hspace{1em}
+// becomes a space after \thepart. The structure event holds the title alone.
+func TestStructureClassNumberInBookmark(t *testing.T) {
+	const amsart = `\documentclass{amsart}\begin{document}\part{P title}\section{Intro}\subsection{Sub}\section*{Thanks}\end{document}`
+	var pdf bytes.Buffer
+	if _, err := CompileToPDF([]byte(amsart), Options{}, &pdf); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"(1. Intro)", "(1.1. Sub)", "(Thanks)"} {
+		if !strings.Contains(pdf.String(), "/Title "+want) {
+			t.Errorf("no bookmark %s; outline %q", want, outlineTitle.FindAllString(pdf.String(), -1))
+		}
+	}
+	// A \part (level -1) is not in the PDF outline, which starts at level 1, so
+	// its bookmark string is checked on the recorded entry.
+	for src, want := range map[string]string{
+		amsart: "Part 1. P title",
+		`\documentclass{article}\begin{document}\part{P title}\end{document}`: "I P title",
+	} {
+		e := robustToc(t, src)
+		if len(e.tocEntries) == 0 {
+			t.Fatalf("%s: no entry", src)
+		}
+		if got := e.tocEntries[0].bookmarkTitle(); got != want {
+			t.Errorf("%s: bookmark %q, want %q", src, got, want)
+		}
+	}
+}
+
+// hyperref's threshold for \hskip and \kern is 1ex (4.3pt at 10pt), while any
+// positive \hspace is a space. A kern takes no stretch or shrink, so "plus" and
+// "minus" after it are text.
+func TestPlainTitleSpaceThreshold(t *testing.T) {
+	for title, want := range map[string]string{
+		`a\hskip 2pt b\kern 4pt c`:          "abc",
+		`a\hskip 5pt b\kern 1ex c`:          "a bc",
+		`a\hskip 1.1ex b\kern 1.1ex c`:      "a b c",
+		`a\hskip 1em b\kern .1in c`:         "a b c",
+		`a\hskip 1mm b\kern 2mm c`:          "ab c",
+		`a\hskip 300000sp b\kern 9mu c`:     "a b c",
+		`a\hskip -8pt b\hspace{1pt}c`:       "ab c",
+		`a\hskip\myskip b\kern\mydim c`:     "a b c",
+		`a\hskip .5\mydim b\kern 2\mydim c`: "ab c",
+		`a\hskip\parindent b`:               "a b",
+		`a\hspace{\fill}b`:                  "ab",
+		`a\hskip 99999999999999999999pt b`:  "a b",
+		`Q\enspace plus ultra`:              "Q plus ultra",
+		`Q\kern.5em plus ultra`:             "Q plus ultra",
+		`Q\hskip 5pt plus -\mydim b`:        "Q b",
+		`Q\kern 1pt minus ultra`:            "Qminus ultra",
+		`Q$\mkern 3mu$ plus ultra`:          "Q plus ultra",
+	} {
+		got := structureEventsOf(t, `\documentclass{article}
+\newdimen\mydim \mydim=5pt \newskip\myskip \myskip=6pt plus 1pt
+\begin{document}
+\section{`+title+`}
+\end{document}
+`)
+		wantEvents(t, got, []StructureEvent{{Kind: StructHeading, Level: 1, Number: "1", Text: want}})
+	}
 }
 
 // The glue and dimension that follow a skip or a kern are not text.

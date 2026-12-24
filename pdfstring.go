@@ -4,6 +4,7 @@
 package engine
 
 import (
+	"strconv"
 	"strings"
 	"unicode"
 )
@@ -109,15 +110,33 @@ func (e *Engine) appendPlain(b *strings.Builder, toks []tok, depth int) {
 				i += adv
 			}
 		// The glue or dimension after a skip or kern is not text (\quad is
-		// \hskip1em\relax): as hyperref, keep a space where one shows.
-		case t.cs == "hskip" || t.cs == "mskip":
-			end, visible := skipGlue(toks, i+1)
-			if visible {
+		// \hskip1em\relax). hyperref keeps a space for an \hskip or \kern above 1ex
+		// and removes a smaller one (\HyPsd@AfterSkipRemove,
+		// \HyPsd@AfterDimenRemove in hyperref.dtx). A kern takes a plain dimension,
+		// so a "plus" or "minus" after it is text (TeX §1061).
+		case t.cs == "hskip":
+			end, width := e.skipGlue(toks, i+1)
+			if width > e.exHeightSP() {
 				b.WriteByte(' ')
 			}
 			i = end - 1
-		case t.cs == "vskip" || t.cs == "kern" || t.cs == "mkern":
-			end, _ := skipGlue(toks, i+1)
+		case t.cs == "kern":
+			end, width := e.skipDimen(toks, i+1)
+			if width > e.exHeightSP() {
+				b.WriteByte(' ')
+			}
+			i = end - 1
+		case t.cs == "mkern":
+			end, _ := e.skipDimen(toks, i+1)
+			i = end - 1
+		case t.cs == "mskip":
+			end, width := e.skipGlue(toks, i+1)
+			if width > 0 {
+				b.WriteByte(' ')
+			}
+			i = end - 1
+		case t.cs == "vskip":
+			end, _ := e.skipGlue(toks, i+1)
 			i = end - 1
 		// \vspace is a macro over the primitive, kept as gotex@vspace (latex.go).
 		case t.cs == "hspace" || t.cs == "vspace" || t.cs == "gotex@vspace":
@@ -127,7 +146,8 @@ func (e *Engine) appendPlain(b *strings.Builder, toks []tok, depth int) {
 			}
 			end := skipOneGroup(toks, j)
 			if t.cs == "hspace" && end > j {
-				if _, visible := skipGlue(toks[j+1:end-1], 0); visible {
+				// \HyPsd@hspacetest: any positive length is a space.
+				if _, width := e.skipGlue(toks[j+1:end-1], 0); width > 0 {
 					b.WriteByte(' ')
 				}
 			}
@@ -156,29 +176,46 @@ func (e *Engine) appendPlain(b *strings.Builder, toks []tok, depth int) {
 
 // skipGlue steps over the <glue> or <dimen> at toks[j:] (tex.web §461 scan_glue,
 // §448 scan_dimen): a register, or a signed number and its unit, then optional
-// plus and minus parts. visible is false for a zero or negative amount.
-func skipGlue(toks []tok, j int) (end int, visible bool) {
-	j, visible = skipDimen(toks, j)
+// plus and minus parts. width is the natural width in scaled points.
+func (e *Engine) skipGlue(toks []tok, j int) (end, width int) {
+	j, width = e.skipDimen(toks, j)
 	for _, word := range []string{"plus", "minus"} {
-		if k, ok := matchWord(toks, j, word); ok {
-			j, _ = skipDimen(toks, k)
+		// The keyword counts only with an amount after it: the engine's \enspace
+		// is \hskip.5em, and "plus ultra" behind it is text (LaTeX's is a \kern).
+		if k, ok := matchWord(toks, j, word); ok && startsDimen(toks, k) {
+			j, _ = e.skipDimen(toks, k)
 		}
 	}
-	return j, visible
+	return j, width
 }
 
-// skipDimen steps over one dimension.
-func skipDimen(toks []tok, j int) (int, bool) {
-	negative, nonzero := false, false
+// startsDimen reports whether toks[j:] can open a dimension: a sign, a digit, a
+// decimal mark or a register, after optional spaces.
+func startsDimen(toks []tok, j int) bool {
+	for j < len(toks) && !toks[j].cs_ && toks[j].cat == catSpace {
+		j++
+	}
+	return j < len(toks) && (toks[j].cs_ || strings.ContainsRune("+-0123456789.,", toks[j].ch))
+}
+
+// skipDimen steps over one dimension and returns its value in scaled points.
+func (e *Engine) skipDimen(toks []tok, j int) (end, width int) {
+	sign := 1.0
 	for ; j < len(toks) && !toks[j].cs_ && (toks[j].cat == catSpace || toks[j].ch == '+' || toks[j].ch == '-'); j++ {
-		negative = negative != (toks[j].ch == '-')
+		if toks[j].ch == '-' {
+			sign = -sign
+		}
 	}
 	if j < len(toks) && toks[j].cs_ {
-		return j + 1, !negative // a register, or \fill
+		return j + 1, clampDimen(sign * float64(e.registerWidth(toks[j].cs)))
 	}
+	var digits strings.Builder
 	for ; j < len(toks) && !toks[j].cs_ && strings.ContainsRune("0123456789.,", toks[j].ch); j++ {
-		nonzero = nonzero || (toks[j].ch >= '1' && toks[j].ch <= '9')
+		digits.WriteRune(toks[j].ch)
 	}
+	// An empty or malformed factor parses as zero.
+	factor, _ := strconv.ParseFloat(strings.ReplaceAll(digits.String(), ",", "."), 64)
+	factor *= sign
 	if k, ok := matchWord(toks, j, "true"); ok {
 		j = k
 	}
@@ -187,13 +224,60 @@ func skipDimen(toks []tok, j int) (int, bool) {
 			if k < len(toks) && !toks[k].cs_ && toks[k].cat == catSpace {
 				k++ // the optional space that ends a unit
 			}
-			return k, nonzero && !negative
+			return k, clampDimen(factor * e.unitSP(unit))
 		}
 	}
 	if j < len(toks) && toks[j].cs_ {
-		j++ // a factor of a register: .5\parindent
+		// A factor of a register: .5\parindent.
+		return j + 1, clampDimen(factor * float64(e.registerWidth(toks[j].cs)))
 	}
-	return j, nonzero && !negative
+	return j, 0
+}
+
+// unitSP is one unit of measure in scaled points; an infinite unit has no natural
+// width.
+func (e *Engine) unitSP(unit string) float64 {
+	size := 10.0
+	if e.curFont != nil {
+		size = e.curFont.sizePt()
+	}
+	switch unit {
+	case "pt":
+		return float64(unity)
+	case "sp":
+		return 1
+	case "em":
+		return size * float64(unity)
+	case "mu":
+		return size * float64(unity) / 18
+	case "ex":
+		return float64(e.exHeightSP())
+	}
+	if r, ok := unitRatio[unit]; ok {
+		return float64(unity) * float64(r[0]) / float64(r[1])
+	}
+	return 0
+}
+
+// registerWidth is the natural width of a dimen or skip register. Any other
+// control sequence (\parindent and the like) is taken as wide, so that it still
+// separates the words around it.
+func (e *Engine) registerWidth(name string) int {
+	if m := e.eq[name]; m != nil {
+		switch m.kind {
+		case mDimenRef:
+			return e.getDimen(m.code)
+		case mSkipRef:
+			return e.getSkip(m.code).width
+		}
+	}
+	return maxDimenSP
+}
+
+// clampDimen keeps a computed dimension within \maxdimen, which an int of any
+// width holds.
+func clampDimen(v float64) int {
+	return int(max(-maxDimenSP, min(maxDimenSP, v)))
 }
 
 // matchWord matches a TeX keyword after optional spaces, in either case.

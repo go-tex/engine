@@ -45,9 +45,15 @@ type tocEntry struct {
 	// \numberline (amsart, \part). The list sets it as part of title; the
 	// structure export reads it here.
 	classNumber string
-	marker      int
-	page        int
+	// bookmarkLead is that number as hyperref writes it ahead of the title in a
+	// bookmark ("1. ", "Appendix A. ", "I "). plainTitle stays the title alone.
+	bookmarkLead string
+	marker       int
+	page         int
 }
+
+// bookmarkTitle is the string the PDF outline shows for the entry.
+func (te tocEntry) bookmarkTitle() string { return trimSpaces(te.bookmarkLead + te.plainTitle) }
 
 // doTOCEntry implements \@tocentry{kind}{level}{number}{title}: it appends a
 // tocEntry recording where in the main vertical list the sectioning/caption
@@ -120,9 +126,9 @@ func (e *Engine) doAddContentsLine() {
 	if kind != "toc" || !ok {
 		return
 	}
-	classNumber := ""
-	if num, rest, ok := e.splitClassNumber(name, toks); ok {
-		classNumber, plain = e.plainTitle(num), e.plainTitle(rest)
+	classNumber, bookmarkLead := "", ""
+	if num, rest, lead, ok := e.splitClassNumber(name, toks); ok {
+		classNumber, bookmarkLead, plain = e.plainTitle(num), lead, e.plainTitle(rest)
 	}
 	number, title := splitNumberline(text)
 	// A numbered section already reached the table by its own route (\@gxnum), so a
@@ -140,13 +146,14 @@ func (e *Engine) doAddContentsLine() {
 	// Take it off by the number the detokenized text yielded.
 	plainTitle := trimSpaces(strings.TrimPrefix(trimSpaces(plain), number))
 	e.tocEntries = append(e.tocEntries, tocEntry{
-		kind:        "toc",
-		level:       level,
-		number:      number,
-		title:       title,
-		plainTitle:  plainTitle,
-		classNumber: classNumber,
-		marker:      len(e.mvl),
+		kind:         "toc",
+		level:        level,
+		number:       number,
+		title:        title,
+		plainTitle:   plainTitle,
+		classNumber:  classNumber,
+		bookmarkLead: bookmarkLead,
+		marker:       len(e.mvl),
 	})
 	e.emitTOCStructure(e.tocEntries[len(e.tocEntries)-1])
 }
@@ -162,7 +169,12 @@ var amsartTOCCommands = map[string]bool{
 // splitClassNumber separates the number from the title in an entry a class wrote
 // without \numberline: amsart's \toc<name>{Name}{number}{title}, and the
 // \thepart\hspace{1em}title of \@part (classes.dtx).
-func (e *Engine) splitClassNumber(name string, toks []tok) (number, title []tok, ok bool) {
+//
+// lead is what hyperref's bookmark puts in front of that title: for amsart,
+// \HyPsd@tocsection (hyperref.dtx) is
+// `\if @#2@\else\if @#1@\else#1 \fi#2. \fi #3`; for a part, \HyPsd@hspacetest
+// turns the positive \hspace into \space.
+func (e *Engine) splitClassNumber(name string, toks []tok) (number, title []tok, lead string, ok bool) {
 	for i, t := range toks {
 		switch {
 		case !t.cs_:
@@ -173,22 +185,28 @@ func (e *Engine) splitClassNumber(name string, toks []tok) (number, title []tok,
 			for k := range args {
 				end := skipOneGroup(toks, j)
 				if end == j {
-					return nil, nil, false
+					return nil, nil, "", false
 				}
 				args[k], j = toks[j+1:end-1], end
 			}
-			return args[1], args[2], true
+			if num := e.plainTitle(args[1]); num != "" {
+				lead = num + ". "
+				if word := e.plainTitle(args[0]); word != "" {
+					lead = word + " " + lead
+				}
+			}
+			return args[1], args[2], lead, true
 		case t.cs == "hspace" && name == "part":
 			end := skipOneGroup(toks, i+1)
 			// Only the part's own number: a hand-written \hspace is spacing.
 			thepart := e.toksToString(e.expandList([]tok{{cs_: true, cs: "thepart"}}))
 			if e.plainTitle(toks[:i]) != thepart || e.toksToString(toks[i+1:end]) != "{1em}" {
-				return nil, nil, false
+				return nil, nil, "", false
 			}
-			return toks[:i], toks[end:], true
+			return toks[:i], toks[end:], thepart + " ", true
 		}
 	}
-	return nil, nil, false
+	return nil, nil, "", false
 }
 
 // plainTitle is the bookmark rendering of a title's tokens.
