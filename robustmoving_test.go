@@ -165,3 +165,37 @@ func TestRobustUnbracedArgument(t *testing.T) {
 		t.Errorf("accent lost: %q", txt)
 	}
 }
+
+// TestRobustInnerNameShape pins every clause of the wrapper recogniser: only a
+// parameterless macro whose whole body is \protect\cs<space> (optionally behind
+// \x@protect\cs for a control symbol) is a robust wrapper.
+func TestRobustInnerNameShape(t *testing.T) {
+	cs := csTok
+	letter := tok{ch: 'x', cat: 11}
+	mac := func(body ...tok) *meaning { return &meaning{kind: mMacro, body: body} }
+	cases := []struct {
+		name string
+		m    *meaning
+		want string
+		ok   bool
+	}{
+		{"wrapper", mac(cs("protect"), cs("foo ")), "foo ", true},
+		{"control symbol wrapper", mac(cs("x@protect"), cs("'"), cs("protect"), cs("' ")), "' ", true},
+		{"nil", nil, "", false},
+		{"primitive", &meaning{kind: mPrim, body: []tok{cs("protect"), cs("foo ")}}, "", false},
+		{"with parameters", &meaning{kind: mMacro, params: []tok{letter}, body: []tok{cs("protect"), cs("foo ")}}, "", false},
+		{"one token", mac(cs("protect")), "", false},
+		{"three tokens", mac(cs("protect"), cs("foo "), cs("bar ")), "", false},
+		{"first not a cs", mac(letter, cs("foo ")), "", false},
+		{"first not protect", mac(cs("relax"), cs("foo ")), "", false},
+		{"second not a cs", mac(cs("protect"), letter), "", false},
+		{"second without space", mac(cs("protect"), cs("foo")), "", false},
+		{"x@protect not followed by cs", mac(cs("x@protect"), letter, cs("protect"), cs("foo ")), "", false},
+	}
+	for _, c := range cases {
+		got, ok := robustInnerName(c.m)
+		if got != c.want || ok != c.ok {
+			t.Errorf("%s: robustInnerName = %q, %v; want %q, %v", c.name, got, ok, c.want, c.ok)
+		}
+	}
+}
