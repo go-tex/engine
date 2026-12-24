@@ -143,20 +143,35 @@ func TestFloatBarrierDeferredFloatJoinsTheNextTextPage(t *testing.T) {
 }
 
 // A barrier that flushes onto float pages still runs placeins' \suppressfloats[t] once
-// they are shipped: a [t] float met in the text that follows must not take the top of the
-// page where that text resumes (tectonic: it goes to the next page). With the [above]
-// option there is no suppression and it does take that top.
+// they are shipped (placeins.sty:47): a [t] float met after it must not take the top of
+// the page where the text resumes, whether text comes first or the float follows the
+// barrier directly. The pages are tectonic's. With the [above] option there is no
+// suppression and the float does take that top.
 func TestFloatBarrierFlushStillClosesTheTopOfTheNextPage(t *testing.T) {
 	const fig = `\begin{figure}[t]\rule{1cm}{0.45\textheight}\caption{f}\end{figure}` + "\n"
-	src := `\documentclass{article}\usepackage{placeins}\begin{document}` + "\nx\\par\n" +
-		fig + fig + fig + `\FloatBarrier` + "\n" + wlines(1, 3, "") +
-		`\begin{table}[t]\rule{1cm}{40pt}\caption{TABMARK}\end{table}` + "\n" + wlines(4, 60, "") + `\end{document}`
+	const tab = `\begin{table}[t]\rule{1cm}{40pt}\caption{TABMARK}\end{table}` + "\n"
+	const big = `\begin{table}[tp]\rule{1cm}{0.6\textheight}\caption{TABMARK}\end{table}` + "\n"
+	const bar = `\FloatBarrier` + "\n"
+	textFirst := bar + wlines(1, 3, "") + tab + wlines(4, 60, "")
+	floatFirst := bar + tab + wlines(1, 60, "")
 	for _, c := range []struct {
-		name  string
-		above bool
-		onTop bool // the table shares the page of W1Z
-	}{{"suppressed", false, false}, {"above", true, true}} {
+		name        string
+		above       bool
+		rest        string // what follows the three figures
+		text, table int    // the pages of W1Z and of the table
+	}{
+		{"textFirst", false, textFirst, 4, 5},
+		{"textFirstAbove", true, textFirst, 4, 4},
+		{"floatFirst", false, floatFirst, 4, 5},
+		{"floatFirstAbove", true, floatFirst, 4, 4},
+		// A float page candidate written after the barrier is not set ahead of the text.
+		{"floatFirstPage", false, bar + big + wlines(1, 5, ""), 4, 5},
+		// A second barrier right behind the float ships it before the text.
+		{"twoBarriers", false, bar + tab + bar + wlines(1, 5, ""), 5, 4},
+	} {
 		t.Run(c.name, func(t *testing.T) {
+			src := `\documentclass{article}\usepackage{placeins}\begin{document}` + "\nx\\par\n" +
+				fig + fig + fig + c.rest + `\end{document}`
 			withTempDir(t, map[string]string{"placeins.sty": placeinsSty(false, c.above, false)}, func() {
 				e, err := compile([]byte(src), Options{Lenient: true})
 				if err != nil {
@@ -166,15 +181,15 @@ func TestFloatBarrierFlushStillClosesTheTopOfTheNextPage(t *testing.T) {
 				for i, p := range e.Pages() {
 					var b strings.Builder
 					collectChars([]node{p}, &b)
-					if strings.Contains(b.String(), "W1Z") {
+					if text == 0 && strings.Contains(b.String(), "W1Z") {
 						text = i + 1
 					}
 					if strings.Contains(b.String(), "TABMARK") {
 						table = i + 1
 					}
 				}
-				if text == 0 || table == 0 || (text == table) != c.onTop {
-					t.Errorf("text resumes on page %d, the table is on page %d, want same page: %v", text, table, c.onTop)
+				if text != c.text || table != c.table {
+					t.Errorf("W1Z on page %d and the table on page %d, want %d and %d", text, table, c.text, c.table)
 				}
 			})
 		})

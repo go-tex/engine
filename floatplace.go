@@ -480,6 +480,7 @@ func (e *Engine) pagesWithFloats() []*boxNode {
 	}
 
 	pendingSuppress := false // a flushing barrier's \suppressfloats[t], for the next page
+	flushedSeq := -1         // the floats written after that barrier start here
 pageLoop:
 	for start < len(text) || len(deferred) > 0 || fi < len(floats) {
 		// A \FloatBarrier reached at the page start fires after the replay below, and the
@@ -487,6 +488,12 @@ pageLoop:
 		absorbSeq := len(floats)
 		if bi < len(barriers) && barriers[bi].at <= start {
 			absorbSeq = barriers[bi].seq
+		} else if flushedSeq >= 0 && start < len(text) {
+			// Nor, after a flush, are the floats written after that barrier: \@startcolumn
+			// only replays what was waiting. They are met with the text (\@addtocurcol,
+			// below), under its \suppressfloats[t]. With no text left there is nothing to
+			// meet them in, and they are absorbed here.
+			absorbSeq = flushedSeq
 		}
 		// Absorb every float whose anchor has been reached into the deferred queue.
 		//
@@ -611,7 +618,13 @@ pageLoop:
 		// \suppressfloats[t] from a \FloatBarrier on this page, or from one that flushed
 		// onto float pages just before it.
 		suppressTop := pendingSuppress
-		pendingSuppress = false
+		// A second barrier at this page start has the floats written between the two
+		// absorbed above, so the replay must refuse them the top as well.
+		closedSeq := len(floats)
+		if suppressTop {
+			closedSeq = flushedSeq
+		}
+		pendingSuppress, flushedSeq = false, -1
 		topH, topUsed, botH := 0, 0, 0
 		flTrace("***Start page %d: %d flottant(s) en attente", len(pages)+1, len(deferred))
 
@@ -678,7 +691,7 @@ pageLoop:
 					spToStr(colroom), spToStr(req), colnum, af.f.kind)
 				return false
 			}
-			if af.c.allowTop && (topnum > 0 || af.c.urgent) {
+			if af.c.allowTop && (af.c.urgent || (topnum > 0 && af.seq < closedSeq)) {
 				sep := e.textFloatSep()
 				if len(top) > 0 {
 					sep = e.floatSep()
@@ -795,7 +808,7 @@ pageLoop:
 				}
 				// placeins.sty:47 runs \@fb@topbarrier once the floats are dumped, so on
 				// the page where the text resumes: carry it over.
-				pendingSuppress = !bar.above
+				pendingSuppress, flushedSeq = !bar.above, bar.seq
 				continue pageLoop
 			}
 			if !bar.above {
