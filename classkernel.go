@@ -762,7 +762,12 @@ const LaTeX2eClassKernel = `
 % \cs<space> is robust and is left alone. latex.ltx:1434-1462: an undefined \cs is
 % an error ("Command \cs undefined. There is nothing here to make robust") and
 % stays undefined, and the change is global (\global\let, \xdef), also in a group.
+% \escapechar is the backslash meanwhile and is then restored (latex.ltx:1435-1436,
+% :1460): \@gobble\string#1 takes the name only if \string writes one character
+% before it.
 \def\MakeRobust#1{%
+   \count@=\escapechar
+   \escapechar=92\relax
    \@ifundefined{\expandafter\@gobble\string#1}{%
       \@latex@error{Command \string#1 undefined.\MessageBreak
          There is nothing here to make robust}\@eha
@@ -783,6 +788,7 @@ const LaTeX2eClassKernel = `
          }%
       }{}%
    }%
+   \escapechar=\count@
 }
 % \NeedsTeXFormat{fmt}[date] / \ProvidesFile/\ProvidesClass/\ProvidesPackage
 % {name}[date]: eat the required group then, only when a '[' actually follows,
