@@ -34,7 +34,7 @@ func say(t *testing.T, body string) string {
 //	\the\textheight        550.0pt   550.0pt
 //	\the\baselineskip       12.0pt    12.0pt
 //	\the\parindent          15.0pt    15.0pt
-//	\the\fontdimen2\font     3.33pt    3.33pt
+//	\the\fontdimen2\font     3.33pt    3.33pt   (pdflatex: 3.33333pt, read from the TFM now)
 //	\the\fontdimen6\font     10.0pt    10.0pt
 func TestAFontsOwnQuantitiesAreReadable(t *testing.T) {
 	got := say(t, `\message{[A=\the\textheight]}`+
@@ -45,9 +45,9 @@ func TestAFontsOwnQuantitiesAreReadable(t *testing.T) {
 	if !strings.Contains(got, "[A=550.0pt]") {
 		t.Fatalf("the control register did not read back: %q", got)
 	}
-	for _, want := range []string{"[B=3.33pt]", "[C=10.0pt]"} {
+	for _, want := range []string{"[B=3.33333pt]", "[C=10.0pt]"} {
 		if !strings.Contains(got, want) {
-			t.Errorf("missing %s in %q — tectonic gives those values for the default face", want, got)
+			t.Errorf("missing %s in %q — pdflatex gives those values for the default face (rm 10: tfm_fontdimen_pdflatex.golden)", want, got)
 		}
 	}
 }

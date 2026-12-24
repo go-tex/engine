@@ -229,7 +229,7 @@ func TestNFSSAgainstPdflatex(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	lines := strings.Split(strings.TrimSuffix(string(data), "\n"), "\n")
+	lines := goldenLines(data)
 	if len(lines) != len(rows) {
 		t.Fatalf("golden has %d rows, the tables give %d", len(lines), len(rows))
 	}
@@ -292,7 +292,7 @@ func TestNFSSOracleCanFail(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	lines := strings.Split(strings.TrimSuffix(string(data), "\n"), "\n")
+	lines := goldenLines(data)
 	notFound := func(nfssEncoding, string, string, string, float64) (nfssFont, bool) { return nfssFont{}, false }
 	wrongSize := func(e nfssEncoding, f, s, h string, pt float64) (nfssFont, bool) {
 		r, ok := nfssSelect(e, f, s, h, pt)
@@ -364,14 +364,26 @@ func TestNFSSRefusesImproperAtSizes(t *testing.T) {
 		{0, false},
 		{-1, false},
 	} {
-		if _, ok := nfssSelect(nfssT1, "lmr", "m", "n", c.pt); ok != c.ok {
-			t.Errorf("size %v: selected %v, want %v", c.pt, ok, c.ok)
+		f, ok := nfssSelect(nfssT1, "lmr", "m", "n", c.pt)
+		if !ok {
+			// Only a negative size is covered by no range (see nfssSelect).
+			if c.pt >= 0 {
+				t.Errorf("size %v: not selected", c.pt)
+			}
+			continue
+		}
+		// c.ok: the size is proper and kept; else TeX loads 10pt after the error.
+		if proper := len(f.Errors) == 0; proper != c.ok {
+			t.Errorf("size %v: errors %v, want proper=%v", c.pt, f.Errors, c.ok)
+		}
+		if !c.ok && f.AtSp != 10*65536 {
+			t.Errorf("size %v: loaded at %d sp, want 10pt", c.pt, f.AtSp)
 		}
 	}
 }
 
 func TestNFSSRefusesUnrepresentableSizes(t *testing.T) {
-	for _, pt := range []float64{math.NaN(), math.Inf(1), math.Inf(-1), 0, -10, 1e9} {
+	for _, pt := range []float64{math.NaN(), math.Inf(1), math.Inf(-1), -10, 1e9} {
 		if f, ok := nfssSelect(nfssT1, "lmr", "m", "n", pt); ok {
 			t.Errorf("size %v selected %v", pt, f)
 		}

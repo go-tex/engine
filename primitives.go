@@ -1999,7 +1999,7 @@ func (e *Engine) loadMore() {
 	e.prim("renewcommandx", func(e *Engine) { e.doNewcommandx(xpDeclare) })
 	e.prim("providecommandx", func(e *Engine) { e.doNewcommandx(xpProvide) })
 	e.prim("DeclareRobustCommandx", func(e *Engine) { e.doNewcommandx(xpDeclare) })
-	e.prim("renewcommand", func(e *Engine) { e.doNewcommand() })
+	e.prim("renewcommand", func(e *Engine) { e.doRenewcommand() })
 	e.prim("providecommand", func(e *Engine) { e.doProvidecommand() })
 	e.prim("newenvironment", func(e *Engine) { e.doNewenvironment() })
 	e.prim("renewenvironment", func(e *Engine) { e.doNewenvironment() })
@@ -2637,6 +2637,7 @@ func (e *Engine) loadMore() {
 	// [key=value] argument of a list environment and reconfigures the current list
 	// group; \@enumitemrec records an enumerate's final counter value for [resume].
 	e.prim("@enumitemopt", func(e *Engine) { e.doEnumitemOpt() })
+	e.prim("@enumitemset", func(e *Engine) { e.doEnumitemSet() })
 	e.prim("@enumitemrec", func(e *Engine) { e.recordEnumitemResume() })
 	e.loadStomach()
 }
@@ -2877,17 +2878,45 @@ func (e *Engine) loadStomach() {
 	// appears at the START of the next line, and no corpus use has one. The pre-break
 	// list is kept as TEXT, which is what makes {}{}{} break WITHOUT the hyphen a
 	// Liang break carries.
+	e.prim("gotex@discretionaryend", func(e *Engine) {}) // see "discretionary"
 	e.prim("discretionary", func(e *Engine) {
 		pre := e.grabUndelimited()
 		e.grabUndelimited() // post-break: see above
 		nobreak := e.grabUndelimited()
 		var b strings.Builder
+		// A pre-break list of \char<number> (what \- is: latex.ltx:1777) names its
+		// character by a number that may itself be \hyphenchar\font or a conditional,
+		// so it is scanned as a number, not skipped as a control sequence.
+		if len(pre) > 0 && pre[0].cs_ && pre[0].cs == "char" {
+			// The rest of the list stays in the input after the number: a sentinel
+			// marks where the list ends, and what is left before it is the rest of
+			// the pre-break text (\discretionary{\char45 x}{}{} is "-x").
+			e.push(append(append([]tok(nil), pre[1:]...), csTok("gotex@discretionaryend")))
+			b.WriteRune(rune(e.scanInt()))
+			pre = nil
+			for {
+				t, ok := e.getNext()
+				if !ok || (t.cs_ && t.cs == "gotex@discretionaryend") {
+					break
+				}
+				if !t.cs_ {
+					b.WriteRune(t.ch)
+				}
+			}
+		}
 		for _, t := range pre {
 			if !t.cs_ {
 				b.WriteRune(t.ch)
 			}
 		}
-		e.place(discNode{penalty: e.hyphenPenalty(), pre: b.String()})
+		d := discNode{penalty: e.hyphenPenalty(), pre: b.String()}
+		if e.curFont != nil {
+			for _, r := range d.pre {
+				w, _, _ := e.curFont.charDimsSP(r)
+				d.preWidth += w
+			}
+		}
+		e.place(d)
 		if len(nobreak) > 0 {
 			e.push(nobreak) // typeset by the ordinary path, not rebuilt here
 		}
