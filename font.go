@@ -6,7 +6,6 @@ package engine
 import (
 	"math"
 	"strings"
-	"unicode"
 
 	"github.com/go-opentype/opentype"
 	"github.com/go-tex/tfm"
@@ -865,21 +864,30 @@ func (e *Engine) doClassNormalsize() {
 // command inside a \markboth or an \edef (LaTeX's are robust) would have its
 // size deleted by \remove@to@nnil. A size that is not a dimension is kept as
 // written, as before.
+//
+// The value is read by the engine's own <dimen> scanner (scanDimen, with "pt"
+// appended as \@defaultunits does), so it is tex.web §448-458 exactly: the
+// fraction is rounded to sp first (round_decimals), then a physical unit goes
+// through xn_over_d, and a size past \maxdimen is capped there.
 func (e *Engine) doSetFSize() {
 	raw := e.expandList(e.grabUndelimited())
 	body := raw
 	arg := trimSpaces(e.toksToString(raw))
-	if v, ok := parsePtArg(arg); ok {
-		// tex.web §458: a decimal in points is rounded (round_decimals), a physical
-		// unit's product is truncated (xn_over_d): 10bp is 657817sp, not 657818.
-		sp := math.Round(v * unity)
-		if physical := strings.IndexFunc(arg, unicode.IsLetter) >= 0 && !strings.HasSuffix(arg, "pt"); physical {
-			sp = math.Floor(v*unity + 1e-6)
-		}
-		s := strings.TrimSuffix(formatPt(int(sp)), "pt")
+	if _, ok := parsePtArg(arg); ok && startsLikeDimen(arg) {
+		toks := append(append([]tok(nil), raw...), stringToToks("pt")...)
+		sp := e.evalDimenTokens(toks)
+		s := strings.TrimSuffix(formatPt(sp), "pt")
 		body = stringToToks(strings.TrimSuffix(s, ".0"))
 	}
 	e.define("f@size", &meaning{kind: mMacro, body: body}, false)
+}
+
+// startsLikeDimen reports whether s begins as a TeX <dimen> does: an optional
+// sign, then a digit or a decimal point. It keeps "NaN" and "Inf", which
+// strconv reads as numbers, out of the size.
+func startsLikeDimen(s string) bool {
+	s = strings.TrimLeft(s, "+-")
+	return s != "" && (s[0] >= '0' && s[0] <= '9' || s[0] == '.' || s[0] == ',')
 }
 
 // scanPtArg reads one brace group, expands it and reads a point value from it.

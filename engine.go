@@ -3688,8 +3688,12 @@ func (e *Engine) scanDecimalSP() (int, int) {
 				if len(digs) < 17 { // TeX keeps at most 17 fraction digits
 					digs = append(digs, int(t.ch-'0'))
 				}
+			} else if n := int64(intPart)*10 + int64(t.ch-'0'); n <= maxDimenSP {
+				intPart = int(n)
 			} else {
-				intPart = intPart*10 + int(t.ch-'0')
+				// Saturate: TeX caps a dimension at \maxdimen (§460), and a long
+				// run of digits must not wrap the accumulator on the way there.
+				intPart = maxDimenSP
 			}
 			continue
 		}
@@ -3736,7 +3740,7 @@ func (e *Engine) applyUnit(intPart, f int) int {
 			return int((int64(intPart)*int64(v)*unity + int64(f)*int64(v)) / unity)
 		}
 		e.back(a)
-		return intPart*unity + f // a real cs that is not a dimen ⇒ bare number is pt
+		return ptDimen(intPart, f) // a real cs that is not a dimen ⇒ bare number is pt
 	}
 	b, ok := e.getXToken()
 	if !ok || b.cs_ {
@@ -3750,7 +3754,7 @@ func (e *Engine) applyUnit(intPart, f int) int {
 	switch {
 	case key == "pt":
 		e.skipOneOptSpace()
-		return intPart*unity + f
+		return ptDimen(intPart, f)
 	case key == "sp":
 		e.skipOneOptSpace()
 		return intPart // sp is already scaled; fraction is dropped
@@ -3809,13 +3813,29 @@ func (e *Engine) applyUnit(intPart, f int) int {
 		if r, isUnit := unitRatio[key]; isUnit {
 			e.skipOneOptSpace()
 			num, den := r[0], r[1]
-			q, rem := xnOverD(intPart, num, den)
-			f = (num*f + unity*rem) / den
-			return q*unity + f
+			// tex.web §458, in 64 bits so that no int is narrowed first: the
+			// whole part is capped at \maxdimen (a size past it is an error and
+			// \maxdimen in TeX), the fraction goes through the remainder.
+			xn := int64(intPart) * int64(num)
+			q, rem := xn/int64(den), xn%int64(den)
+			if q >= 16384 {
+				return maxDimenSP
+			}
+			f = (num*f + unity*int(rem)) / den
+			return int(q)*unity + f
 		}
 	}
 	e.back(b)
 	e.back(a)
+	return ptDimen(intPart, f)
+}
+
+// ptDimen is intPart.f points in sp, capped at \maxdimen as §460 does: a whole
+// part of 16384 or more is "Dimension too large".
+func ptDimen(intPart, f int) int {
+	if intPart >= 16384 {
+		return maxDimenSP
+	}
 	return intPart*unity + f
 }
 

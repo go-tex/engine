@@ -137,3 +137,51 @@ func TestColumnsepEveryAssignmentFormHonoursGlobal(t *testing.T) {
 		}
 	}
 }
+
+// \f@size for a fractional size in a physical unit, against REAL pdflatex.
+//
+// Oracle: pdfTeX 3.141592653-2.6-1.40.26 (TeX Live 2025/dev/Debian), run on
+// offload-ccdps-4 (2026-12-24) over a file of
+//
+//	\documentclass{article}\makeatletter
+//	\def\try#1{\fontsize{#1}{12}\typeout{FSIZE[#1]=\f@size}}
+//	\begin{document}\try{5.37bp}\try{0.29cm}…\end{document}
+//
+// whose log lines are the "want" column below, verbatim. tex.web §458 rounds the
+// decimal fraction to sp FIRST (round_decimals) and only then applies xn_over_d for
+// the physical unit; a float product floor(v·65536) is a different number for
+// 31 % of bp sizes, 68 % of mm, 98 % of cm and in (5.37bp is 5.39012, not 5.39014).
+// The last rows are out of range or not a plain number: TeX caps at \maxdimen
+// (16383.99998), reads "1e3" as 1 and leaves "e3" behind.
+func TestFontSizeFractionalPhysicalUnitsMatchPdflatex(t *testing.T) {
+	for _, c := range []struct{ size, want string }{
+		{"5.37bp", "5.39012"}, {"0.29cm", "8.2511"}, {"5.04pc", "60.47992"},
+		{"10bp", "10.03749"}, {"11.2bp", "11.24199"}, {"17bp", "17.06374"},
+		{"22.5bp", "22.58437"}, {"12pt", "12"}, {"12", "12"}, {"9.5", "9.5"},
+		{"7.3dd", "7.81107"}, {"6.1cc", "78.3247"}, {"7.77mm", "22.1078"},
+		{"0.5in", "36.135"}, {"3.14159cm", "89.38678"}, {"8.5mm", "24.18483"},
+		{"10.95", "10.95"}, {"14.4bp", "14.45398"}, {"20.74pc", "248.88007"},
+		{"100000sp", "1.52588"},
+		{"20000", "16383.99998"}, {"16383.99999", "16383.99998"},
+		{"20000pt", "16383.99998"}, {"99999999999999999999", "16383.99998"},
+		{"70000cm", "16383.99998"}, {"1e3", "1"},
+	} {
+		text := fsizeText(t, `\documentclass{article}\makeatletter\begin{document}`+
+			`\@setfontsize\normalsize{`+c.size+`}{12}[SZ=\f@size]\end{document}`)
+		if !strings.Contains(text, "SZ="+c.want+"]") {
+			t.Errorf("\\f@size for %s: pdflatex says %s; the page reads %q", c.size, c.want, firstN(text, 120))
+		}
+	}
+}
+
+// A size that is not a number is kept as written, and NaN / Inf (which strconv
+// reads as floats) are not sizes.
+func TestFontSizeNotANumberIsKept(t *testing.T) {
+	for _, s := range []string{"NaN", "Inf", "1e999"} {
+		text := fsizeText(t, `\documentclass{article}\makeatletter\begin{document}`+
+			`\@setfontsize\normalsize{`+s+`}{12}[SZ=\f@size]\end{document}`)
+		if strings.Contains(text, "SZ=0]") || strings.Contains(text, "SZ=140737") {
+			t.Errorf("%s became a size: %q", s, firstN(text, 120))
+		}
+	}
+}
