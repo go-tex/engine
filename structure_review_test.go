@@ -27,6 +27,39 @@ func wantEvents(t *testing.T, got, want []StructureEvent) {
 	}
 }
 
+// amsart's \toc<name>{Name}{number}{title} is split only when all three groups
+// are there; a shorter one is left as it is. Declared first: a compile test that
+// meets a short entry would otherwise take the run down before this one says why.
+func TestStructureShortClassEntry(t *testing.T) {
+	e := New()
+	group := func(b *tocTokens, s string) {
+		b.begin()
+		b.ts = append(b.ts, chTok(rune(s[0]), catLetter))
+		b.end()
+	}
+	for groups := 0; groups <= 3; groups++ {
+		b := &tocTokens{e: e}
+		b.cs("tocsection")
+		for _, s := range []string{"S", "2", "x"}[:groups] {
+			group(b, s)
+		}
+		func() {
+			defer func() {
+				if recover() != nil {
+					t.Errorf("%d groups: the split did not refuse a short entry", groups)
+				}
+			}()
+			number, title, ok := e.splitClassNumber("section", b.ts)
+			switch {
+			case groups < 3 && (ok || number != nil || title != nil):
+				t.Errorf("%d groups: split into %v, %v", groups, number, title)
+			case groups == 3 && (!ok || e.toksToString(number) != "2" || e.toksToString(title) != "x"):
+				t.Errorf("3 groups: got %v, %v, %v", number, title, ok)
+			}
+		}()
+	}
+}
+
 // natbib redefines every cite command (natbib.sty, \citep, \citet, \citenum,
 // \citeauthor, \nocite), so none reaches the engine's own primitives. All of them
 // write \citation to the .aux, as BibTeX requires (\NAT@sort@cites, \nocite).
