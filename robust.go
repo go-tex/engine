@@ -8,10 +8,10 @@ import "strings"
 // expandMoving expands the tokens of a moving argument (a heading or caption
 // title on its way to the contents list and the bookmarks) the way LaTeX writes
 // one: with \protect set to \@unexpandable@protect (latex.ltx:1322, :1355-1366, as
-// \protected@write does). A robust command is \protect\cs<space>, so it stays
-// \protect\cs<space> instead of expanding to its body; a fragile one without
-// \protect still expands. When the entry is typeset, \protect is empty again and
-// \cs<space> runs in its context.
+// \protected@write does). A robust command is \protect\cs<space>, so it does not
+// expand to its body here; a fragile one without \protect still expands. The
+// \protect itself is then dropped (below), so the entry holds \cs<space>, which
+// runs in its context when the entry is typeset.
 //
 // Without this a robust macro was expanded where it was written, and whatever its
 // body expands to leaked into the list: natbib's \cite left its \NAT@ctype and \z@
