@@ -742,12 +742,6 @@ pageLoop:
 		}
 		deferred = failed
 
-		reserve := topH + botH
-		if topH > 0 {
-			reserve += e.textFloatSep()
-		}
-		reserve += e.bottomSeps(len(bottom))
-
 		// If the deferred backlog is large enough to fill a float page on its own and none
 		// of it could ride this page's top, emit a float page to drain it — this is what
 		// stops a burst of figures from trailing far past their anchors.
@@ -791,6 +785,17 @@ pageLoop:
 		for bi < len(barriers) && barriers[bi].at <= start {
 			bar := barriers[bi]
 			bi++
+			// The floats written since the previous barrier at this page start are met
+			// before this one runs: each takes an area or waits, and the test below
+			// sees it (placeins.sty:34). An [h] float at the start stays for the text.
+			for fi < bar.seq && floats[fi].at <= start &&
+				!(floats[fi].at == start && start < len(text) && canGoHere(floats[fi].f.place)) {
+				if af := floats[fi]; !try(af) {
+					failedKind[af.f.kind] = true
+					deferred = append(deferred, af)
+				}
+				fi++
+			}
 			flTrace("\\FloatBarrier at page %d start: %d bottom, %d deferred", len(pages)+1, len(bottom), len(deferred))
 			if bar.flushes(len(bottom), len(deferred)) {
 				// \@doclearpage (latex.ltx:18895) does not ship the page as it stands:
@@ -812,9 +817,18 @@ pageLoop:
 				continue pageLoop
 			}
 			if !bar.above {
+				// \suppressfloats[t]: the floats written after this barrier may not
+				// take the top.
 				suppressTop = true
+				closedSeq = min(closedSeq, bar.seq)
 			}
 		}
+
+		reserve := topH + botH
+		if topH > 0 {
+			reserve += e.textFloatSep()
+		}
+		reserve += e.bottomSeps(len(bottom))
 
 		// Break the text at the height left between the floats, using the real page breaker
 		// (temporarily narrowing e.vsize so findPageBreak targets that height).

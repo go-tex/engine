@@ -286,3 +286,46 @@ func TestFloatBarrierKeepsPageNumbers(t *testing.T) {
 		}
 	})
 }
+
+// Two barriers at a page start with a float written between them: the float is waiting
+// (or on \@botlist) when the second one runs, so it flushes and the text starts on the
+// next page. With [above] the first barrier leaves the top open: the [t] float is on
+// \@toplist, which the barrier's test does not look at.
+func TestFloatBarrierSecondAtPageStartSeesTheFloatsBetween(t *testing.T) {
+	for _, c := range []struct {
+		name, place string
+		above       bool
+		text, table int // the pages of W1Z and of the table
+	}{
+		{"bottom", "b", false, 2, 1},
+		{"topOrBottom", "tb", false, 2, 1},
+		{"top", "t", false, 2, 1},
+		{"topAbove", "t", true, 1, 1},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			src := `\documentclass{article}\usepackage{placeins}\begin{document}\FloatBarrier` + "\n" +
+				`\begin{table}[` + c.place + `]\rule{1cm}{40pt}\caption{TABMARK}\end{table}` + "\n" +
+				`\FloatBarrier` + "\n" + wlines(1, 10, "") + `\end{document}`
+			withTempDir(t, map[string]string{"placeins.sty": placeinsSty(false, c.above, false)}, func() {
+				e, err := compile([]byte(src), Options{Lenient: true})
+				if err != nil {
+					t.Fatal(err)
+				}
+				text, table := 0, 0
+				for i, p := range e.Pages() {
+					var b strings.Builder
+					collectChars([]node{p}, &b)
+					if text == 0 && strings.Contains(b.String(), "W1Z") {
+						text = i + 1
+					}
+					if strings.Contains(b.String(), "TABMARK") {
+						table = i + 1
+					}
+				}
+				if text != c.text || table != c.table {
+					t.Errorf("W1Z on page %d and the table on page %d, want %d and %d", text, table, c.text, c.table)
+				}
+			})
+		})
+	}
+}
