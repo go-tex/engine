@@ -81,6 +81,23 @@ func (e *Engine) doFootnote() {
 	mark := e.footnoteMark(n)
 	e.queueFootnoteText(mark, text)
 	e.emitFootnoteMark(mark)
+	e.migrateNotes()
+}
+
+// migrateNotes puts the queued notes into the line being built, as \vadjust
+// material. tex.web §655 moves an ins_node out of its line and appends it right
+// after that line's box, so the page builder charges a note together with the line
+// that cites it, not after the whole paragraph. Outside a paragraph, inside a box
+// or while a note is being typeset there is no line to follow, and the notes wait
+// for the end of the paragraph (flushFootnotes).
+func (e *Engine) migrateNotes() {
+	if !e.inPar || e.restrictedH || e.buildingFootnote {
+		return
+	}
+	for _, b := range e.pendingFootnotes {
+		e.parList = append(e.parList, adjustNode{list: []node{footnoteNode{body: b}}})
+	}
+	e.pendingFootnotes = e.pendingFootnotes[:0]
 }
 
 // footnoteCounterIndex is the count register \c@footnote lives in, or -1 when no
@@ -308,6 +325,7 @@ func (e *Engine) doFootnoteText() {
 		}
 	}
 	e.queueFootnoteText(e.footnoteMark(n), e.grabUndelimited())
+	e.migrateNotes()
 }
 
 // doFootnoteQueueMarked implements \gotex@fnqueue{mark}{text}: the note, under a mark
@@ -315,6 +333,7 @@ func (e *Engine) doFootnoteText() {
 func (e *Engine) doFootnoteQueueMarked() {
 	mark := strings.TrimSpace(e.expandToString(e.grabUndelimited()))
 	e.queueFootnoteText(mark, e.grabUndelimited())
+	e.migrateNotes()
 }
 
 // doFootnoteMarkMarked implements \gotex@fnmark{mark}: the raised mark alone.
@@ -436,9 +455,10 @@ func (e *Engine) typesetGroupToVbox(toks []tok) *boxNode {
 	return body
 }
 
-// flushFootnotes moves any notes accumulated during the just-finished paragraph
-// onto the main vertical list (as footnoteNodes, right after the paragraph that
-// referenced them). No-op inside a footnote's own build.
+// flushFootnotes moves the notes still queued when a paragraph ends (those cited
+// from inside a box, which had no line to follow: see migrateNotes) onto the main
+// vertical list, as footnoteNodes after the paragraph. No-op inside a footnote's
+// own build.
 func (e *Engine) flushFootnotes() {
 	if e.buildingFootnote || len(e.pendingFootnotes) == 0 {
 		return

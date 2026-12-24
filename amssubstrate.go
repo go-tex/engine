@@ -143,6 +143,7 @@ func (e *Engine) loadAMSPrims() {
 		if !e.inPar {
 			e.flushFootnotes()
 		}
+		e.migrateNotes()
 	})
 	// \unhbox / \unvbox / \unhcopy / \unvcopy live in boxcmds.go.
 	e.installUnbox()

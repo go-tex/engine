@@ -107,28 +107,31 @@ func (p *pageSoFar) chargeFootins(footins glueSpec) {
 }
 
 // footFloatPenalty is \floatingpenalty as latex.ltx's \@footnotetext sets it (\@MM,
-// 10000) for the insertion; the ins node's float_cost.
-const footFloatPenalty = 10000
+// 20000) for the insertion; the ins node's float_cost.
+const footFloatPenalty = 20000
 
-// insertNote is part of §1008's insert case, plus a STAND-IN for §1010. Ported: once the
+// footSplitStandIn is what insertNote adds in place of a §1010 split the engine cannot
+// perform. It is not a tex.web value: it is the least insert_penalties that makes every
+// later breakpoint awful_bad (§1005).
+const footSplitStandIn = 10000
+
+// insertNote is §1008's insert case and as much of §1010 as needs no split. Once the
 // first note has paid \skip\footins, a note whose height and depth fit in what the page
 // has left (delta = page_goal - page_total - page_depth + page_shrink) lowers the goal
 // by that much; once the page's insertion is split_up, every later note adds its
 // float_cost to insert_penalties and lowers nothing (tex.web:19610, §1008).
 //
-// NOT ported from §1008: the dimen(n) test (\dimen\footins, the most note material per
-// page), the count(n) scaling of the height, and insert_penalties in the page cost c
-// (§1005).
+// A note that does NOT fit goes to §1010: vert_break looks for a split at height
+// page_goal - page_total - page_depth. When it answers null (a one-line note has nowhere
+// to break) the WHOLE note stays on this page: its height and depth come off page_goal
+// and insert_penalties takes eject_penalty, -10000 (tex.web:19668-19678). That negative
+// penalty is in the cost of every later breakpoint, so the page ends at the last one
+// that is not overfull, ahead of any ordinary penalty met earlier.
 //
-// ⛔ The note that does NOT fit is not §1008: TeX sends it to §1010, which splits it
-// (vert_break), keeps on this page the part that fits, and adds penalty(q) of the
-// split point, or eject_penalty (-10000) when the whole note goes (tex.web:19677-19678).
-// None of §1010 is ported. In its place this marks the page split_up and adds
-// footFloatPenalty (+10000), which from 10000 on makes each later breakpoint cost
-// awful_bad (§1005): the page cannot end after the line that carries the note, so it
-// ends before it. This is a deliberate approximation chosen for that page-break
-// outcome, not TeX's arithmetic: a note that pdfTeX would split across two pages
-// moves whole to the next page here.
+// NOT ported: the dimen(n) tests (\dimen\footins, the most note material per page), the
+// count(n) scaling of the height, and the split itself. Where vert_break would split,
+// this adds footSplitStandIn, so the page cannot end after the line that carries the
+// note: a note pdfTeX would divide across two pages moves whole to the next one here.
 //
 // insertNote is what findPageBreak calls. addNote, above, is the §1009 half alone; no
 // production code calls it, and only TestFootnoteLowersTheGoalNotTheTotal uses it.
@@ -147,7 +150,35 @@ func (p *pageSoFar) insertNote(fn footnoteNode, first bool, footins glueSpec, vs
 		return
 	}
 	p.splitUp = true
-	p.insertPenalties += footFloatPenalty
+	if !vertBreakAtEnd(fn.body.list, p.goalFor(vsize)-p.total-p.depth) {
+		p.insertPenalties += footSplitStandIn
+		return
+	}
+	p.cut += h
+	p.insertPenalties -= 10000 // eject_penalty
+}
+
+// vertBreakAtEnd reports whether tex.web §970-976's vert_break, asked to break list at
+// height h, answers null: the end of the list, so §1010 has nothing to carry over.
+//
+// The end is a forced break (pi = eject_penalty), so it beats every earlier one unless
+// vert_break stopped before reaching it (§974: a forced penalty, or an overfull
+// candidate) or the end is itself overfull, when it wins only as the sole candidate.
+// \splitmaxdepth is \dp\strutbox there and the note's last line carries that strut, so
+// no depth cap is applied.
+func vertBreakAtEnd(list []node, h int) bool {
+	var s pageSoFar
+	breakable := false
+	for i, n := range list {
+		if ok, pi := legalPageBreak(list, i, 0); ok {
+			if pi <= -10000 || s.badnessOf(h) >= awfulBad {
+				return false
+			}
+			breakable = true
+		}
+		s.add(n, math.MaxInt)
+	}
+	return !breakable || s.badnessOf(h) < awfulBad
 }
 
 // goalFor is page_goal for a page whose \vsize is vsize: the goal TeX prints in
@@ -504,8 +535,14 @@ func (e *Engine) findPageBreak(list []node, start int) int {
 				}
 				return i
 			}
+			// c := pi <= eject_penalty fires the page here (:19557, :19572), but it takes
+			// the champion only if c <= least_page_cost: an earlier breakpoint that a
+			// negative insert_penalties made cheaper still is where the page ends.
 			if forced {
-				return i // c := pi <= eject_penalty: this break wins and fires (:19557, :19572)
+				if float64(pen) <= least {
+					return i
+				}
+				return best
 			}
 			// ⛔⛔ A PAGE THAT IS INFINITELY BAD COSTS `deplorable`, AND THE PENALTY DOES
 			// NOT BUY IT BACK. tex.web:19556-19560 is a three-way choice, not a sum:
@@ -541,7 +578,7 @@ func (e *Engine) findPageBreak(list []node, start int) int {
 			// It ships as a port, not as a fix: the equality oracle is tex.web, and a
 			// faithful rule with no measured effect is worth more than an unfaithful one
 			// with none.
-			c := b + float64(pen)
+			c := b + float64(pen) + float64(page.insertPenalties)
 			if b >= infBad {
 				c = deplorable
 			}

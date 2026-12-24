@@ -296,10 +296,9 @@ func TestFootnoteLowersTheGoalNotTheTotal(t *testing.T) {
 
 // A note that fits lowers the goal by its height and depth (tex.web §1008). Once the page
 // is split_up, every later note adds its float_cost and lowers nothing (§1008,
-// tex.web:19610). The overflowing note itself is the engine's STAND-IN for §1010, which is
-// not ported: TeX would split it and add penalty(q) or eject_penalty. Here it marks
-// split_up and adds footFloatPenalty (see insertNote). The +10000 asserted below is
-// that approximation, not a tex.web value.
+// tex.web:19610). The overflowing note here has two lines, so vert_break (§1010) finds a
+// split the engine cannot perform: the stand-in marks split_up and adds footSplitStandIn
+// (see insertNote), an approximation and not a tex.web value.
 func TestInsertNoteSplitsUpAndCountsPenalties(t *testing.T) {
 	note := func(h int) footnoteNode {
 		return footnoteNode{body: &boxNode{kind: vbox, height: h * unity}}
@@ -311,13 +310,149 @@ func TestInsertNoteSplitsUpAndCountsPenalties(t *testing.T) {
 	if p.splitUp || p.insertPenalties != 0 || p.cut != 30*unity {
 		t.Fatalf("fitting note: splitUp=%v penalties=%d cut=%d", p.splitUp, p.insertPenalties, p.cut)
 	}
-	p.insertNote(note(30), false, skip, vsize) // room: 100-30-50 = 20 < 30
-	if !p.splitUp || p.insertPenalties != footFloatPenalty || p.cut != 30*unity {
+	two := note(30) // room: 100-30-50 = 20 < 30
+	two.body.list = []node{&boxNode{height: 15 * unity}, glueNode{}, &boxNode{height: 15 * unity}}
+	// w = 70-50 = 20: the first line would fit, so §1010 splits.
+	p.insertNote(two, false, skip, vsize)
+	if !p.splitUp || p.insertPenalties != footSplitStandIn || p.cut != 30*unity {
 		t.Fatalf("overflowing note: splitUp=%v penalties=%d cut=%d", p.splitUp, p.insertPenalties, p.cut)
 	}
 	p.insertNote(note(1), false, skip, vsize)
-	if p.insertPenalties != 2*footFloatPenalty || p.cut != 30*unity {
+	if p.insertPenalties != footSplitStandIn+20000 || p.cut != 30*unity {
 		t.Fatalf("note after a split: penalties=%d cut=%d", p.insertPenalties, p.cut)
+	}
+}
+
+// §1010 with vert_break answering null: a one-line note that does not fit cannot be split,
+// so it stays WHOLE (page_goal takes all of it) and insert_penalties takes eject_penalty
+// (tex.web:19677). A later note of the split_up page then costs \@MM = 20000.
+func TestInsertNoteKeepsAnUnsplittableNoteWhole(t *testing.T) {
+	note := func(h int) footnoteNode {
+		return footnoteNode{body: &boxNode{kind: vbox, height: h * unity,
+			list: []node{&boxNode{height: h * unity}}}}
+	}
+	p := pageSoFar{total: 50 * unity}
+	p.insertNote(note(60), true, glueSpec{width: 10 * unity}, 100*unity)
+	if !p.splitUp || p.insertPenalties != -10000 || p.cut != 70*unity {
+		t.Fatalf("unsplittable note: splitUp=%v penalties=%d cut=%d", p.splitUp, p.insertPenalties, p.cut)
+	}
+	p.insertNote(note(1), false, glueSpec{}, 100*unity)
+	if p.insertPenalties != 10000 || p.cut != 70*unity {
+		t.Fatalf("note after it: penalties=%d cut=%d", p.insertPenalties, p.cut)
+	}
+}
+
+// vert_break answers null when the end of the note is its least-cost break (§970-976).
+func TestVertBreakAtEnd(t *testing.T) {
+	line := func(h int) node { return &boxNode{height: h * unity} }
+	two := []node{line(10), glueNode{}, line(10)}
+	for _, c := range []struct {
+		name string
+		list []node
+		h    int
+		want bool
+	}{
+		{"one line, overfull: the only candidate", []node{line(10)}, 1, true},
+		{"two lines, the first already too tall", two, 5, false},
+		{"two lines, room for one", two, 15, false},
+		{"two lines, room for both", two, 20, true},
+		{"a forced break inside", []node{line(10), penaltyNode{penalty: -10000}, line(10)}, 40, false},
+	} {
+		if got := vertBreakAtEnd(c.list, c.h*unity); got != c.want {
+			t.Errorf("%s: %v, want %v", c.name, got, c.want)
+		}
+	}
+}
+
+// The page of go-tex/engine#1076's skipfil-5212: \skip\footins has 1fil, so once a note
+// is on the page every breakpoint has b = 0 (§1007) and a \penalty-300 is the champion.
+// The last one-line note overshoots what is left by less than the page's depth; TeX keeps
+// it whole with insert_penalties -10000 (§1010), and the page ends after its line, not at
+// the -300 before it.
+func TestAnUnsplittableNoteEndsThePageAfterItsLine(t *testing.T) {
+	e := New()
+	if err := e.LoadLaTeX(); err != nil {
+		t.Fatal(err)
+	}
+	e.storeSkip(e.getCount(e.eq["footins"].code), glueSpec{stretch: unity, stretchOrder: 1})
+	e.setNamedSkip("topskip", glueSpec{})
+	e.setNamedDimen("maxdepth", 10*unity)
+	e.vsize = 100 * unity
+	note := func(h int) footnoteNode {
+		return footnoteNode{body: &boxNode{kind: vbox, height: h * unity,
+			list: []node{&boxNode{height: h * unity}}}}
+	}
+	list := []node{
+		&boxNode{height: 30 * unity},
+		note(5),
+		penaltyNode{penalty: -300},
+		&boxNode{height: 30 * unity, depth: 5 * unity},
+		note(33), // delta = 95-60-5 = 30 < 33 <= 35
+		glueNode{},
+		&boxNode{height: 1000 * unity},
+	}
+	if got := e.findPageBreak(list, 0); got != 5 {
+		t.Errorf("break at %d, want 5 (after the line that carries the note)", got)
+	}
+
+	// §1005: a forced break fires the page but is its champion only if c <= least; a
+	// -300 that insert_penalties brought to -10300 stays cheaper than -10000.
+	forced := append(list[:5:5], penaltyNode{penalty: -300}, glueNode{},
+		penaltyNode{penalty: -10000}, &boxNode{height: unity})
+	if got := e.findPageBreak(forced, 0); got != 5 {
+		t.Errorf("forced break: page ends at %d, want 5 (the cheaper champion)", got)
+	}
+}
+
+// A note follows the line that cites it (tex.web §655, the ins_node moved out of the
+// line), so the page builder charges the two together. Attached after the whole
+// paragraph, the notes of go-tex/engine#1076's skipfil-5212 overfilled the page and
+// ended it at the previous \section. A note with no line to follow (cited in a box,
+// in another note, or in vertical mode) still reaches the list.
+func TestANoteFollowsTheLineThatCitesIt(t *testing.T) {
+	long := strings.Repeat(" mot", 60)
+	for _, c := range []struct {
+		name, src string
+		notes     int
+		first     bool // the notes follow line 1; otherwise the last line
+	}{
+		{"footnote", `mot\footnote{n}` + long, 1, true},
+		{"footnotetext", `mot\footnotemark\footnotetext{n}` + long, 1, true},
+		{"footnotetext in vertical mode", `\footnotetext{n}mot` + long, 1, false},
+		{"in a box", `\hbox{mot\footnote{n}}` + long, 1, false},
+		{"in another note", `mot\footnote{n\footnote{m}}` + long, 2, true},
+	} {
+		e := New()
+		if err := e.LoadLaTeX(); err != nil {
+			t.Fatal(err)
+		}
+		e.SetFont(spMock{})
+		if _, err := e.Run(`\hsize=200pt ` + c.src + `\par`); err != nil {
+			t.Fatal(c.name, ": ", err)
+		}
+		var lines, notes int
+		var after []int
+		for _, n := range e.mvl {
+			switch n.(type) {
+			case *boxNode:
+				lines++
+			case footnoteNode:
+				notes++
+				after = append(after, lines)
+			}
+		}
+		if lines < 2 || notes != c.notes {
+			t.Fatalf("%s: %d lines, %d notes, want several lines and %d", c.name, lines, notes, c.notes)
+		}
+		want := lines
+		if c.first {
+			want = 1
+		}
+		for _, got := range after {
+			if got != want {
+				t.Errorf("%s: note after line %d of %d, want %d", c.name, got, lines, want)
+			}
+		}
 	}
 }
 
