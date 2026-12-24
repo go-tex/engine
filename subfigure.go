@@ -37,26 +37,18 @@ func (e *Engine) doSubfigure(captype string) {
 	width := e.readBraceDimen()
 	body := e.collectEnvBody(captype)
 
-	// A \begingroup…\endgroup around the panel keeps \@captype (and \linewidth/
-	// \columnwidth) local — typesetGroupToVbox saves only the vertical-list state,
-	// not the macro table, so an unscoped \def\@captype{subfigure} would leak and turn
+	// The group typesetMinipageVbox opens keeps \@captype local —
+	// typesetGroupToVbox saves only the vertical-list state, not the macro table, so an unscoped \def\@captype{subfigure} would leak and turn
 	// the ENCLOSING figure's \caption into another "(c)" sub-caption.
 	prefix := []tok{
-		csTok("begingroup"), csTok("noindent"),
 		csTok("def"), csTok("@captype"), chTok('{', catBegin),
 	}
 	for _, r := range captype {
 		prefix = append(prefix, chTok(r, catLetter))
 	}
-	prefix = append(prefix,
-		chTok('}', catEnd),
-		csTok("linewidth"), csTok("hsize"),
-		csTok("columnwidth"), csTok("hsize"),
-	)
-	content := append(prefix, body...)
-	content = append(content, csTok("par"), csTok("endgroup"))
+	prefix = append(prefix, chTok('}', catEnd))
 
-	vbox := e.typesetMinipageVbox(content, width)
+	vbox := e.typesetMinipageVbox(append(prefix, body...), width)
 
 	vbox.width = width
 	// Panels flow inline: enter horizontal mode so consecutive \begin{subfigure}…

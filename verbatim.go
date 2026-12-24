@@ -22,7 +22,7 @@ func (e *Engine) doVerbatim() {
 	// take the document that follows, and closing \begin's group here would leave
 	// the pending \end to close the one around it. The body is set as ordinary
 	// text: its catcodes are already fixed (go-tex/engine#1084).
-	if pendingHoldsEndOf(e.lists, "verbatim") {
+	if e.pendingHoldsEndOf("verbatim") {
 		return
 	}
 	startOff := e.bpos
@@ -62,10 +62,28 @@ func (e *Engine) doVerbatim() {
 	e.mvlAppendGap()
 }
 
-// pendingHoldsEndOf reports whether the pending token lists carry \end{name}.
-func pendingHoldsEndOf(lists [][]tok, name string) bool {
-	for _, l := range lists {
+// pendingScanBudget bounds the pending tokens (and lists) pendingHoldsEndOf visits
+// over a whole run. It is asked once per \begin{verbatim}, and each answer may walk
+// everything still pending, so a collected body of N unmatched \begin{verbatim} costs
+// N² token visits without a bound. A real document asks from just before its own
+// \end{verbatim} and stays orders of magnitude below it.
+const pendingScanBudget = 1 << 22
+
+// pendingHoldsEndOf reports whether the pending token lists carry \end{name},
+// looking at the list being read first. Once pendingScanBudget is spent it answers
+// true: the body is then set as ordinary text, and no source is read raw on a guess.
+func (e *Engine) pendingHoldsEndOf(name string) bool {
+	for n := len(e.lists) - 1; n >= 0; n-- {
+		l := e.lists[n]
+		if e.pendingScanned >= pendingScanBudget {
+			return true
+		}
+		e.pendingScanned++
 		for i, t := range l {
+			if e.pendingScanned >= pendingScanBudget {
+				return true
+			}
+			e.pendingScanned++
 			if !t.cs_ || t.cs != "end" {
 				continue
 			}

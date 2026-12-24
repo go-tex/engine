@@ -74,6 +74,9 @@ func (t tok) String() string {
 // meanings), integer registers, category codes, the grouping save stack, and
 // the \message output buffer.
 type Engine struct {
+	// pendingScanned counts the visits pendingHoldsEndOf has made (verbatim.go).
+	pendingScanned int
+
 	// tblr is what \DefTblrTemplate and \SetTblrTemplate changed (see tblr.go).
 	tblr tblrStyle
 

@@ -475,9 +475,13 @@ const LaTeX2eClassLead = `
 % in a box (\gotex@wfbox), \hsize is the given width, and a width of 0pt is the
 % natural width of what precedes the \caption. \gotex@wrapput (wrapfig.go) places it.
 % What \@arrayparboxrestore (latex.ltx:14647) resets that matters to the text of a
-% \parbox or a minipage; run inside the box's group, by doParbox and doMinipage.
+% \parbox or a minipage; run inside the box's group, by doParbox and
+% typesetMinipageVbox.
+%
+% \gotex@setminipage is \@setminipage (latex.ltx:13026-13029).
 \def\gotex@parboxreset{\parindent\z@\parskip\z@skip\leftskip\z@skip
   \rightskip\z@skip\parfillskip 0pt plus 1fil\relax\everypar{}\linewidth\hsize}
+\def\gotex@setminipage{\@minipagetrue\everypar{\@minipagefalse\everypar{}}}
 % wrapfig.sty:40-84, as macros: \wrapfigure is an ordinary begin macro and
 % \endwrapfigure its end, so \begin{wrapfigure} and a \newenvironment holding
 % \wrapfigure … \endwrapfigure behave alike. The material is set ONCE, in the box
