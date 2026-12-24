@@ -347,6 +347,16 @@ func isClearBarrierAt(list []node, i int) bool {
 	return ok && p.penalty <= clearBarrierPenalty
 }
 
+// isForcedBreakAt reports whether list[i] forces the page to end (\newpage and the
+// like, penalty -10000 or less).
+func isForcedBreakAt(list []node, i int) bool {
+	if i < 0 || i >= len(list) {
+		return false
+	}
+	p, ok := list[i].(penaltyNode)
+	return ok && p.penalty <= -10000
+}
+
 // anchoredFloat pairs a captured float with the text position it was written at.
 type anchoredFloat struct {
 	f  *floatNode
@@ -481,6 +491,7 @@ func (e *Engine) pagesWithFloats() []*boxNode {
 
 	pendingSuppress := false // a flushing barrier's \suppressfloats[t], for the next page
 	flushedSeq := -1         // the floats written after that barrier start here
+	naturalEnd := -1         // where the previous page broke, unless the break was forced
 pageLoop:
 	for start < len(text) || len(deferred) > 0 || fi < len(floats) {
 		// A \FloatBarrier reached at the page start fires after the replay below, and the
@@ -488,6 +499,11 @@ pageLoop:
 		absorbSeq := len(floats)
 		if bi < len(barriers) && barriers[bi].at <= start {
 			absorbSeq = barriers[bi].seq
+			// A float anchored in the discarded run that opens the page is written at
+			// the page start: an [h] one is met in the running column, not late.
+			for k := fi; k < len(floats) && floats[k].at < start; k++ {
+				floats[k].at = start
+			}
 		} else if flushedSeq >= 0 && start < len(text) {
 			// Nor, after a flush, are the floats written after that barrier: \@startcolumn
 			// only replays what was waiting. They are met with the text (\@addtocurcol,
@@ -784,10 +800,9 @@ pageLoop:
 		// ends with \suppressfloats[t], the top of this page being closed to new floats.
 		for bi < len(barriers) && barriers[bi].at <= start {
 			bar := barriers[bi]
-			bi++
 			// The floats written since the previous barrier at this page start are met
 			// before this one runs: each takes an area or waits, and the test below
-			// sees it (placeins.sty:34). An [h] float at the start stays for the text.
+			// sees it (placeins.sty:34).
 			for fi < bar.seq && floats[fi].at <= start &&
 				!(floats[fi].at == start && start < len(text) && canGoHere(floats[fi].f.place)) {
 				if af := floats[fi]; !try(af) {
@@ -796,6 +811,13 @@ pageLoop:
 				}
 				fi++
 			}
+			// The loop above stops short at an [h] float, met in the running column: this
+			// barrier then runs after it, in the page, and so sees the floats that follow.
+			if fi < bar.seq && floats[fi].at <= start {
+				barriers[bi].at = start // no earlier than that float
+				break
+			}
+			bi++
 			flTrace("\\FloatBarrier at page %d start: %d bottom, %d deferred", len(pages)+1, len(bottom), len(deferred))
 			if bar.flushes(len(bottom), len(deferred)) {
 				// \@doclearpage (latex.ltx:18895) does not ship the page as it stands:
@@ -816,7 +838,10 @@ pageLoop:
 				pendingSuppress, flushedSeq = !bar.above, bar.seq
 				continue pageLoop
 			}
-			if !bar.above {
+			// A barrier sitting at a natural break ran before TeX broke the page: its
+			// \suppressfloats[t] closed the top of the page before, and \@topnum is
+			// reset on this one.
+			if !bar.above && bar.at > naturalEnd {
 				// \suppressfloats[t]: the floats written after this barrier may not
 				// take the top.
 				suppressTop = true
@@ -1162,7 +1187,7 @@ pageLoop:
 			for lim < len(text) && !isClearBarrierAt(text, lim) {
 				lim++
 			}
-			start = skipDiscardable(text[:lim], end)
+			start, naturalEnd = skipDiscardable(text[:lim], end), -1
 			continue
 		}
 		if isClearBarrierAt(text, end) {
@@ -1179,8 +1204,12 @@ pageLoop:
 			for lim < len(text) && !isClearBarrierAt(text, lim) {
 				lim++
 			}
-			start = skipDiscardable(text[:lim], end+1)
+			start, naturalEnd = skipDiscardable(text[:lim], end+1), -1
 			continue
+		}
+		naturalEnd = end
+		if isForcedBreakAt(text, end) {
+			naturalEnd = -1
 		}
 		next := skipDiscardable(text, end)
 		if next <= start {

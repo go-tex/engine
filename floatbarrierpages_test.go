@@ -287,6 +287,94 @@ func TestFloatBarrierKeepsPageNumbers(t *testing.T) {
 	})
 }
 
+// An [h] float between two barriers at a page start is set where it is written: nothing
+// waits and there is no bottom float, so neither barrier flushes. At a natural page break
+// both barriers run before TeX breaks the page, so a [t] float written between them keeps
+// the top of the next one. tectonic's pages.
+func TestFloatBarrierHereFloatAtPageStart(t *testing.T) {
+	for _, c := range []struct {
+		name, place string
+		before      string // what precedes the barriers
+		first, page int    // the text after them: its first line and the page it shares with the table
+	}{
+		{"docStartH", "h", "", 1, 1},
+		{"docStartHT", "ht", "", 1, 1},
+		{"docStartHTBP", "htbp", "", 1, 1},
+		{"newpageHTBP", "htbp", wlines(1, 5, "") + `\newpage`, 6, 2},
+		{"clearpageHTBP", "htbp", wlines(1, 5, "") + `\clearpage`, 6, 2},
+		{"naturalHTBP", "htbp", wlines(1, 46, ""), 47, 2},
+		{"naturalT", "t", wlines(1, 46, ""), 47, 2},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			src := `\documentclass{article}\usepackage{placeins}\begin{document}` + "\n" + c.before +
+				`\FloatBarrier` + "\n" + `\begin{table}[` + c.place + `]\rule{1cm}{40pt}\caption{TABMARK}\end{table}` + "\n" +
+				`\FloatBarrier` + "\n" + wlines(c.first, c.first+9, "") + `\end{document}`
+			withTempDir(t, map[string]string{"placeins.sty": placeinsSty(false, false, false)}, func() {
+				e, err := compile([]byte(src), Options{Lenient: true})
+				if err != nil {
+					t.Fatal(err)
+				}
+				text, table := 0, 0
+				for i, p := range e.Pages() {
+					var b strings.Builder
+					collectChars([]node{p}, &b)
+					if text == 0 && strings.Contains(b.String(), fmt.Sprintf("W%dZ", c.first)) {
+						text = i + 1
+					}
+					if strings.Contains(b.String(), "TABMARK") {
+						table = i + 1
+					}
+				}
+				if text != c.page || table != c.page {
+					t.Errorf("W%dZ on page %d and the table on page %d, want both on %d", c.first, text, table, c.page)
+				}
+			})
+		})
+	}
+}
+
+// An [h] float does not hide the floats written after it from the barrier that follows:
+// the table waits, so that barrier flushes it to page 2. tectonic's pages.
+func TestFloatBarrierSeesTheFloatAfterAHereOne(t *testing.T) {
+	for _, c := range []struct {
+		name, before string
+		page         int // where the [h] figure lands; the table and the text follow it
+	}{
+		{"docStart", "", 1},
+		{"newpage", wlines(1, 5, "") + `\newpage`, 2},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			src := `\documentclass{article}\usepackage{placeins}\begin{document}` + "\n" + c.before +
+				`\FloatBarrier` + "\n" + `\begin{figure}[h]\rule{1cm}{40pt}\caption{FIGMARK}\end{figure}` + "\n" +
+				`\begin{table}[t]\rule{1cm}{40pt}\caption{TABMARK}\end{table}` + "\n" +
+				`\FloatBarrier` + "\n" + wlines(20, 29, "") + `\end{document}`
+			withTempDir(t, map[string]string{"placeins.sty": placeinsSty(false, false, false)}, func() {
+				e, err := compile([]byte(src), Options{Lenient: true})
+				if err != nil {
+					t.Fatal(err)
+				}
+				fig, table, text := 0, 0, 0
+				for i, p := range e.Pages() {
+					var b strings.Builder
+					collectChars([]node{p}, &b)
+					if strings.Contains(b.String(), "FIGMARK") {
+						fig = i + 1
+					}
+					if strings.Contains(b.String(), "TABMARK") {
+						table = i + 1
+					}
+					if text == 0 && strings.Contains(b.String(), "W20Z") {
+						text = i + 1
+					}
+				}
+				if fig != c.page || table != c.page+1 || text != c.page+1 {
+					t.Errorf("figure on page %d, table %d, text %d; want %d, %d, %d", fig, table, text, c.page, c.page+1, c.page+1)
+				}
+			})
+		})
+	}
+}
+
 // Two barriers at a page start with a float written between them: the float is waiting
 // (or on \@botlist) when the second one runs, so it flushes and the text starts on the
 // next page. With [above] the first barrier leaves the top open: the [t] float is on
