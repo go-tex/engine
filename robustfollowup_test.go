@@ -64,9 +64,31 @@ func TestMakeRobustAlreadyRobust(t *testing.T) {
 	}
 }
 
+// A \numberline written by hand in a heading stays in the entry and sets a
+// number box there: pdflatex (article) writes "\numberline {1}A\numberline {3}B"
+// to the .toc and prints "1 A3 B". The engine keeps its number marker, which
+// typesets the space after the number.
+func TestNumberlineInHeading(t *testing.T) {
+	e := robustDoc(t, ``, `\tableofcontents\section{A\protect\numberline{3}B}`)
+	want := `A3` + numberlineEnd + ` B`
+	if got := tocTitles(e); len(got) != 1 || got[0] != want {
+		t.Errorf("contents entry %q, want %q", got, want)
+	}
+}
+
+// \MakeRobust of an undefined command raises latex.ltx:1377-1379's error.
+func TestMakeRobustUndefinedMessage(t *testing.T) {
+	got := robustMsg(t, `\makeatletter\MakeRobust\nosuchcommand\makeatother`)
+	want := "LaTeX Error: Command `\\nosuchcommand' undefined."
+	if !strings.Contains(got, want) {
+		t.Errorf("%q, want %q", got, want)
+	}
+}
+
 // What the bookmark of a command that looks ahead holds. This pins the
 // difference the comment on expandForBookmark states: pdflatex with hyperref
-// writes "GH", "IJ" and "NO" for these, dropping each command.
+// writes "GH", "IJ" and "NO" for these, dropping each command. Tracked in
+// go-tex/engine#1086; flip the wanted values when that is fixed.
 func TestBookmarkOfLookaheadCommands(t *testing.T) {
 	decl := `\newcommand\opt[1][d]{OPT#1}\DeclareRobustCommand\ropt[1][d]{ROPT#1}` +
 		`\makeatletter\DeclareRobustCommand\star{\@ifstar{S}{N}}\makeatother`
