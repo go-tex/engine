@@ -110,15 +110,28 @@ func (p *pageSoFar) chargeFootins(footins glueSpec) {
 // 10000) for the insertion; the ins node's float_cost.
 const footFloatPenalty = 10000
 
-// insertNote is §1008's insert case in full: once the first note has paid \skip\footins,
-// a note whose height and depth fit in what the page has left (delta = page_goal -
-// page_total - page_depth + page_shrink) lowers the goal by that much; one that does not
-// is split_up, and every split insertion adds its float_cost to insert_penalties, which
-// from 10000 on makes each later breakpoint cost awful_bad (§1005): the page cannot end
-// after the line that carries the note, so it ends before it, as pdfTeX's does.
+// insertNote is part of §1008's insert case, plus a STAND-IN for §1010. Ported: once the
+// first note has paid \skip\footins, a note whose height and depth fit in what the page
+// has left (delta = page_goal - page_total - page_depth + page_shrink) lowers the goal
+// by that much; once the page's insertion is split_up, every later note adds its
+// float_cost to insert_penalties and lowers nothing (tex.web:19610, §1008).
 //
-// The SPLIT itself (§1010: how much of the note stays on this page) is not ported; the
-// goal is not lowered by the part that would have stayed.
+// NOT ported from §1008: the dimen(n) test (\dimen\footins, the most note material per
+// page), the count(n) scaling of the height, and insert_penalties in the page cost c
+// (§1005).
+//
+// ⛔ The note that does NOT fit is not §1008: TeX sends it to §1010, which splits it
+// (vert_break), keeps on this page the part that fits, and adds penalty(q) of the
+// split point, or eject_penalty (-10000) when the whole note goes (tex.web:19677-19678).
+// None of §1010 is ported. In its place this marks the page split_up and adds
+// footFloatPenalty (+10000), which from 10000 on makes each later breakpoint cost
+// awful_bad (§1005): the page cannot end after the line that carries the note, so it
+// ends before it. This is a deliberate approximation chosen for that page-break
+// outcome, not TeX's arithmetic: a note that pdfTeX would split across two pages
+// moves whole to the next page here.
+//
+// insertNote is what findPageBreak calls. addNote, above, is the §1009 half alone; no
+// production code calls it, and only TestFootnoteLowersTheGoalNotTheTotal uses it.
 func (p *pageSoFar) insertNote(fn footnoteNode, first bool, footins glueSpec, vsize int) {
 	if p.splitUp {
 		p.insertPenalties += footFloatPenalty

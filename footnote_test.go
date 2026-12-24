@@ -294,9 +294,12 @@ func TestFootnoteLowersTheGoalNotTheTotal(t *testing.T) {
 	}
 }
 
-// tex.web §1008: a note that does not fit in what the page has left is split_up and adds
-// its float_cost to insert_penalties; once split, every later note adds its own too and
-// lowers nothing. A note that fits lowers the goal by its height and depth.
+// A note that fits lowers the goal by its height and depth (tex.web §1008). Once the page
+// is split_up, every later note adds its float_cost and lowers nothing (§1008,
+// tex.web:19610). The overflowing note itself is the engine's STAND-IN for §1010, which is
+// not ported: TeX would split it and add penalty(q) or eject_penalty. Here it marks
+// split_up and adds footFloatPenalty (see insertNote). The +10000 asserted below is
+// that approximation, not a tex.web value.
 func TestInsertNoteSplitsUpAndCountsPenalties(t *testing.T) {
 	note := func(h int) footnoteNode {
 		return footnoteNode{body: &boxNode{kind: vbox, height: h * unity}}

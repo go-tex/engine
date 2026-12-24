@@ -547,9 +547,11 @@ func (e *Engine) assemblePageBox(page []node, pageNum int, addTopskip bool) *box
 		// 1.66pt over \vsize with glue_sign normal.
 		vlist = append(vlist, glueNode{spec: e.footinsGlue()})
 		vlist = append(vlist, e.footnoteRuleNodes()...)
-		// Notes follow each other with NOTHING between them: begin_insert_or_adjust
-		// sets prev_depth to ignore_depth (tex.web §1101), so no baselineskip joins two
-		// inserts, and the pitch is the one note's depth plus the next one's strut. The
+		// Notes follow each other with NOTHING between them: fire_up concatenates the
+		// page's insertion lists for \footins as they are (tex.web:19857), so no glue
+		// joins one note's vlist to the next, and the pitch is the one note's depth plus
+		// the next one's strut. (§1101's ignore_depth only governs the INSIDE of each
+		// note: its first line gets no \baselineskip from what precedes it.) The
 		// 3pt this put here stood in for the strut the note lacked (footnoteStrutted), and
 		// was charged to nobody: the breaker takes a note's height plus depth, no more.
 		for _, b := range notes {
