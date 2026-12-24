@@ -37,24 +37,22 @@ func (footnoteNode) isNode() {}
 // in the register. A zero reading means nobody set it — the register is allocated
 // by the class kernel and was never given a value — so the 10pt default stands in
 // rather than being taken for a document that wants no space at all.
-func (e *Engine) footinsSkip() int {
-	if m := e.eq["footins"]; m != nil && m.kind == mCountRef {
-		if w := e.getSkip(e.getCount(m.code)).width; w > 0 {
-			return w
-		}
-	}
-	return 9 * unity // size10.clo:203
-}
+func (e *Engine) footinsSkip() int { return e.footinsGlue().width }
 
 // footinsGlue is the whole of \skip\footins: width, stretch and shrink. tex.web §1009
 // ("Create a page insertion node") charges all three on the first insert of a page:
 // the width off page_goal, the stretch (by its order) into page_so_far[2+order], the
 // shrink into page_shrink. Width alone, as footinsSkip gives, is a third of it.
+//
+// "Unset" is told from "set to zero" by footinsInit, which setFootinsSkip raises when
+// the class kernel installs the value (every class does, size1x.clo:203): once it is
+// up the register is the document's, whatever it holds — \skip\footins=0pt plus 1fil
+// and a plain 0pt are both honoured. Before it, a register still wholly zero was
+// never given a value and the 9pt plus 4pt minus 2pt default stands in; a register
+// something DID write (a test, a format-less engine) is read as it is.
 func (e *Engine) footinsGlue() glueSpec {
-	// footinsSkip decides whether the register was set (it falls back to the 9pt
-	// default otherwise); the register's glue is the answer only when it agrees.
 	if m := e.eq["footins"]; m != nil && m.kind == mCountRef {
-		if g := e.getSkip(e.getCount(m.code)); g.width == e.footinsSkip() {
+		if g := e.getSkip(e.getCount(m.code)); e.footinsInit || g != (glueSpec{}) {
 			return g
 		}
 	}
@@ -70,6 +68,7 @@ func (e *Engine) setFootinsSkip(v int) {
 	}
 	// ⛔ storeSkip, not setSkip: the class kernel installing a value, with no
 	// save-stack effect — see registers.go for why global=true would be wrong.
+	e.footinsInit = true
 	e.storeSkip(e.getCount(m.code), glueSpec{width: v, stretch: 4 * unity, shrink: 2 * unity})
 }
 
@@ -225,8 +224,10 @@ func (e *Engine) footnoteTextBody(mark string, text []tok) []tok {
 	body = append(body, chTok('}', catEnd))
 	if m := e.eq["@makefntext"]; m != nil && m.kind == mMacro {
 		body = append(body, csTok("@makefntext"), chTok('{', catBegin))
-		body = append(body, text...)
-		body = append(body, chTok('}', catEnd), chTok('}', catEnd))
+		body = append(body, footnoteStrutted(text)...)
+		// \par before the closing brace: tex.web's insert_group ends the paragraph
+		// BEFORE the group closes, so the note is broken at \footnotesize's leading.
+		body = append(body, chTok('}', catEnd), csTok("par"), chTok('}', catEnd))
 		return body
 	}
 	// ⛔ No class, no \@makefntext: latex.ltx DEFINES none — it only calls it (:13198),
@@ -235,9 +236,28 @@ func (e *Engine) footnoteTextBody(mark string, text []tok) []tok {
 	// the text. It still goes through \@makefnmark, so the mark is a class's or a
 	// document's even when the note's layout is ours.
 	body = append(body, csTok("@makefnmark"), chTok(' ', catSpace))
-	body = append(body, text...)
-	body = append(body, chTok('}', catEnd))
+	body = append(body, footnoteStrutted(text)...)
+	body = append(body, csTok("par"), chTok('}', catEnd))
 	return body
+}
+
+// footnoteStrutted is the argument latex.ltx:13198 hands \@makefntext:
+//
+//	\rule\z@\footnotesep\ignorespaces #1\@finalstrut\strutbox
+//
+// the head strut gives a note's first line at least \footnotesep of height, and
+// \@finalstrut (\unskip\ifhmode\nobreak\fi\vrule\@width\z@\@height\z@\@depth\dp#1,
+// latex.ltx) gives its last line at least \dp\strutbox of depth. Without them a
+// one-line note was 5.3pt high where the reference's is 6.65 + 2.85 = 9.5, so a page
+// held two notes too many (a six-note page broke 42 lines in, pdflatex 40).
+func footnoteStrutted(text []tok) []tok {
+	out := []tok{csTok("rule"), chTok('{', catBegin)}
+	out = append(out, stringToToks("0pt")...)
+	out = append(out, chTok('}', catEnd), chTok('{', catBegin), csTok("footnotesep"), chTok('}', catEnd), csTok("ignorespaces"))
+	out = append(out, text...)
+	out = append(out, csTok("unskip"), csTok("nobreak"), csTok("vrule"))
+	out = append(out, stringToToks("width0pt height0pt depth")...)
+	return append(out, csTok("dp"), csTok("strutbox"))
 }
 
 // emitFootnoteMark drops the raised reference number at the current point.
@@ -319,13 +339,22 @@ func (e *Engine) scanOptFootnoteNumber() (int, bool) {
 // footnoteMarker builds the raised reference number placed inline at the \footnote
 // call — the digits packed into an hbox shifted up by ~0.4em.
 func (e *Engine) footnoteMarker(mark string) node {
+	// ⛔ SCRIPT SIZE, as \@makefnmark's \@textsuperscript sets it (\fontsize\sf@size,
+	// latex.ltx:13172), raised by the math superscript shift (sup1, 0.413em of the text
+	// size). The mark was set at the BODY size, raised 0.4em: 10.66pt tall where
+	// pdfTeX's is about 8pt, so the line carrying it took a \lineskip the reference's
+	// line does not and every page with notes held fewer lines.
+	face := e.curFont
+	if sf, ok := face.(scalableFont); ok {
+		face = sf.atSize(scriptSizeOf(e.curFont.sizePt()))
+	}
 	var mk []node
 	for _, r := range mark {
-		w, h, d := e.curFont.charDimsSP(r)
-		mk = append(mk, charNode{ch: r, width: w, height: h, depth: d, srcLine: e.curSrcLine, size: e.curFont.sizePt(), face: e.curFont})
+		w, h, d := face.charDimsSP(r)
+		mk = append(mk, charNode{ch: r, width: w, height: h, depth: d, srcLine: e.curSrcLine, size: face.sizePt(), face: face})
 	}
 	box := hpackSP(mk, packNatural, 0)
-	box.shift = -ptToSP(e.curFont.sizePt() * 2 / 5) // negative shift raises (superscript)
+	box.shift = -ptToSP(e.curFont.sizePt() * 0.413) // negative shift raises (superscript)
 	return box
 }
 
@@ -511,12 +540,19 @@ func (e *Engine) assemblePageBox(page []node, pageNum int, addTopskip bool) *box
 		// net: \kern-3pt, a .4pt rule, \kern2.6pt (latex.ltx:13162-13163). The
 		// gaps here were a flat 10pt and 4pt, 5.4pt more than the reference puts
 		// there.
-		vlist = append(vlist, glueNode{spec: glueSpec{width: e.footinsSkip()}})
+		//
+		// ⛔ The WHOLE glue, stretch and shrink too: findPageBreak credits them to the
+		// page (§1009, addNote), so the packed box must be able to use them. Width
+		// alone packed a page the breaker had let shrink by 2pt at its natural height,
+		// 1.66pt over \vsize with glue_sign normal.
+		vlist = append(vlist, glueNode{spec: e.footinsGlue()})
 		vlist = append(vlist, e.footnoteRuleNodes()...)
-		for i, b := range notes {
-			if i > 0 {
-				vlist = append(vlist, glueNode{spec: glueSpec{width: 3 * unity}})
-			}
+		// Notes follow each other with NOTHING between them: begin_insert_or_adjust
+		// sets prev_depth to ignore_depth (tex.web §1101), so no baselineskip joins two
+		// inserts, and the pitch is the one note's depth plus the next one's strut. The
+		// 3pt this put here stood in for the strut the note lacked (footnoteStrutted), and
+		// was charged to nobody: the breaker takes a note's height plus depth, no more.
+		for _, b := range notes {
 			vlist = append(vlist, b)
 		}
 	}

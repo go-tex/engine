@@ -336,6 +336,7 @@ type Engine struct {
 	// recursively flush pending footnotes.
 	footnoteCounter  int
 	pendingFootnotes []*boxNode
+	footinsInit      bool // the class kernel installed \skip\footins (see footinsGlue)
 	buildingFootnote bool
 	levels           []mouthLevel // the input levels below this one (see pushInputLevel)
 	noBase           bool         // when true, getNext does not fall through to the base string

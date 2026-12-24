@@ -23,7 +23,11 @@ func ruleWidths(ns []node) []int {
 func pageRules(e *Engine) []int {
 	var out []int
 	for _, p := range e.Pages() {
-		out = append(out, ruleWidths([]node{p})...)
+		for _, w := range ruleWidths([]node{p}) {
+			if w != 0 { // a zero-width rule draws nothing: the note's own strut is one
+				out = append(out, w)
+			}
+		}
 	}
 	return out
 }

@@ -70,6 +70,10 @@ type pageSoFar struct {
 	// 19652): \skip\footins once, then the height+depth of every note. The goal
 	// moves, page_total does not.
 	cut int
+	// splitUp and insertPenalties are §1008's: a note that did not fit, and the float
+	// costs its insertions have added (insertNote).
+	splitUp         bool
+	insertPenalties int
 }
 
 // addNote is "Create a page insertion node" (tex.web §1009) and the insert case of
@@ -80,19 +84,57 @@ type pageSoFar struct {
 // and depth. page_total and page_depth are left alone.
 //
 // §1009 also reports "Infinite glue shrinkage inserted from \skip" for a shrink of
-// non-normal order; the engine's glueSpec carries no shrink order, so the shrink is
-// taken as finite, which is what TeX does after the error.
+// non-normal order. TeX adds the shrink as finite whatever its order (glueSpec does
+// carry shrinkOrder; it is deliberately ignored here), and the engine has no
+// diagnostic channel on which that error could be raised, so it is not reported.
 func (p *pageSoFar) addNote(fn footnoteNode, first bool, footins glueSpec) {
 	if first {
-		p.cut += footins.width
-		o := footins.stretchOrder
-		if o < 0 || o >= len(p.stretch) {
-			o = 0
-		}
-		p.stretch[o] += footins.stretch
-		p.shrink += footins.shrink
+		p.chargeFootins(footins)
 	}
 	p.cut += fn.body.height + fn.body.depth
+}
+
+// chargeFootins is the first half of §1009: \skip\footins off page_goal, its stretch and
+// shrink into the page's glue.
+func (p *pageSoFar) chargeFootins(footins glueSpec) {
+	p.cut += footins.width
+	o := footins.stretchOrder
+	if o < 0 || o >= len(p.stretch) {
+		o = 0
+	}
+	p.stretch[o] += footins.stretch
+	p.shrink += footins.shrink
+}
+
+// footFloatPenalty is \floatingpenalty as latex.ltx's \@footnotetext sets it (\@MM,
+// 10000) for the insertion; the ins node's float_cost.
+const footFloatPenalty = 10000
+
+// insertNote is §1008's insert case in full: once the first note has paid \skip\footins,
+// a note whose height and depth fit in what the page has left (delta = page_goal -
+// page_total - page_depth + page_shrink) lowers the goal by that much; one that does not
+// is split_up, and every split insertion adds its float_cost to insert_penalties, which
+// from 10000 on makes each later breakpoint cost awful_bad (§1005): the page cannot end
+// after the line that carries the note, so it ends before it, as pdfTeX's does.
+//
+// The SPLIT itself (§1010: how much of the note stays on this page) is not ported; the
+// goal is not lowered by the part that would have stayed.
+func (p *pageSoFar) insertNote(fn footnoteNode, first bool, footins glueSpec, vsize int) {
+	if p.splitUp {
+		p.insertPenalties += footFloatPenalty
+		return
+	}
+	if first {
+		p.chargeFootins(footins)
+	}
+	h := fn.body.height + fn.body.depth
+	delta := p.goalFor(vsize) - p.total - p.depth + p.shrink
+	if h <= 0 || h <= delta {
+		p.cut += h
+		return
+	}
+	p.splitUp = true
+	p.insertPenalties += footFloatPenalty
 }
 
 // goalFor is page_goal for a page whose \vsize is vsize: the goal TeX prints in
@@ -441,7 +483,9 @@ func (e *Engine) findPageBreak(list []node, start int) int {
 			// merely taller than \vsize. With the early return in place, every page
 			// whose glue could have been tightened stopped one item short, and the
 			// shrink was computed and then never consulted.
-			if b >= awfulBad { // overfull beyond what the page's glue can shrink
+			// insert_penalties >= 10000 makes c awful_bad whatever b is (tex.web §1005,
+			// "if insert_penalties>=10000 then c:=awful_bad"), a forced break included.
+			if b >= awfulBad || page.insertPenalties >= 10000 { // overfull, or a note that did not fit
 				if best >= 0 {
 					return best
 				}
@@ -509,7 +553,7 @@ func (e *Engine) findPageBreak(list []node, start int) int {
 		// above the bottom of the text block, and the body gave up 88.9pt against
 		// the reference's 35.9).
 		if fn, isFn := list[i].(footnoteNode); isFn {
-			page.addNote(fn, !sawFootnote, e.footinsGlue())
+			page.insertNote(fn, !sawFootnote, e.footinsGlue(), vsize)
 			sawFootnote = true
 			continue
 		}

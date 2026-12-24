@@ -294,8 +294,32 @@ func TestFootnoteLowersTheGoalNotTheTotal(t *testing.T) {
 	}
 }
 
-// footinsGlue returns the register's own glue when it has a width, and the class
-// default (size10.clo:203, 9pt plus 4pt minus 2pt) when nobody set it.
+// tex.web §1008: a note that does not fit in what the page has left is split_up and adds
+// its float_cost to insert_penalties; once split, every later note adds its own too and
+// lowers nothing. A note that fits lowers the goal by its height and depth.
+func TestInsertNoteSplitsUpAndCountsPenalties(t *testing.T) {
+	note := func(h int) footnoteNode {
+		return footnoteNode{body: &boxNode{kind: vbox, height: h * unity}}
+	}
+	skip := glueSpec{width: 10 * unity}
+	vsize := 100 * unity
+	p := pageSoFar{total: 50 * unity}
+	p.insertNote(note(20), true, skip, vsize) // room: 100-10-50 = 40
+	if p.splitUp || p.insertPenalties != 0 || p.cut != 30*unity {
+		t.Fatalf("fitting note: splitUp=%v penalties=%d cut=%d", p.splitUp, p.insertPenalties, p.cut)
+	}
+	p.insertNote(note(30), false, skip, vsize) // room: 100-30-50 = 20 < 30
+	if !p.splitUp || p.insertPenalties != footFloatPenalty || p.cut != 30*unity {
+		t.Fatalf("overflowing note: splitUp=%v penalties=%d cut=%d", p.splitUp, p.insertPenalties, p.cut)
+	}
+	p.insertNote(note(1), false, skip, vsize)
+	if p.insertPenalties != 2*footFloatPenalty || p.cut != 30*unity {
+		t.Fatalf("note after a split: penalties=%d cut=%d", p.insertPenalties, p.cut)
+	}
+}
+
+// footinsGlue returns the register's own glue when anything set it, and the class
+// default (size10.clo:203, 9pt plus 4pt minus 2pt) when nobody did.
 func TestFootinsGlueReadsTheRegisterOrTheDefault(t *testing.T) {
 	e := New()
 	if err := e.LoadLaTeX(); err != nil {
@@ -312,13 +336,21 @@ func TestFootinsGlueReadsTheRegisterOrTheDefault(t *testing.T) {
 	if g := e.footinsGlue(); g != own {
 		t.Errorf("a set register: got %+v, want %+v", g, own)
 	}
-	// Width zero with a stretch is still "unset": the default stands.
-	e.storeSkip(e.getCount(m.code), glueSpec{stretch: 5 * unity, shrink: 5 * unity})
-	if g := e.footinsGlue(); g != def {
-		t.Errorf("a zero-width register: got %+v, want the default %+v", g, def)
+	// Width zero with a stretch is a register something wrote: honoured.
+	fil := glueSpec{stretch: unity, stretchOrder: 1}
+	e.storeSkip(e.getCount(m.code), fil)
+	if g := e.footinsGlue(); g != fil {
+		t.Errorf("0pt plus 1fil: got %+v, want it verbatim", g)
 	}
+	// Wholly zero and never installed by a class: nobody set it, the default stands.
 	e.storeSkip(e.getCount(m.code), glueSpec{})
 	if g := e.footinsGlue(); g != def {
 		t.Errorf("an empty register: got %+v, want the default %+v", g, def)
+	}
+	// Once the class kernel has installed a value, zero is the document's choice.
+	e.setFootinsSkip(7 * unity)
+	e.storeSkip(e.getCount(m.code), glueSpec{})
+	if g := e.footinsGlue(); g != (glueSpec{}) || e.footinsSkip() != 0 {
+		t.Errorf("an explicit 0pt after the kernel: got %+v, want zero", g)
 	}
 }
