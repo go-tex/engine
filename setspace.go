@@ -327,6 +327,23 @@ func (e *Engine) doSetfontsize() {
 	e.syncNormalBaselineskip()
 }
 
+// setBaselineskipDirect is a plain assignment to \baselineskip (\baselineskip=,
+// \setlength, \addtolength). It is not a line-spacing request, so it must leave
+// the stretch factor alone: baselineStretchFactor recovers the factor as
+// baselineskip / baseBaselineskip, and writing only the numerator read a direct
+// 18pt on a 12pt reference as a 1.5 stretch that every later size multiplied
+// (\small gave 16.9pt where pdfTeX gives 13.6pt). The reference moves with it, so
+// the ratio is unchanged; both are scoped like the skip.
+func (e *Engine) setBaselineskipDirect(v int, global bool) {
+	if e.baseBaselineskip > 0 && e.baselineskip > 0 {
+		f := float64(e.baselineskip) / float64(e.baseBaselineskip)
+		if f > 0 {
+			e.setEngineDimen(saveBaseBaselineskip, &e.baseBaselineskip, int(float64(v)/f+0.5), global)
+		}
+	}
+	e.setEngineDimen(saveBaselineskip, &e.baselineskip, v, global)
+}
+
 // baselineStretchFactor is the line-spacing factor in force — what \selectfont
 // multiplies the font's skip by (\baselinestretch, latex.ltx l.8542).
 //
