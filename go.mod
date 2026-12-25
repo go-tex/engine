@@ -6,12 +6,12 @@ require (
 	github.com/go-deltasync/seqdiff v0.2.0
 	github.com/go-gfx/gfx v0.45.2
 	github.com/go-opentype/opentype v0.27.0
-	github.com/go-pdfkit/extract v0.12.0
+	github.com/go-pdfkit/extract v0.13.0
 	github.com/go-pdfkit/pdfkit v0.28.0
-	github.com/go-pdfkit/reader v0.23.0
+	github.com/go-pdfkit/reader v0.24.1
 	github.com/go-tex/math v0.68.0
 	github.com/go-tex/pdfrender v0.3.3
-	github.com/go-tex/texmf v0.9.0
+	github.com/go-tex/texmf v0.10.0
 	github.com/go-tex/tfm v0.1.1
 	github.com/go-typeset/hyphenation v1.0.1
 	github.com/go-typeset/linebreak v1.13.0
