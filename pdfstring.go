@@ -462,12 +462,9 @@ func skipOneGroup(toks []tok, j int) int {
 // skipOneGroup returned for j and past j. A group with no closing brace, as a
 // conditional in a title can leave one, runs to the end of the list.
 //
-// end <= j means no group opens at j (skipOneGroup returns j itself), so there is
-// nothing inside one: the body is nil, for every list and every j.
+// end == j means no group opens at j, and the body is empty: the low bound of the
+// last slice is clamped to end, so the function needs no case of its own for it.
 func groupBody(toks []tok, j, end int) []tok {
-	if end <= j {
-		return nil
-	}
 	depth := 0
 	for i := j; i < end; i++ {
 		if toks[i].cs_ {
@@ -482,7 +479,7 @@ func groupBody(toks []tok, j, end int) []tok {
 			}
 		}
 	}
-	return toks[j+1 : end]
+	return toks[min(j+1, end):end]
 }
 
 // macroPlainText renders a macro's body (\@title, \@author) as plain text for PDF

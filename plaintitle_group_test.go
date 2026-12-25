@@ -86,6 +86,15 @@ func TestPlainTitleUnbracedSpaceArgument(t *testing.T) {
 	}
 }
 
+func TestGroupBodyWithoutAGroup(t *testing.T) {
+	toks := titleToks(`ab`)
+	for j := 0; j <= len(toks); j++ {
+		if got := groupBody(toks, j, skipOneGroup(toks, j)); len(got) != 0 {
+			t.Errorf("at %d: got %v, want nothing", j, got)
+		}
+	}
+}
+
 func TestSplitClassNumberUnclosedGroup(t *testing.T) {
 	e := New()
 	for _, c := range []struct{ entry, title string }{
