@@ -152,11 +152,9 @@ func TestStructureClassNumberInBookmark(t *testing.T) {
 
 // hyperref's threshold for \hskip and \kern is 1ex (4.3pt at 10pt), while any
 // positive \hspace is a space. A kern takes no stretch or shrink, so "plus" and
-// "minus" after it are text.
-//
-// "\kern 9mu" outside math departs from TeX on purpose: §456 reports an illegal
-// unit, reads 9pt and typesets "mu". The unit is dropped here instead of being
-// left in the title of a document that is in error.
+// "minus" after it are text. So is a unit TeX refuses there, with the number read
+// in pt (§459): "mu" outside \mkern and \mskip, "fil" in a kern or in the width
+// of a glue. \mkern and \mskip refuse any other unit and read mu (§456).
 func TestPlainTitleSpaceThreshold(t *testing.T) {
 	for title, want := range map[string]string{
 		`a\hskip 2pt b\kern 4pt c`:          "abc",
@@ -164,7 +162,13 @@ func TestPlainTitleSpaceThreshold(t *testing.T) {
 		`a\hskip 1.1ex b\kern 1.1ex c`:      "a b c",
 		`a\hskip 1em b\kern .1in c`:         "a b c",
 		`a\hskip 1mm b\kern 2mm c`:          "ab c",
-		`a\hskip 300000sp b\kern 9mu c`:     "a b c",
+		`a\hskip 300000sp b\kern 9mu c`:     "a b mu c",
+		`a\kern 1mu b`:                      "amu b",
+		`a\kern 9fil b`:                     "a fil b",
+		`a\hskip 1fil b`:                    "afil b",
+		`a\hskip 0pt plus 1fil b`:           "ab",
+		`a\hskip 1pt minus 1filll b`:        "ab",
+		`a\hskip 9 b`:                       "a b",
 		`a\hskip -8pt b\hspace{1pt}c`:       "ab c",
 		`a\hskip\myskip b\kern\mydim c`:     "a b c",
 		`a\hskip .5\mydim b\kern 2\mydim c`: "ab c",
@@ -196,7 +200,7 @@ func TestPlainTitleSkipsDimensions(t *testing.T) {
 	got := structureEventsOf(t, `\documentclass{article}
 \newdimen\mydim \mydim=5pt
 \begin{document}
-\section{a\hskip 1.5em plus 2pt minus -1pt b\kern-.1em c\hskip\mydim d\vspace{2pt}e\hspace*{3pt}f\vskip 1fil g\hskip -2true mm $h\mkern 3mu\mskip 3mu i$}
+\section{a\hskip 1.5em plus 2pt minus -1pt b\kern-.1em c\hskip\mydim d\vspace{2pt}e\hspace*{3pt}f\vskip 0pt plus 1fil g\hskip -2true mm $h\mkern 3mu\mskip 3mu i$}
 \end{document}
 `)
 	wantEvents(t, got, []StructureEvent{{Kind: StructHeading, Level: 1, Number: "1", Text: "a bc de fgh i"}})

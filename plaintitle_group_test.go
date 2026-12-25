@@ -86,6 +86,25 @@ func TestSplitClassNumberUnclosedGroup(t *testing.T) {
 	}
 }
 
+// The units TeX refuses are text (tex.web §456, §459, §461). The math renderer
+// refuses these documents, so the title is rendered directly.
+func TestPlainTitleRefusedMathUnits(t *testing.T) {
+	e := New()
+	for title, want := range map[string]string{
+		`a$\mkern 9pt b$`:           "apt b",
+		`a$\mkern 9em b$`:           "aem b",
+		`a$\mkern 1fil b$`:          "afil b",
+		`a$\mkern 2truemu b$`:       "atruemu b",
+		`a$\mskip 3em b$`:           "a em b",
+		`a$\mskip 1mu plus 1fil b$`: "a b",
+		`a$\mskip 1mu plus 1pt b$`:  "a pt b",
+	} {
+		if got := e.tokensToPlainText(titleToks(title)); got != want {
+			t.Errorf("%q: got %q, want %q", title, got, want)
+		}
+	}
+}
+
 // FuzzPlainTitle runs the bookmark rendering of a title over any token list,
 // balanced or not.
 func FuzzPlainTitle(f *testing.F) {
