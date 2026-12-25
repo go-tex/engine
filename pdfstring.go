@@ -462,9 +462,14 @@ func skipOneGroup(toks []tok, j int) int {
 // skipOneGroup returned for j and past j. A group with no closing brace, as a
 // conditional in a title can leave one, runs to the end of the list.
 //
-// end == j means no group opens at j, and the body is empty: the low bound of the
-// last slice is clamped to end, so the function needs no case of its own for it.
+// The result is nil when no group opens at j (end <= j: skipOneGroup returns j
+// itself), and empty but not nil for the group {}: absent and empty differ. The
+// low bound of the last slice is clamped to end, so the slice is in range for
+// every j.
 func groupBody(toks []tok, j, end int) []tok {
+	if end <= j {
+		return nil
+	}
 	depth := 0
 	for i := j; i < end; i++ {
 		if toks[i].cs_ {

@@ -89,9 +89,13 @@ func TestPlainTitleUnbracedSpaceArgument(t *testing.T) {
 func TestGroupBodyWithoutAGroup(t *testing.T) {
 	toks := titleToks(`ab`)
 	for j := 0; j <= len(toks); j++ {
-		if got := groupBody(toks, j, skipOneGroup(toks, j)); len(got) != 0 {
-			t.Errorf("at %d: got %v, want nothing", j, got)
+		if got := groupBody(toks, j, skipOneGroup(toks, j)); got != nil {
+			t.Errorf("at %d: got %#v, want nil for no group", j, got)
 		}
+	}
+	braces := titleToks(`{}`)
+	if got := groupBody(braces, 0, skipOneGroup(braces, 0)); got == nil || len(got) != 0 {
+		t.Errorf("{}: got %#v, want an empty body that is not nil", got)
 	}
 }
 
