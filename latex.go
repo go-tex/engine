@@ -1041,6 +1041,16 @@ const MiniLaTeXKernel = `
 \def\@toplist{}
 \def\@midlist{}
 \def\@currlist{}
+% placeins' \FloatBarrier tests those registers, which stay empty here, so as loaded it is
+% a no-op. packages.go pushes \gotex@placeinsbind after placeins.sty: the barrier becomes
+% a node on the vertical list that the float placer (floatplace.go) acts on, with
+% placeins' own semantics: a page holding a bottom float, or floats still waiting, is
+% flushed as by \clearpage, and the top of the page is closed to new floats.
+\def\gotex@placeinsbind{%
+  \def\FloatBarrier{\par\begingroup
+    \xdef\gotex@fbo{\ifx\@fb@botlist\@empty b\fi\ifx\@fb@topbarrier\@empty a\fi}%
+    \endgroup\gotex@floatbarriernode{\gotex@fbo}}%
+  \ifx\@fb@topbarrier\@empty\else\def\@fb@topbarrier{\gotex@suppresstopnode}\fi}
 % \subfile{file} / \subfileinclude{file} (subfiles package): typeset file.tex as
 % part of this document. A subfile is often bare section content, but it may carry
 % its own \documentclass[main]{subfiles} … \begin{document} … \end{document}

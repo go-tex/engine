@@ -826,7 +826,7 @@ func (e *Engine) startRevtexBody() {
 		e.switchToTwoColumn(nil) // taller than the page: no room to share
 		return
 	}
-	e.mvl = nil
+	e.mvl, e.barriers = nil, nil // the marks indexed the list the span just took
 	e.enterTwoColumnMeasure()
 	e.twoColumn = true
 	e.colRegions = append(e.colRegions, colRegion{at: 0, cols: 2, span: span, colW: e.hsize})

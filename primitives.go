@@ -3010,6 +3010,27 @@ func (e *Engine) loadStomach() {
 	// page placement. It is registered unconditionally but reached only when the substrate
 	// (loaded only under the flag) redefines \@float to call it.
 	e.prim("gotex@floatbegin", func(e *Engine) { e.doFloatBegin() })
+	// \gotex@floatbarriernode is what placeins' \FloatBarrier becomes once the package is
+	// loaded (packages.go): it marks the barrier in the main vertical list for
+	// pagesWithFloats, and only there (never inside a \vbox or minipage).
+	// Its braced argument carries the package options: "b" = [below] (the bottom list
+	// is not consulted), "a" = [above] (the top is not closed afterwards).
+	e.prim("gotex@floatbarriernode", func(e *Engine) {
+		opts := e.readBraceNameX()
+		if floatsEnabled() && e.internalVertical == 0 {
+			e.markBarrier(barrierAt{
+				below: strings.Contains(opts, "b"),
+				above: strings.Contains(opts, "a"),
+			})
+		}
+	})
+	// \gotex@suppresstopnode is \suppressfloats[t] as placeins' [section] option runs it
+	// after a heading: it closes the top of the current page to new floats.
+	e.prim("gotex@suppresstopnode", func(e *Engine) {
+		if floatsEnabled() && e.internalVertical == 0 {
+			e.markBarrier(barrierAt{topOnly: true})
+		}
+	})
 	e.loadBoxCmds()
 }
 
@@ -3236,6 +3257,19 @@ func (e *Engine) doIfstar() {
 		return
 	}
 	e.push(halveParamHashes(no))
+}
+
+// markBarrier records a \FloatBarrier at the current end of the main vertical list.
+// It ends the paragraph, as contribute does, and adds NO node: in LaTeX a barrier with
+// nothing to flush leaves nothing on the list, so every reader of e.mvl (the page
+// builder, pageOfIndex, \lastskip) must see the list it would see without one.
+func (e *Engine) markBarrier(b barrierAt) {
+	e.endParagraph()
+	if e.buildingFootnote {
+		return // a footnote or running head has its own list: e.mvl is not the page's
+	}
+	b.at = len(e.mvl)
+	e.barriers = append(e.barriers, b)
 }
 
 // contribute adds top-level vertical material to the main vertical list. A
