@@ -187,7 +187,7 @@ func (e *Engine) splitClassNumber(name string, toks []tok) (number, title []tok,
 				if end == j {
 					return nil, nil, "", false
 				}
-				args[k], j = toks[j+1:end-1], end
+				args[k], j = groupBody(toks, j, end), end
 			}
 			if num := e.plainTitle(args[1]); num != "" {
 				lead = num + ". "

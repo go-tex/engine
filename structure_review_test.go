@@ -153,6 +153,10 @@ func TestStructureClassNumberInBookmark(t *testing.T) {
 // hyperref's threshold for \hskip and \kern is 1ex (4.3pt at 10pt), while any
 // positive \hspace is a space. A kern takes no stretch or shrink, so "plus" and
 // "minus" after it are text.
+//
+// "\kern 9mu" outside math departs from TeX on purpose: §456 reports an illegal
+// unit, reads 9pt and typesets "mu". The unit is dropped here instead of being
+// left in the title of a document that is in error.
 func TestPlainTitleSpaceThreshold(t *testing.T) {
 	for title, want := range map[string]string{
 		`a\hskip 2pt b\kern 4pt c`:          "abc",

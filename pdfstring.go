@@ -153,7 +153,7 @@ func (e *Engine) appendPlain(b *strings.Builder, toks []tok, depth int) {
 			end := skipOneGroup(toks, j)
 			if t.cs == "hspace" && end > j {
 				// \HyPsd@hspacetest: any positive length is a space.
-				if _, width := e.skipGlue(toks[j+1:end-1], 0); width > 0 {
+				if _, width := e.skipGlue(groupBody(toks, j, end), 0); width > 0 {
 					b.WriteByte(' ')
 				}
 			}
@@ -437,6 +437,27 @@ func skipOneGroup(toks []tok, j int) int {
 		}
 	}
 	return len(toks)
+}
+
+// groupBody returns what is inside the braced group at toks[j:end], end being what
+// skipOneGroup returned for j and past j. A group with no closing brace, as a
+// conditional in a title can leave one, runs to the end of the list.
+func groupBody(toks []tok, j, end int) []tok {
+	depth := 0
+	for i := j; i < end; i++ {
+		if toks[i].cs_ {
+			continue
+		}
+		switch toks[i].cat {
+		case catBegin:
+			depth++
+		case catEnd:
+			if depth--; depth == 0 {
+				return toks[j+1 : i]
+			}
+		}
+	}
+	return toks[j+1 : end]
 }
 
 // macroPlainText renders a macro's body (\@title, \@author) as plain text for PDF
