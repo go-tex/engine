@@ -1053,7 +1053,12 @@ func (e *Engine) doCheckEnv() {
 // The walk shares pendingScanBudget with pendingHoldsEndOf; once spent the answer
 // is true, so nothing is read ahead in the file.
 func (e *Engine) pendingHoldsEnd() bool {
-	return e.scanPending(func([]tok) bool { return true })
+	return e.scanPending(func(t tok, _ []tok) bool {
+		if t.cs_ && t.cs == "end" {
+			return true
+		}
+		return false
+	})
 }
 
 // undefinedEnvAsCode rescues the body of an undefined environment that is plainly

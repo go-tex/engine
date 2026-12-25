@@ -71,7 +71,10 @@ const pendingScanBudget = 1 << 22
 
 // pendingHoldsEndOf reports whether the pending token lists carry \end{name}.
 func (e *Engine) pendingHoldsEndOf(name string) bool {
-	return e.scanPending(func(rest []tok) bool {
+	return e.scanPending(func(t tok, rest []tok) bool {
+		if !t.cs_ || t.cs != "end" {
+			return false
+		}
 		if len(rest) < len(name)+2 {
 			return false
 		}
@@ -79,15 +82,18 @@ func (e *Engine) pendingHoldsEndOf(name string) bool {
 		for _, r := range rest[1 : len(name)+1] {
 			got += string(r.ch)
 		}
-		return rest[0].cat == catBegin && got == name && rest[len(name)+1].cat == catEnd
+		if rest[0].cat == catBegin && got == name && rest[len(name)+1].cat == catEnd {
+			return true
+		}
+		return false
 	})
 }
 
-// scanPending reports whether a pending \end satisfies match, which is given the
-// tokens following it, looking at the list being read first. Once pendingScanBudget
-// is spent it answers true: the body is then read as ordinary tokens, and no source
-// is read raw on a guess.
-func (e *Engine) scanPending(match func(rest []tok) bool) bool {
+// scanPending reports whether a pending token satisfies match, which is given each
+// token and those following it, looking at the list being read first. Once
+// pendingScanBudget is spent it answers true: the body is then read as ordinary
+// tokens, and no source is read raw on a guess.
+func (e *Engine) scanPending(match func(t tok, rest []tok) bool) bool {
 	for n := len(e.lists) - 1; n >= 0; n-- {
 		l := e.lists[n]
 		if e.pendingScanned >= pendingScanBudget {
@@ -99,10 +105,7 @@ func (e *Engine) scanPending(match func(rest []tok) bool) bool {
 				return true
 			}
 			e.pendingScanned++
-			if !t.cs_ || t.cs != "end" {
-				continue
-			}
-			if match(l[i+1:]) {
+			if match(t, l[i+1:]) {
 				return true
 			}
 		}
