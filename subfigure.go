@@ -19,6 +19,15 @@ package engine
 // (2) points \linewidth/\columnwidth at the panel width so \includegraphics
 // [width=\linewidth] fills the panel rather than the outer text block.
 func (e *Engine) doSubfigure(captype string) {
+	// Both forms are built on the LaTeX format (\c@subfigure, \@currenvir,
+	// \gotex@parboxreset). Without it the name is what it is to plain TeX,
+	// undefined, and is refused as such rather than as the first macro it needs.
+	if e.eq["gotex@parboxreset"] == nil {
+		if !e.tolerant() {
+			e.fail("Undefined control sequence \\" + captype)
+		}
+		return
+	}
 	// The name serves TWO packages. subcaption/subfig spell it as an ENVIRONMENT,
 	// \begin{subfigure}[pos]{width}…\end{subfigure}; the older subfigure package
 	// spells it as a COMMAND, \subfigure[caption]{content}, and 5 of the 200 papers

@@ -388,6 +388,11 @@ func (e *Engine) typesetGroupToVbox(toks []tok) *boxNode {
 	e.buildingFootnote = true
 	e.restrictedH = false // a vertical list of its own, even when called from inside a box
 	defer func() { e.restrictedH = savedRestricted }()
+	// Nor is a box being built around this one the current list (currentList):
+	// \unskip at the end of a minipage inside an \hbox must act on the minipage.
+	savedBoxLists := e.boxLists
+	e.boxLists = nil
+	defer func() { e.boxLists = savedBoxLists }()
 
 	e.push(append(append([]tok{}, toks...), csTok("par"), sentinel))
 	for e.err == nil {

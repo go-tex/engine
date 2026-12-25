@@ -127,6 +127,10 @@ func (e *Engine) doMulticols() {
 //
 // The product n·\columnsep is a <factor><internal dimen>, which TeX refuses beyond
 // \maxdimen ("Dimension too large", tex.web §460) and replaces by \maxdimen. The
+// replacement is positive whatever the sign of \columnsep: §448 applies the written
+// minus sign of \advance\hsize-... afterwards, so an overflow always NARROWS the
+// column (multicol.dtx: \advance\hsize-\col@number\columnsep; tectonic gives
+// -1638.4pt for \hsize=0pt, \columnsep=-\maxdimen, 20 columns). The
 // sums are taken in 64 bits: int is 32 bits on 386 and arm, where 19 gaps of a
 // large \columnsep wrapped round to a positive width.
 func (e *Engine) multicolWidth(n int) int {
@@ -135,7 +139,7 @@ func (e *Engine) multicolWidth(n int) int {
 		if !e.tolerant() {
 			e.fail("Dimension too large.")
 		}
-		product = max(min(product, maxDimenSP), -maxDimenSP)
+		product = maxDimenSP
 	}
 	return int((int64(e.hsize) + int64(e.columnsep) - product) / int64(n))
 }

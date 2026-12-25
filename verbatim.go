@@ -62,17 +62,32 @@ func (e *Engine) doVerbatim() {
 	e.mvlAppendGap()
 }
 
-// pendingScanBudget bounds the pending tokens (and lists) pendingHoldsEndOf visits
-// over a whole run. It is asked once per \begin{verbatim}, and each answer may walk
-// everything still pending, so a collected body of N unmatched \begin{verbatim} costs
-// N² token visits without a bound. A real document asks from just before its own
-// \end{verbatim} and stays orders of magnitude below it.
+// pendingScanBudget bounds the pending tokens (and lists) scanPending visits over
+// a whole run (Run resets it). It is asked once per \begin{verbatim} and once per
+// undefined environment, and each answer may walk everything still pending, so a
+// collected body of N unmatched ones costs N² token visits without a bound. A real
+// document asks from just before its own \end and stays orders of magnitude below it.
 const pendingScanBudget = 1 << 22
 
-// pendingHoldsEndOf reports whether the pending token lists carry \end{name},
-// looking at the list being read first. Once pendingScanBudget is spent it answers
-// true: the body is then set as ordinary text, and no source is read raw on a guess.
+// pendingHoldsEndOf reports whether the pending token lists carry \end{name}.
 func (e *Engine) pendingHoldsEndOf(name string) bool {
+	return e.scanPending(func(rest []tok) bool {
+		if len(rest) < len(name)+2 {
+			return false
+		}
+		got := ""
+		for _, r := range rest[1 : len(name)+1] {
+			got += string(r.ch)
+		}
+		return rest[0].cat == catBegin && got == name && rest[len(name)+1].cat == catEnd
+	})
+}
+
+// scanPending reports whether a pending \end satisfies match, which is given the
+// tokens following it, looking at the list being read first. Once pendingScanBudget
+// is spent it answers true: the body is then read as ordinary tokens, and no source
+// is read raw on a guess.
+func (e *Engine) scanPending(match func(rest []tok) bool) bool {
 	for n := len(e.lists) - 1; n >= 0; n-- {
 		l := e.lists[n]
 		if e.pendingScanned >= pendingScanBudget {
@@ -87,15 +102,7 @@ func (e *Engine) pendingHoldsEndOf(name string) bool {
 			if !t.cs_ || t.cs != "end" {
 				continue
 			}
-			rest := l[i+1:]
-			if len(rest) < len(name)+2 {
-				continue
-			}
-			got := ""
-			for _, r := range rest[1 : len(name)+1] {
-				got += string(r.ch)
-			}
-			if rest[0].cat == catBegin && got == name && rest[len(name)+1].cat == catEnd {
+			if match(l[i+1:]) {
 				return true
 			}
 		}

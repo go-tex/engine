@@ -642,6 +642,7 @@ const LaTeX2eClassLead = `
   \if@listfirst \@listfirstfalse \vskip-\parskip \else \vskip\itemsep \fi
   \global\@inlabeltrue
   \everypar{%
+    \@minipagefalse % ltlists.dtx:964-965
     \if@inlabel
       \global\@inlabelfalse
       {\setbox\z@\lastbox \ifvoid\z@ \kern-\itemindent \fi}%
@@ -701,7 +702,7 @@ const LaTeX2eClassLead = `
 % at each end of every list that follows running text (#685). This copy was the
 % CORRECT one, and having two is what let the other three diverge unnoticed, so
 % there is one now and all four call it.
-\def\@trivlist{\gotex@listtopsp\gotex@tripadd\gotex@tripadd\z@\@minipagefalse\begingroup\@listfirsttrue\def\@itemlabel{}}
+\def\@trivlist{\gotex@listtopsp\gotex@tripadd\gotex@tripadd\z@\begingroup\@listfirsttrue\def\@itemlabel{}}
 \def\trivlist{\@trivlist}
 % \@endpetrue is \@endparenv's last word (ltlists.dtx), after the space: it is
 % what makes \end run \@doendpe, so the next line is flush unless a blank line
@@ -720,7 +721,10 @@ const LaTeX2eClassLead = `
 % its items a bare baseline apart: description gave 13.6pt where real LaTeX gives
 % 22.5. A trivlist with a single \item — a theorem, amsart's author block — is
 % unaffected, the flag suppressing the space on the first one.
-\def\@gotexitem[#1]{\par\@iteminterspace\noindent#1\ }
+% The minipage switch is cleared by the ITEM, not by \@trivlist: ltlists.dtx's
+% \@trivlist (596-627) does not touch it, \@item's \everypar does (964-965). So an
+% \addvspace between the list's opening and its first \item is still suppressed.
+\def\@gotexitem[#1]{\par\@iteminterspace\noindent\@minipagefalse#1\ }
 `
 
 // leaveVMode is \leavevmode: in vertical mode it starts a paragraph, so the box
