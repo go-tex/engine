@@ -381,9 +381,9 @@ const MiniLaTeXKernel = `
 \def\@listfirstfalse{\let\if@listfirst\iffalse}
 % Between two items of a \trivlist, as \@item does it (ltlists.dtx:959-960):
 % \addvspace\itemsep, so a glue already on the list is merged by maximum. The
-% \parsep is the next paragraph's own \parskip: \trivlist sets \parsep to the
-% outer \parskip (ltlists.dtx:636) and leaves \parskip alone, so nothing else is
-% added here. (\list's items have their own copies, which set \parskip\parsep.)
+% \parsep is the next paragraph's own \parskip: LaTeX's \trivlist sets \parsep to
+% the outer \parskip (ltlists.dtx:636), and the \trivlist here leaves \parskip
+% alone, so nothing else is added here. (\list's items have their own copies, which set \parskip\parsep.)
 \def\@iteminterspace{\if@listfirst\@listfirstfalse\else
   \addvspace\itemsep\fi}
 % itemize and enumerate are \list{..}{..} in latex.ltx (\enumerate, \itemize after

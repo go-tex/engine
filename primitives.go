@@ -2829,6 +2829,10 @@ func (e *Engine) loadStomach() {
 	// still set on the grid: the rule holds the glue on the page without also eating
 	// the baseline it would otherwise be measured from.
 	//
+	// ⛔ BOTH \@vspace AND \@vspacer END WITH \vskip\z@skip (ltspace.dtx), so
+	// \lastskip is zero after a \vspace and a following \addvspace — a list's
+	// \item or its end — ADDS to the space instead of merging with it.
+	//
 	// Measured on `Premiere ligne du document.\par \vspace*{50pt} Apres le vspace
 	// etoile.\par` in article, the two baselines:
 	//
@@ -2845,10 +2849,12 @@ func (e *Engine) loadStomach() {
 			e.contribute(ruleNode{widthRun: true})
 			e.contribute(penaltyNode{penalty: 10000}) // \nobreak
 			e.contribute(glueNode{spec: g})
+			e.contribute(glueNode{}) // \vskip\z@skip
 			e.prevDepth = saved
 			return
 		}
 		e.contribute(glueNode{spec: g})
+		e.contribute(glueNode{}) // \vskip\z@skip
 	})
 	e.prim("hrulefill", func(e *Engine) {
 		e.placeHGlueNode(glueNode{spec: fillGlue(), leader: leaderRule})

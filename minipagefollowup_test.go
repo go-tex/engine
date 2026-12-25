@@ -153,6 +153,43 @@ func TestTheSpaceBetweenItemsIsAddvspace(t *testing.T) {
 	}
 }
 
+// \@vspace and \@vspacer end with \vskip\z@skip, so a following \addvspace (a
+// trivlist's or a list's \item) adds to the space instead of merging with it. The
+// nested \list rows hold the same total on the reference.
+//
+// Totals are ht+dp from tectonic 0.17.0 (article) of
+// \hbox{\vbox{\hsize200pt \noindent\R\par <body>\par\noindent\R}}, R = \rule{1pt}{8pt}:
+//
+//	trivvspace ht=78.0pt dp=0.0pt; trivvspaceneg ht=63.0pt dp=0.0pt;
+//	itemvspace ht=82.0pt dp=0.0pt; vsadd ht=60.0pt dp=0.0pt; starvsadd ht=60.0pt dp=0.0pt;
+//	listnested ht=108.0pt dp=0.0pt; listnestedend ht=108.0pt dp=0.0pt;
+//	itemizeinlist ht=108.0pt dp=0.0pt;
+func TestVSpaceEndsWithAZeroSkip(t *testing.T) {
+	r := boxRule
+	env := func(name, body string) string { return `\begin{` + name + `}` + body + `\end{` + name + `}` }
+	list := func(body string) string { return `\begin{list}{}{}` + body + `\end{list}` }
+	two := `\item` + r + `\item` + r
+	spaced := func(d string) string { return `\item` + r + `\par\vspace{` + d + `}\item` + r }
+	for _, c := range []struct {
+		name, body string
+		want       int
+	}{
+		{"trivvspace", env("trivlist", spaced("10pt")), 78},
+		{"trivvspaceneg", env("trivlist", spaced("-5pt")), 63},
+		{"itemvspace", env("itemize", spaced("10pt")), 82},
+		{"vsadd", r + `\par\vspace{10pt}\addvspace{6pt}\noindent` + r, 60},
+		{"starvsadd", r + `\par\vspace*{10pt}\addvspace{6pt}\noindent` + r, 60},
+		{"listnested", list(`\item` + r + ` ` + list(two) + ` \item` + r), 108},
+		{"listnestedend", list(`\item` + r + ` ` + list(two) + `\item` + r), 108},
+		{"itemizeinlist", list(`\item` + r + ` ` + env("itemize", two) + ` \item` + r), 108},
+	} {
+		got := boxTotal(t, `\vbox{\hsize200pt \noindent`+r+`\par `+c.body+`\par\noindent`+r+`}`)
+		if got != c.want {
+			t.Errorf("%s: ht+dp = %dpt, want %dpt", c.name, got, c.want)
+		}
+	}
+}
+
 // Inside an \hbox the \unskip ending a minipage acts on the minipage, not on the
 // box's own list. tectonic 0.17.0: M width ht=6.5pt dp=1.5pt wd=220.0pt.
 func TestAMinipageInAnHboxKeepsItsWidth(t *testing.T) {
@@ -261,17 +298,9 @@ func TestPendingEndMatching(t *testing.T) {
 		if got := e.pendingHoldsEnd(); got != c.anyEnd {
 			t.Errorf("%s: pendingHoldsEnd = %v, want %v", c.name, got, c.anyEnd)
 		}
-		// A panic is this case's failure, named like the others.
-		func() {
-			defer func() {
-				if r := recover(); r != nil {
-					t.Errorf("%s: pendingHoldsEndOf panicked: %v", c.name, r)
-				}
-			}()
-			if got := e.pendingHoldsEndOf("verbatim"); got != c.thisEnd {
-				t.Errorf("%s: pendingHoldsEndOf = %v, want %v", c.name, got, c.thisEnd)
-			}
-		}()
+		if got := e.pendingHoldsEndOf("verbatim"); got != c.thisEnd {
+			t.Errorf("%s: pendingHoldsEndOf = %v, want %v", c.name, got, c.thisEnd)
+		}
 	}
 }
 
