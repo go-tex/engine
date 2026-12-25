@@ -67,6 +67,25 @@ func TestPlainTitleUnclosedHSpace(t *testing.T) {
 	}
 }
 
+// With no brace the argument of \hspace and \vspace is the next token, as for any
+// LaTeX macro of one argument (\HyPsd@hspace#1, hyperref.dtx).
+func TestPlainTitleUnbracedSpaceArgument(t *testing.T) {
+	e := New()
+	for title, want := range map[string]string{
+		`a\hspace`:        "a",
+		`a\hspace*`:       "a",
+		`a\hspace bc`:     "ac",
+		`a\hspace* bc`:    "ac",
+		`a\vspace bc`:     "ac",
+		`a\hspace 1pt b`:  "a pt b",
+		`a\hspace\fill b`: "a b",
+	} {
+		if got := e.tokensToPlainText(titleToks(title)); got != want {
+			t.Errorf("%q: got %q, want %q", title, got, want)
+		}
+	}
+}
+
 func TestSplitClassNumberUnclosedGroup(t *testing.T) {
 	e := New()
 	for _, c := range []struct{ entry, title string }{

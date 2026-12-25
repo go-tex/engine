@@ -153,9 +153,16 @@ func (e *Engine) appendPlain(b *strings.Builder, toks []tok, depth int) {
 				j++
 			}
 			end := skipOneGroup(toks, j)
-			if t.cs == "hspace" && end > j {
-				// \HyPsd@hspacetest: any positive length is a space.
-				if _, width := e.skipGlue(groupBody(toks, j, end), 0, false); width > 0 {
+			arg := groupBody(toks, j, end)
+			if end == j {
+				// LaTeX's undelimited argument: with no brace it is the next
+				// token, so \hspace\fill takes \fill and \hspace 1pt takes "1".
+				end = min(j+1, len(toks))
+				arg = toks[j:end]
+			}
+			if t.cs == "hspace" {
+				// \HyPsd@hspacetest (hyperref.dtx): a positive length is a space.
+				if _, width := e.skipGlue(arg, 0, false); width > 0 {
 					b.WriteByte(' ')
 				}
 			}
@@ -454,7 +461,13 @@ func skipOneGroup(toks []tok, j int) int {
 // groupBody returns what is inside the braced group at toks[j:end], end being what
 // skipOneGroup returned for j and past j. A group with no closing brace, as a
 // conditional in a title can leave one, runs to the end of the list.
+//
+// end <= j means no group opens at j (skipOneGroup returns j itself), so there is
+// nothing inside one: the body is nil, for every list and every j.
 func groupBody(toks []tok, j, end int) []tok {
+	if end <= j {
+		return nil
+	}
 	depth := 0
 	for i := j; i < end; i++ {
 		if toks[i].cs_ {
