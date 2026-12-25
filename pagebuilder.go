@@ -632,10 +632,12 @@ func (e *Engine) findPageBreak(list []node, start int) int {
 	//
 	// So: an overfull page fires at its champion, and a page that still fits keeps
 	// everything to the end. 0x3FFFFFFF is awful_bad, @'7777777777 in WEB.
+	// That forced penalty costs awful_bad too when insert_penalties >= 10000
+	// (tex.web §1005), so a note that did not fit fires the page at its champion.
 	final := page
 	final.total += final.depth
 	final.depth = 0
-	if best >= 0 && final.badnessOf(vsize) >= 0x3FFFFFFF {
+	if best >= 0 && (final.badnessOf(vsize) >= 0x3FFFFFFF || final.insertPenalties >= 10000) {
 		return best
 	}
 	return len(list)

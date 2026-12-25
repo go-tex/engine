@@ -312,7 +312,9 @@ func TestInsertNoteSplitsUpAndCountsPenalties(t *testing.T) {
 	}
 	two := note(30) // room: 100-30-50 = 20 < 30
 	two.body.list = []node{&boxNode{height: 15 * unity}, glueNode{}, &boxNode{height: 15 * unity}}
-	// w = 70-50 = 20: the first line would fit, so §1010 splits.
+	// w = 70-50 = 20: the first line would fit, so §1010 splits. The split is not ported:
+	// footSplitStandIn and the unchanged goal are this engine's stand-in, NOT TeX's
+	// values. TeX adds 0 to insert_penalties here and lowers the goal by the 15pt line.
 	p.insertNote(two, false, skip, vsize)
 	if !p.splitUp || p.insertPenalties != footSplitStandIn || p.cut != 30*unity {
 		t.Fatalf("overflowing note: splitUp=%v penalties=%d cut=%d", p.splitUp, p.insertPenalties, p.cut)
@@ -397,7 +399,9 @@ func TestAnUnsplittableNoteEndsThePageAfterItsLine(t *testing.T) {
 
 	// §1005: a forced break fires the page but is its champion only if c <= least; a
 	// -300 that insert_penalties brought to -10300 stays cheaper than -10000.
-	forced := append(list[:5:5], penaltyNode{penalty: -300}, glueNode{},
+	// No glue between the two penalties: it would add the 5pt depth to page_total,
+	// overfill the 62pt goal (60pt so far) and return before the forced break is judged.
+	forced := append(list[:5:5], penaltyNode{penalty: -300},
 		penaltyNode{penalty: -10000}, &boxNode{height: unity})
 	if got := e.findPageBreak(forced, 0); got != 5 {
 		t.Errorf("forced break: page ends at %d, want 5 (the cheaper champion)", got)

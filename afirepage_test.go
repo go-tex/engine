@@ -24,6 +24,8 @@ func TestFindPageBreakFiresThePage(t *testing.T) {
 		{"overfull page", []node{box(60), glueNode{}, box(60), glueNode{}, box(10)}, 1},
 		{"a note that did not fit", []node{box(30), split, glueNode{}, box(10), glueNode{}, box(10)}, 2},
 		{"forced break, nothing cheaper before it", []node{box(30), penaltyNode{penalty: -10000}, box(10)}, 1},
+		// The end of the list is \end's forced break: c = awful_bad there too.
+		{"a note that did not fit, no breakpoint after it", []node{box(30), glueNode{}, box(10), split}, 1},
 	} {
 		if got := e.findPageBreak(c.list, 0); got != c.want {
 			t.Errorf("%s: break at %d, want %d", c.name, got, c.want)
