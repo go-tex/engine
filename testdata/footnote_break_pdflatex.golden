@@ -1,0 +1,4 @@
+# pdfTeX 3.141592653-2.6-1.40.26 (TeX Live 2025/dev/Debian)
+fits-under-goal	43	% t=516.0 plus 4.0 minus 2.0 g=517.0 b=2 p=0 c=2#
+over-goal-within-shrink	43	% t=518.0 plus 4.0 minus 2.0 g=517.0 b=12 p=0 c=12#
+over-goal-beyond-shrink	42	% t=502.0 plus 4.0 minus 2.0 g=517.0 b=5260 p=0 c=5260#

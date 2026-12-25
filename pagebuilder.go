@@ -66,7 +66,124 @@ type pageSoFar struct {
 	depth   int    // page_depth: NOT charged, capped at \maxdepth
 	stretch [4]int // page_so_far[2..5]: finite, fil, fill, filll
 	shrink  int    // page_so_far[6]
+	// cut is what the page's insertions have taken off page_goal (tex.web:19638,
+	// 19652): \skip\footins once, then the height+depth of every note. The goal
+	// moves, page_total does not.
+	cut int
+	// splitUp and insertPenalties are §1008's: a note that did not fit, and the float
+	// costs its insertions have added (insertNote).
+	splitUp         bool
+	insertPenalties int
 }
+
+// addNote is "Create a page insertion node" (tex.web §1009) and the insert case of
+// §1008: the first note of a page pays \skip\footins in full — its width off
+// page_goal, its stretch into page_so_far[2+stretch_order], its shrink into
+// page_shrink (§1009: page_goal:=page_goal-h-width(q); page_so_far[2+stretch_order(q)]
+// += stretch(q); page_shrink += shrink(q)); every note lowers the goal by its height
+// and depth. page_total and page_depth are left alone.
+//
+// §1009 also reports "Infinite glue shrinkage inserted from \skip" for a shrink of
+// non-normal order. TeX adds the shrink as finite whatever its order (glueSpec does
+// carry shrinkOrder; it is deliberately ignored here), and the engine has no
+// diagnostic channel on which that error could be raised, so it is not reported.
+func (p *pageSoFar) addNote(fn footnoteNode, first bool, footins glueSpec) {
+	if first {
+		p.chargeFootins(footins)
+	}
+	p.cut += fn.body.height + fn.body.depth
+}
+
+// chargeFootins is the first half of §1009: \skip\footins off page_goal, its stretch and
+// shrink into the page's glue.
+func (p *pageSoFar) chargeFootins(footins glueSpec) {
+	p.cut += footins.width
+	o := footins.stretchOrder
+	if o < 0 || o >= len(p.stretch) {
+		o = 0
+	}
+	p.stretch[o] += footins.stretch
+	p.shrink += footins.shrink
+}
+
+// footFloatPenalty is \floatingpenalty as latex.ltx's \@footnotetext sets it (\@MM,
+// 20000) for the insertion; the ins node's float_cost.
+const footFloatPenalty = 20000
+
+// footSplitStandIn is what insertNote adds in place of a §1010 split the engine cannot
+// perform. It is not a tex.web value: it is the least insert_penalties that makes every
+// later breakpoint awful_bad (§1005).
+const footSplitStandIn = 10000
+
+// insertNote is §1008's insert case and as much of §1010 as needs no split. Once the
+// first note has paid \skip\footins, a note whose height and depth fit in what the page
+// has left (delta = page_goal - page_total - page_depth + page_shrink) lowers the goal
+// by that much; once the page's insertion is split_up, every later note adds its
+// float_cost to insert_penalties and lowers nothing (tex.web:19610, §1008).
+//
+// A note that does NOT fit goes to §1010: vert_break looks for a split at height
+// page_goal - page_total - page_depth. When it answers null (a one-line note has nowhere
+// to break) the WHOLE note stays on this page: its height and depth come off page_goal
+// and insert_penalties takes eject_penalty, -10000 (tex.web:19668-19678). That negative
+// penalty is in the cost of every later breakpoint, so the page ends at the last one
+// that is not overfull, ahead of any ordinary penalty met earlier.
+//
+// NOT ported: the dimen(n) tests (\dimen\footins, the most note material per page), the
+// count(n) scaling of the height, and the split itself. Where vert_break would split,
+// this adds footSplitStandIn, so the page cannot end after the line that carries the
+// note: a note pdfTeX would divide across two pages moves whole to the next one here.
+//
+// insertNote is what findPageBreak calls. addNote, above, is the §1009 half alone; no
+// production code calls it, and only TestFootnoteLowersTheGoalNotTheTotal uses it.
+func (p *pageSoFar) insertNote(fn footnoteNode, first bool, footins glueSpec, vsize int) {
+	if p.splitUp {
+		p.insertPenalties += footFloatPenalty
+		return
+	}
+	if first {
+		p.chargeFootins(footins)
+	}
+	h := fn.body.height + fn.body.depth
+	delta := p.goalFor(vsize) - p.total - p.depth + p.shrink
+	if h <= 0 || h <= delta {
+		p.cut += h
+		return
+	}
+	p.splitUp = true
+	if !vertBreakAtEnd(fn.body.list, p.goalFor(vsize)-p.total-p.depth) {
+		p.insertPenalties += footSplitStandIn
+		return
+	}
+	p.cut += h
+	p.insertPenalties -= 10000 // eject_penalty
+}
+
+// vertBreakAtEnd reports whether tex.web §970-976's vert_break, asked to break list at
+// height h, answers null: the end of the list, so §1010 has nothing to carry over.
+//
+// The end is a forced break (pi = eject_penalty), so it beats every earlier one unless
+// vert_break stopped before reaching it (§974: a forced penalty, or an overfull
+// candidate) or the end is itself overfull, when it wins only as the sole candidate.
+// \splitmaxdepth is \dp\strutbox there and the note's last line carries that strut, so
+// no depth cap is applied.
+func vertBreakAtEnd(list []node, h int) bool {
+	var s pageSoFar
+	breakable := false
+	for i, n := range list {
+		if ok, pi := legalPageBreak(list, i, 0); ok {
+			if pi <= -10000 || s.badnessOf(h) >= awfulBad {
+				return false
+			}
+			breakable = true
+		}
+		s.add(n, math.MaxInt)
+	}
+	return !breakable || s.badnessOf(h) < awfulBad
+}
+
+// goalFor is page_goal for a page whose \vsize is vsize: the goal TeX prints in
+// \tracingpages ("%% goal height=...") and compares page_total against.
+func (p *pageSoFar) goalFor(vsize int) int { return vsize - p.cut }
 
 // add moves the pair for one node, exactly as tex.web:19519-19529 and 19550 do.
 func (p *pageSoFar) add(n node, maxDepth int) {
@@ -111,7 +228,8 @@ func (p *pageSoFar) add(n node, maxDepth int) {
 // ⛔ AND OVERFULL IS NOT "TALLER THAN \vsize". It is taller by more than the page's
 // glue can SHRINK. Refusing every h > vsize, as this did, throws away pages TeX
 // accepts by tightening them.
-func (p *pageSoFar) badnessOf(goal int) float64 {
+func (p *pageSoFar) badnessOf(vsize int) float64 {
+	goal := p.goalFor(vsize)
 	if p.total < goal {
 		if p.stretch[1] != 0 || p.stretch[2] != 0 || p.stretch[3] != 0 {
 			return 0
@@ -409,14 +527,22 @@ func (e *Engine) findPageBreak(list []node, start int) int {
 			// merely taller than \vsize. With the early return in place, every page
 			// whose glue could have been tightened stopped one item short, and the
 			// shrink was computed and then never consulted.
-			if b >= awfulBad { // overfull beyond what the page's glue can shrink
+			// insert_penalties >= 10000 makes c awful_bad whatever b is (tex.web §1005,
+			// "if insert_penalties>=10000 then c:=awful_bad"), a forced break included.
+			if b >= awfulBad || page.insertPenalties >= 10000 { // overfull, or a note that did not fit
 				if best >= 0 {
 					return best
 				}
 				return i
 			}
+			// c := pi <= eject_penalty fires the page here (:19557, :19572), but it takes
+			// the champion only if c <= least_page_cost: an earlier breakpoint that a
+			// negative insert_penalties made cheaper still is where the page ends.
 			if forced {
-				return i // c := pi <= eject_penalty: this break wins and fires (:19557, :19572)
+				if float64(pen) <= least {
+					return i
+				}
+				return best
 			}
 			// ⛔⛔ A PAGE THAT IS INFINITELY BAD COSTS `deplorable`, AND THE PENALTY DOES
 			// NOT BUY IT BACK. tex.web:19556-19560 is a three-way choice, not a sum:
@@ -452,7 +578,7 @@ func (e *Engine) findPageBreak(list []node, start int) int {
 			// It ships as a port, not as a fix: the equality oracle is tex.web, and a
 			// faithful rule with no measured effect is worth more than an unfaithful one
 			// with none.
-			c := b + float64(pen)
+			c := b + float64(pen) + float64(page.insertPenalties)
 			if b >= infBad {
 				c = deplorable
 			}
@@ -460,19 +586,28 @@ func (e *Engine) findPageBreak(list []node, start int) int {
 				least, best = c, i
 			}
 		}
-		page.add(list[i], maxDepth)
-		// \skip\footins is what the FIRST footnote of a page costs beyond its own
-		// height, and it is charged once for the page (tex.web:19638: page_goal is
-		// reduced by width(skip n) inside "Create a page insertion node", which runs
-		// only when the first \insert n of a page is seen). Charging it per note —
-		// a flat 16pt each, as this did — reserved room nobody used: measured
+		// ⛔ A NOTE LOWERS THE GOAL; IT IS NOT PAGE_TOTAL. tex.web:19638 and
+		// 19652-19655 (§1009, §1008): "Create a page insertion node" does
+		// page_goal:=page_goal-h-width(skip n), and each later insert does
+		// page_goal:=page_goal-h, with h the note's height (plus depth, an ins node
+		// holds the vpacked box). page_total and page_depth do not move, so a note
+		// does not reach the page's depth. But the FIRST note of a page also adds the
+		// stretch and shrink of \skip\footins to the page's glue (§1009), so it DOES
+		// change how far the page can stretch or shrink: pdflatex, skip 9pt plus 4pt
+		// minus 2pt, prints "t=106.0 plus 8.0 g=550.0" before the note and
+		// "t=118.0 plus 13.0 minus 2.0 g=531.45999" after it.
+		//
+		// \skip\footins is what the FIRST note of a page costs beyond its own height,
+		// charged once (a flat 16pt per note reserved room nobody used: measured
 		// against tectonic on a page of four footnotes, our foot area ended 45pt
-		// above the bottom of the text block where the reference's ends flush with
-		// it, and the body gave up 88.9pt against the reference's 35.9.
-		if _, isFn := list[i].(footnoteNode); isFn && !sawFootnote {
+		// above the bottom of the text block, and the body gave up 88.9pt against
+		// the reference's 35.9).
+		if fn, isFn := list[i].(footnoteNode); isFn {
+			page.insertNote(fn, !sawFootnote, e.footinsGlue(), vsize)
 			sawFootnote = true
-			page.total += e.footinsSkip()
+			continue
 		}
+		page.add(list[i], maxDepth)
 	}
 	// ⛔⛔ THE END OF THE LIST IS A BREAKPOINT, AND IT IS WHAT FIRES THE LAST PAGE.
 	// This is not an afterthought to the change above: with build_page's own firing
@@ -497,10 +632,12 @@ func (e *Engine) findPageBreak(list []node, start int) int {
 	//
 	// So: an overfull page fires at its champion, and a page that still fits keeps
 	// everything to the end. 0x3FFFFFFF is awful_bad, @'7777777777 in WEB.
+	// That forced penalty costs awful_bad too when insert_penalties >= 10000
+	// (tex.web §1005), so a note that did not fit fires the page at its champion.
 	final := page
 	final.total += final.depth
 	final.depth = 0
-	if best >= 0 && final.badnessOf(vsize) >= 0x3FFFFFFF {
+	if best >= 0 && (final.badnessOf(vsize) >= 0x3FFFFFFF || final.insertPenalties >= 10000) {
 		return best
 	}
 	return len(list)
