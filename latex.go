@@ -379,12 +379,13 @@ const MiniLaTeXKernel = `
 \let\if@listfirst\iffalse
 \def\@listfirsttrue{\let\if@listfirst\iftrue}
 \def\@listfirstfalse{\let\if@listfirst\iffalse}
-% Between items: \itemsep, as latex.ltx's \@item adds (l.11567), PLUS \parsep —
-% inside a list \parskip is \parsep, so the paragraph break between two items
-% carries it too. \itemsep alone put items 18.1pt apart where the reference has 22.5.
+% Between two items of a \trivlist, as \@item does it (ltlists.dtx:959-960):
+% \addvspace\itemsep, so a glue already on the list is merged by maximum. The
+% \parsep is the next paragraph's own \parskip: \trivlist sets \parsep to the
+% outer \parskip (ltlists.dtx:636) and leaves \parskip alone, so nothing else is
+% added here. (\list's items have their own copies, which set \parskip\parsep.)
 \def\@iteminterspace{\if@listfirst\@listfirstfalse\else
-  \@tempskipa\itemsep\advance\@tempskipa\parsep
-  \ifdim\@tempskipa>\z@\vskip\@tempskipa\fi\fi}
+  \addvspace\itemsep\fi}
 % itemize and enumerate are \list{..}{..} in latex.ltx (\enumerate, \itemize after
 % l.14390), and \list (l.14223-14244) runs \@list<level> (latex.ltx's size10.clo:47-87, which sets
 % \topsep, \parsep and \itemsep for that depth) BEFORE \@trivlist, then sets

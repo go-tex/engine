@@ -629,7 +629,7 @@ const LaTeX2eClassLead = `
 % the space after "\item\relax", which LaTeX drops in vertical mode, and every first
 % line came out one stretched interword space — 4.6 to 7.9bp — right of tectonic's.
 % Left out of \@item: the page-break penalties (\@beginparpenalty, \@itempenalty,
-% \@nbitem); the spacing between items is our \@iteminterspace.
+% \@nbitem).
 \def\gotex@listitem[#1]{%
   \if@noskipsec \leavevmode \fi % \@item opens so (ltlists.dtx:940): a pending run-in heading is set first
   \if@inlabel \indent\par \fi% a pending label with no text yet: give it its line
@@ -637,9 +637,8 @@ const LaTeX2eClassLead = `
   % The space, as \@item spaces it (ltlists.dtx:950-961) now that \list sets
   % \parskip\parsep: the paragraph's own \parskip brings the \parsep, so the first
   % item cancels it (\addvspace{-\parskip}, :956) and the others add \itemsep only
-  % (:960). \@iteminterspace adds \parsep itself, which is right for itemize and
-  % enumerate (they keep the outer \parskip) and counted it twice here.
-  \if@listfirst \@listfirstfalse \vskip-\parskip \else \vskip\itemsep \fi
+  % (:960), by \addvspace: a glue already there is merged by maximum.
+  \if@listfirst \@listfirstfalse \vskip-\parskip \else \addvspace\itemsep \fi
   \global\@inlabeltrue
   \everypar{%
     \@minipagefalse % ltlists.dtx:964-965
