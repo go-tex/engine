@@ -66,10 +66,11 @@ func (e *Engine) typesetMinipageVbox(body []tok, width int) (vbox *boxNode) {
 	//
 	// \@parboxrestore (l.11862) zeroes \parindent, so no \noindent is needed, and
 	// one would start a paragraph before the body: \@setminipage (l.11867) must
-	// meet the body's own first paragraph or list. \endminipage clears the switch
-	// after the last \par (l.11870-11878).
+	// meet the body's own first paragraph or list. \endminipage is
+	// \par\unskip ... \@minipagefalse (ltboxes.dtx:1357-1366; latex.ltx:11869-11878,
+	// \unskip on l.11871), so glue ending the body does not lengthen the box.
 	content := append([]tok{csTok("begingroup"), csTok("gotex@parboxreset"), csTok("gotex@setminipage")}, body...)
-	content = append(content, csTok("par"), csTok("@minipagefalse"), csTok("endgroup"))
+	content = append(content, csTok("par"), csTok("unskip"), csTok("@minipagefalse"), csTok("endgroup"))
 
 	savedOne := e.oneColHsize // no TeX name, so nothing can assign it \global
 	e.inMeasureGroup(func() {

@@ -74,7 +74,7 @@ func (t tok) String() string {
 // meanings), integer registers, category codes, the grouping save stack, and
 // the \message output buffer.
 type Engine struct {
-	// pendingScanned counts the visits pendingHoldsEndOf has made (verbatim.go).
+	// pendingScanned counts the visits scanPending has made in this run (verbatim.go).
 	pendingScanned int
 
 	// tblr is what \DefTblrTemplate and \SetTblrTemplate changed (see tblr.go).
@@ -923,6 +923,7 @@ func (e *Engine) Run(src string) (string, error) {
 	e.noProgSteps = 0 // (e.bpos is monotonic within a Run, so this is a clean baseline)
 	e.levels = nil    // fresh document: no file is open
 	e.afterGroup = nil
+	e.pendingScanned = 0 // the budget is per run, not per engine
 	e.buildLineStarts()
 	e.mainLoop()
 	return e.out.String(), e.err

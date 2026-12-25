@@ -1049,15 +1049,16 @@ func (e *Engine) doCheckEnv() {
 // reading there would copy the document that follows — the mistake #214 fixed. The
 // tell is where the \end lives: a captured body carries its own \end in the pending
 // token lists, while an ordinary \begin leaves only the tail of its own expansion.
-func pendingHoldsEnd(lists [][]tok) bool {
-	for _, l := range lists {
-		for _, t := range l {
-			if t.cs_ && t.cs == "end" {
-				return true
-			}
+//
+// The walk shares pendingScanBudget with pendingHoldsEndOf; once spent the answer
+// is true, so nothing is read ahead in the file.
+func (e *Engine) pendingHoldsEnd() bool {
+	return e.scanPending(func(t tok, _ []tok) bool {
+		if t.cs_ && t.cs == "end" {
+			return true
 		}
-	}
-	return false
+		return false
+	})
 }
 
 // undefinedEnvAsCode rescues the body of an undefined environment that is plainly
@@ -1076,7 +1077,7 @@ func pendingHoldsEnd(lists [][]tok) bool {
 // raw and set as a verbatim block, and the \end is consumed with it. Everything
 // else keeps the behaviour it had.
 func (e *Engine) undefinedEnvAsCode(name string) {
-	if pendingHoldsEnd(e.lists) {
+	if e.pendingHoldsEnd() {
 		return
 	}
 	end := `\end{` + name + `}`
