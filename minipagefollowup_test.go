@@ -165,6 +165,37 @@ func TestPendingHoldsEndIsBounded(t *testing.T) {
 	}
 }
 
+// Only a pending \end is an end, and only a whole \end{name} closes name: another
+// control sequence, or an \end whose name was cut short, does not.
+func TestPendingEndMatching(t *testing.T) {
+	group := func(cs, name string) []tok {
+		l := []tok{csTok(cs), chTok('{', catBegin)}
+		for _, r := range name {
+			l = append(l, chTok(r, catLetter))
+		}
+		return append(l, chTok('}', catEnd))
+	}
+	whole := group("end", "verbatim")
+	for _, c := range []struct {
+		name            string
+		pending         []tok
+		anyEnd, thisEnd bool
+	}{
+		{"an \\end of the name", whole, true, true},
+		{"another control sequence", group("begin", "verbatim"), false, false},
+		{"no control sequence", []tok{chTok('x', catLetter)}, false, false},
+		{"a name cut short", whole[:3:3], true, false},
+	} {
+		e := &Engine{lists: [][]tok{c.pending}}
+		if got := e.pendingHoldsEnd(); got != c.anyEnd {
+			t.Errorf("%s: pendingHoldsEnd = %v, want %v", c.name, got, c.anyEnd)
+		}
+		if got := e.pendingHoldsEndOf("verbatim"); got != c.thisEnd {
+			t.Errorf("%s: pendingHoldsEndOf = %v, want %v", c.name, got, c.thisEnd)
+		}
+	}
+}
+
 // \@iiiminipage ends its preamble with \@setminipage (latex.ltx:11867), so a list
 // that opens a minipage takes no \topsep above it, and one after a paragraph does.
 func TestAListOpeningAMinipageTakesNoTopsep(t *testing.T) {
