@@ -3,7 +3,11 @@
 
 package engine
 
-import "strings"
+import (
+	"strconv"
+	"strings"
+	"unicode"
+)
 
 // This file renders a title-like token list (a section heading, or \@title/\@author
 // for hyperref's pdfusetitle) as clean plain text, for a PDF bookmark /Title and the
@@ -105,6 +109,57 @@ func (e *Engine) appendPlain(b *strings.Builder, toks []tok, depth int) {
 				b.WriteRune(precompose(t.cs, base))
 				i += adv
 			}
+		// The glue or dimension after a skip or kern is not text (\quad is
+		// \hskip1em\relax). hyperref keeps a space for an \hskip or \kern above 1ex
+		// and removes a smaller one (\HyPsd@AfterSkipRemove,
+		// \HyPsd@AfterDimenRemove in hyperref.dtx). A kern takes a plain dimension,
+		// so a "plus" or "minus" after it is text (TeX §1061). As in TeX, mu is
+		// read by \mkern and \mskip only, whatever the mode (§456), and fil only
+		// in a stretch or a shrink (§461); any other unit stays as text.
+		case t.cs == "hskip":
+			end, width := e.skipGlue(toks, i+1, false)
+			if width > e.exHeightSP() {
+				b.WriteByte(' ')
+			}
+			i = end - 1
+		case t.cs == "kern":
+			end, width := e.skipDimen(toks, i+1, false, false)
+			if width > e.exHeightSP() {
+				b.WriteByte(' ')
+			}
+			i = end - 1
+		// This departs from hyperref on purpose. \HyPsd@CheckCatcodes
+		// (hyperref.dtx) reads the amount after \kern and \hskip only; \mkern
+		// falls to \HyPsd@CatcodeWarning, which removes the command and leaves
+		// the amount as text: for A$\mkern3mu$B hyperref writes A3muB, this
+		// writes AB. The amount is not part of the title, and this string is
+		// also the structure event's Text, so it is skipped.
+		case t.cs == "mkern":
+			end, _ := e.skipDimen(toks, i+1, true, false)
+			i = end - 1
+		case t.cs == "mskip":
+			end, width := e.skipGlue(toks, i+1, true)
+			if width > 0 {
+				b.WriteByte(' ')
+			}
+			i = end - 1
+		case t.cs == "vskip":
+			end, _ := e.skipGlue(toks, i+1, false)
+			i = end - 1
+		// \vspace is a macro over the primitive, kept as gotex@vspace (latex.go).
+		case t.cs == "hspace" || t.cs == "vspace" || t.cs == "gotex@vspace":
+			j := i + 1
+			for j < len(toks) && !toks[j].cs_ && (toks[j].ch == '*' || toks[j].cat == catSpace) {
+				j++
+			}
+			end := skipOneGroup(toks, j)
+			if t.cs == "hspace" && end > j {
+				// \HyPsd@hspacetest: any positive length is a space.
+				if _, width := e.skipGlue(groupBody(toks, j, end), 0, false); width > 0 {
+					b.WriteByte(' ')
+				}
+			}
+			i = end - 1
 		case gobbleCommands[t.cs]:
 			i = skipOneGroup(toks, i+1) - 1 // also drop the {argument}
 		case fontSwitches[t.cs]:
@@ -125,6 +180,136 @@ func (e *Engine) appendPlain(b *strings.Builder, toks []tok, depth int) {
 			// else unknown: drop it (never emit a literal \name)
 		}
 	}
+}
+
+// skipGlue steps over the <glue> or <dimen> at toks[j:] (tex.web §461 scan_glue,
+// §448 scan_dimen): a register, or a signed number and its unit, then optional
+// plus and minus parts, which alone may be in fil units. mu is true for math
+// glue. width is the natural width in scaled points.
+func (e *Engine) skipGlue(toks []tok, j int, mu bool) (end, width int) {
+	j, width = e.skipDimen(toks, j, mu, false)
+	for _, word := range []string{"plus", "minus"} {
+		// The keyword counts only with an amount after it: the engine's \enspace
+		// is \hskip.5em, and "plus ultra" behind it is text (LaTeX's is a \kern).
+		if k, ok := matchWord(toks, j, word); ok && startsDimen(toks, k) {
+			j, _ = e.skipDimen(toks, k, mu, true)
+		}
+	}
+	return j, width
+}
+
+// startsDimen reports whether toks[j:] can open a dimension: a sign, a digit, a
+// decimal mark or a register, after optional spaces.
+func startsDimen(toks []tok, j int) bool {
+	for j < len(toks) && !toks[j].cs_ && toks[j].cat == catSpace {
+		j++
+	}
+	return j < len(toks) && (toks[j].cs_ || strings.ContainsRune("+-0123456789.,", toks[j].ch))
+}
+
+// skipDimen steps over one dimension and returns its value in scaled points.
+// mu and inf are those of tex.web §448 scan_dimen: mu units only, and fil units
+// allowed. A unit that is not allowed is left where it is, as TeX leaves it when
+// it inserts pt (§459) or mu (§456).
+func (e *Engine) skipDimen(toks []tok, j int, mu, inf bool) (end, width int) {
+	sign := 1.0
+	for ; j < len(toks) && !toks[j].cs_ && (toks[j].cat == catSpace || toks[j].ch == '+' || toks[j].ch == '-'); j++ {
+		if toks[j].ch == '-' {
+			sign = -sign
+		}
+	}
+	if j < len(toks) && toks[j].cs_ {
+		return j + 1, clampDimen(sign * float64(e.registerWidth(toks[j].cs)))
+	}
+	var digits strings.Builder
+	for ; j < len(toks) && !toks[j].cs_ && strings.ContainsRune("0123456789.,", toks[j].ch); j++ {
+		digits.WriteRune(toks[j].ch)
+	}
+	// An empty or malformed factor parses as zero.
+	factor, _ := strconv.ParseFloat(strings.ReplaceAll(digits.String(), ",", "."), 64)
+	factor *= sign
+	units, inserted := []string{"em", "ex", "pt", "pc", "in", "bp", "cm", "mm", "dd", "cc", "sp"}, "pt"
+	if mu {
+		units, inserted = []string{"mu"}, "mu"
+	} else if k, ok := matchWord(toks, j, "true"); ok {
+		j = k
+	}
+	if inf {
+		units = append([]string{"filll", "fill", "fil"}, units...)
+	}
+	for _, unit := range units {
+		if k, ok := matchWord(toks, j, unit); ok {
+			if k < len(toks) && !toks[k].cs_ && toks[k].cat == catSpace {
+				k++ // the optional space that ends a unit
+			}
+			return k, clampDimen(factor * e.unitSP(unit))
+		}
+	}
+	if j < len(toks) && toks[j].cs_ {
+		// A factor of a register: .5\parindent.
+		return j + 1, clampDimen(factor * float64(e.registerWidth(toks[j].cs)))
+	}
+	return j, clampDimen(factor * e.unitSP(inserted))
+}
+
+// unitSP is one unit of measure in scaled points; an infinite unit has no natural
+// width.
+func (e *Engine) unitSP(unit string) float64 {
+	size := 10.0
+	if e.curFont != nil {
+		size = e.curFont.sizePt()
+	}
+	switch unit {
+	case "pt":
+		return float64(unity)
+	case "sp":
+		return 1
+	case "em":
+		return size * float64(unity)
+	case "mu":
+		return size * float64(unity) / 18
+	case "ex":
+		return float64(e.exHeightSP())
+	}
+	if r, ok := unitRatio[unit]; ok {
+		return float64(unity) * float64(r[0]) / float64(r[1])
+	}
+	return 0
+}
+
+// registerWidth is the natural width of a dimen or skip register. Any other
+// control sequence (\parindent and the like) is taken as wide, so that it still
+// separates the words around it.
+func (e *Engine) registerWidth(name string) int {
+	if m := e.eq[name]; m != nil {
+		switch m.kind {
+		case mDimenRef:
+			return e.getDimen(m.code)
+		case mSkipRef:
+			return e.getSkip(m.code).width
+		}
+	}
+	return maxDimenSP
+}
+
+// clampDimen keeps a computed dimension within \maxdimen, which an int of any
+// width holds.
+func clampDimen(v float64) int {
+	return int(max(-maxDimenSP, min(maxDimenSP, v)))
+}
+
+// matchWord matches a TeX keyword after optional spaces, in either case.
+func matchWord(toks []tok, j int, word string) (int, bool) {
+	for j < len(toks) && !toks[j].cs_ && toks[j].cat == catSpace {
+		j++
+	}
+	for _, r := range word {
+		if j >= len(toks) || toks[j].cs_ || unicode.ToLower(toks[j].ch) != r {
+			return 0, false
+		}
+		j++
+	}
+	return j, true
 }
 
 // isAccentCS reports whether a control-sequence name is a text accent (\', \`, \^,
@@ -264,6 +449,27 @@ func skipOneGroup(toks []tok, j int) int {
 		}
 	}
 	return len(toks)
+}
+
+// groupBody returns what is inside the braced group at toks[j:end], end being what
+// skipOneGroup returned for j and past j. A group with no closing brace, as a
+// conditional in a title can leave one, runs to the end of the list.
+func groupBody(toks []tok, j, end int) []tok {
+	depth := 0
+	for i := j; i < end; i++ {
+		if toks[i].cs_ {
+			continue
+		}
+		switch toks[i].cat {
+		case catBegin:
+			depth++
+		case catEnd:
+			if depth--; depth == 0 {
+				return toks[j+1 : i]
+			}
+		}
+	}
+	return toks[j+1 : end]
 }
 
 // macroPlainText renders a macro's body (\@title, \@author) as plain text for PDF

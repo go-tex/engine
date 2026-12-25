@@ -487,8 +487,15 @@ func joinNonEmpty(sep string, pieces ...string) string {
 // ── engine integration ───────────────────────────────────────────────────────
 
 // recordCites marks keys as cited so \bibliography emits them. It is called by
-// \cite, \citep, \citet and \nocite.
+// \cite, \citep, \citet and \nocite, and raises their structure event.
 func (e *Engine) recordCites(keys []string) {
+	e.emitCiteStructure(keys) // structure.go
+	e.markCited(keys)
+}
+
+// markCited is recordCites without the structure event: for keys the document
+// did not cite at this point, such as those carried over from the last pass.
+func (e *Engine) markCited(keys []string) {
 	if e.citedKeys == nil {
 		e.citedKeys = map[string]bool{}
 	}
@@ -512,7 +519,7 @@ func (e *Engine) recordCites(keys []string) {
 // dropping entries and shifting every citation number.
 func (e *Engine) carryCites(prev *Engine) {
 	if len(prev.citeOrder) > 0 {
-		e.recordCites(prev.citeOrder)
+		e.markCited(prev.citeOrder) // not a citation of this pass: no structure event
 	}
 	if prev.nociteAll {
 		e.nociteAll = true
