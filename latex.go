@@ -379,12 +379,13 @@ const MiniLaTeXKernel = `
 \let\if@listfirst\iffalse
 \def\@listfirsttrue{\let\if@listfirst\iftrue}
 \def\@listfirstfalse{\let\if@listfirst\iffalse}
-% Between two items of a \trivlist, as \@item does it (ltlists.dtx:959-960):
-% \addvspace\itemsep, so a glue already on the list is merged by maximum. The
-% \parsep is the next paragraph's own \parskip: LaTeX's \trivlist sets \parsep to
-% the outer \parskip (ltlists.dtx:636), and the \trivlist here leaves \parskip
-% alone, so nothing else is added here. (\list's items have their own copies, which set \parskip\parsep.)
-\def\@iteminterspace{\if@listfirst\@listfirstfalse\else
+% A \trivlist item's space, as \@item does it (ltlists.dtx:950-960): the first
+% takes back the \parskip that \@trivlist added, the others \addvspace\itemsep, so
+% a glue already on the list is merged by maximum. The \parsep is the next
+% paragraph's own \parskip: LaTeX's \trivlist sets \parsep to the outer \parskip
+% (ltlists.dtx:636), and the \trivlist here leaves \parskip alone. (\list's items
+% have their own copies, which set \parskip\parsep.)
+\def\@iteminterspace{\if@listfirst\@listfirstfalse\addvspace{-\parskip}\else
   \addvspace\itemsep\fi}
 % itemize and enumerate are \list{..}{..} in latex.ltx (\enumerate, \itemize after
 % l.14390), and \list (l.14223-14244) runs \@list<level> (latex.ltx's size10.clo:47-87, which sets
@@ -517,15 +518,9 @@ const MiniLaTeXKernel = `
 % which only cancels the glue the item's paragraph opens with. Inside a list the
 % outer \parskip is the enclosing level's \parsep, so a nested list opens with
 % \topsep + that \parsep; at the top \parskip is 0 and nothing changes.
-% ⛔ \list-built environments (itemize, enumerate, description) pass \parskip
-% (\gotex@listtopsp\parskip), as \list does; \trivlist-built ones (center, theorem)
-% go through \gotex@listtopspace, which adds none. (latex.ltx:14262 does add the
-% outer \parskip in \trivlist too; what was measured, pdfTeX, is that a top-level
-% center opens topsep+partopsep whatever \parskip is, because the item's
-% \addvspace{-\parskip} cancels it. A center INSIDE an item still opens too close:
-% 19.93 here, 23.91 in pdflatex; open.) Adding it for center opened a
-% centred block 6pt too far under \parskip .5pc. (Not a cure for the lost Figure 1
-% caption of 2604.01487: that is a page-packing defect, the page box ignoring \maxdepth.)
+% \list-built environments (itemize, enumerate, description) and \@trivlist
+% (\list, center, theorem) both pass \parskip (\gotex@listtopsp\parskip), and both
+% take it back at the first item.
 % ⛔ \@enumitemopt runs BETWEEN \gotex@listlevel and the body, as enumitem's keys run
 % in \list's second argument: its spacing keys set \topsep, \parsep, \itemsep before
 % \gotex@listtopsp reads them (setting them after meant undoing a space already laid,
@@ -1083,7 +1078,23 @@ const MiniLaTeXKernel = `
 % it. Called with no bracket, such a macro scans the document for the next [ and
 % swallows everything up to it.
 \def\@oparg#1[#2]{\@ifnextbracket{#1}{#1[#2]}}
-\def\@endtheorem{\par\endgroup\medskip}
+% The kernel's \@thm is a \trivlist with one \item (latex.ltx), so a theorem
+% takes a trivlist's space: \topsep, plus \partopsep in vertical mode.
+\def\gotex@thmopen{\gotex@listtopsp\z@}
+\def\gotex@thmopenremark{\gotex@thmopen}
+% amsthm (amsthm.sty, \@thm and \deferred@thm@head) overwrites both of the
+% trivlist's skips: \@topsep \thm@preskip and \@topsepadd \thm@postskip, which
+% \thm@space@setup makes \topsep, and \th@remark half of it. So no \partopsep
+% and no outer \parskip: \addvspace\@topsep\addvspace{-\parskip}, and the head's
+% paragraph brings \parskip back. Installed by \usepackage{amsthm} when there is
+% no amsthm.sty to run.
+\def\gotex@amsthm@open{\if@noskipsec \leavevmode \fi
+  \ifhmode\unskip\unskip\par\fi
+  \addvspace\@topsepadd\addvspace{-\parskip}}
+\def\gotex@amsthmstubs{%
+  \def\gotex@thmopen{\@topsepadd\topsep\gotex@amsthm@open}%
+  \def\gotex@thmopenremark{\@topsepadd\topsep\divide\@topsepadd\tw@\gotex@amsthm@open}}
+\def\@endtheorem{\par\endgroup\addvspace\@topsepadd}
 % proof: an italic "Proof." head (overridable via \begin{proof}[Proof of …]), a
 % roman body, and a QED box flushed to the right margin at \end{proof}.
 \def\qedsymbol{\rule{6pt}{6pt}}
