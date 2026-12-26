@@ -54,8 +54,10 @@ func TestATheoremLaysItsPagePenalties(t *testing.T) {
 
 // A theorem that opens an item's own paragraph is \@noparlist: \endtrivlist lays
 // no \@endparpenalty for it (latex.ltx \@endparenv), only the list's own.
-func TestATheoremInAnItemLabelLaysNoPenaltyOfItsOwn(t *testing.T) {
-	for _, pre := range []string{``, `\usepackage{amsthm}`} {
+// amsthm's head adds one \@beginparpenalty after the label's line
+// (\deferred@thm@head). tectonic's \showbox: -52, -53 and -52, -52, -53.
+func TestATheoremInAnItemLabelLaysNoEndPenaltyOfItsOwn(t *testing.T) {
+	for pre, want := range map[string][]int{``: {-52, -53}, `\usepackage{amsthm}`: {-52, -52, -53}} {
 		e := New()
 		if err := e.LoadLaTeX(); err != nil {
 			t.Fatal(err)
@@ -71,8 +73,8 @@ func TestATheoremInAnItemLabelLaysNoPenaltyOfItsOwn(t *testing.T) {
 				got = append(got, p.penalty)
 			}
 		}
-		if want := []int{-52, -53}; !slices.Equal(got, want) {
-			t.Errorf("%q: penalties = %v, want the list's own %v", pre, got, want)
+		if !slices.Equal(got, want) {
+			t.Errorf("%q: penalties = %v, want %v", pre, got, want)
 		}
 	}
 }

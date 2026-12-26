@@ -1116,27 +1116,36 @@ const MiniLaTeXKernel = `
 % and no outer \parskip: \addvspace\@topsep\addvspace{-\parskip}, and the head's
 % paragraph brings \parskip back. Installed by \usepackage{amsthm} when there is
 % no amsthm.sty to run.
-% The head lays \@beginparpenalty before that space. In an item's own paragraph,
-% whose label stays on the head's line here, the list has already laid it and
-% \@trivlist's \@noparlist keeps \endtrivlist from closing with another.
+% A label still pending (\begin{center}\begin{thm}, \item\begin{thm}) gets a line
+% of its own first, \indent\par, with the list's space before it and the
+% theorem's after it (\deferred@thm@head, amsclass.dtx). A \trivlist's \item
+% (center, flushleft) is typeset at once here rather than pending in \if@inlabel;
+% \@gotexitem's \penalty10002 keeps that line even when the label is empty, and
+% still being last it says nothing has followed. The head lays \@beginparpenalty
+% before that space, in a list item too: only \if@nobreak withholds it.
 \def\gotex@amsthm@open{\if@noskipsec \leavevmode \fi
   \gotex@seelabel
+  \ifhmode\unskip\unskip
+    \ifnum\lastpenalty=10002 \@gotexlabeltrue\fi\fi
   \if@gotexlabel\@noparlisttrue\else\@noparlistfalse\fi
-  \ifhmode\unskip\unskip\par\fi
+  \ifhmode\par\fi
+  \if@inlabel \indent\par \fi
   \@outerparskip\parskip
   \if@nobreak\gotex@nbitem\else
-    \if@noparlist\else\addpenalty\@beginparpenalty\fi
+    \addpenalty\@beginparpenalty
     \addvspace\@topsepadd\addvspace{-\parskip}\fi}
 \def\gotex@amsthmstubs{%
   \def\gotex@thmopen{\@topsepadd\topsep\gotex@amsthm@open}%
   \def\gotex@thmopenremark{\@topsepadd\topsep\divide\@topsepadd\tw@\gotex@amsthm@open}%
-  \def\@endtheorem{\par\endgroup
-    \if@noparlist\else\addpenalty\@endparpenalty\fi\addvspace\@topsepadd}}
+  \def\gotex@thmclose##1{\if@noparlist\else\addpenalty{##1}\addvspace\@topsepadd\fi}}
 % latex.ltx's \@endtheorem is \endtrivlist, whose \@endparenv lays
 % \@endparpenalty and leaves the next line flush; amsthm.sty's adds \@endpefalse,
 % so the stubs above take \@endpetrue away.
-\def\@endtheorem{\par\endgroup
-  \if@noparlist\else\addpenalty\@endparpenalty\fi\addvspace\@topsepadd\@endpetrue}
+% \@endparpenalty is read BEFORE \endgroup: LaTeX's \endtrivlist opens no group of
+% its own, so a \samepage inside the theorem still holds at its end.
+\def\@endtheorem{\par
+  \edef\gotex@next{\endgroup\noexpand\gotex@thmclose{\the\@endparpenalty}}\gotex@next}
+\def\gotex@thmclose#1{\if@noparlist\else\addpenalty{#1}\fi\addvspace\@topsepadd\@endpetrue}
 % proof: an italic "Proof." head (overridable via \begin{proof}[Proof of …]), a
 % roman body, and a QED box flushed to the right margin at \end{proof}.
 \def\qedsymbol{\rule{6pt}{6pt}}

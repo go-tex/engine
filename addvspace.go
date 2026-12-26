@@ -82,7 +82,7 @@ func (e *Engine) addPenaltyBeforeSkip(penalty int) {
 	d := e.prevDepth
 	if limit, _ := e.namedDimen("maxdepth"); d > limit {
 		d = limit
-	} else if d == ignoreDepth {
+	} else if d <= ignoreDepth { // <=: ptToSP rounds the sentinel to 1sp above -1000pt
 		d = 0
 	}
 	back := last

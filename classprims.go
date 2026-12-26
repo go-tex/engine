@@ -708,7 +708,8 @@ const LaTeX2eClassLead = `
 % \@endpetrue is \@endparenv's last word (ltlists.dtx), after the space: it is
 % what makes \end run \@doendpe, so the next line is flush unless a blank line
 % intervenes. \gotex@endparenv is the one copy every list end calls.
-\def\gotex@endparenv{\if@noparlist\else\addpenalty\@endparpenalty\addvspace\@topsepadd\@endpetrue\fi}
+\def\gotex@endparenv{\gotex@endparenvwith\@endparpenalty}
+\def\gotex@endparenvwith#1{\if@noparlist\else\addpenalty{#1}\addvspace\@topsepadd\@endpetrue\fi}
 % ⛔ \par BEFORE \endgroup (ltlists.dtx's \endtrivlist ends the last paragraph while
 % still inside the list). Everything \list sets is scoped to the group \@trivlist
 % opened here, and with \endgroup first the shape was gone before the last paragraph
@@ -716,8 +717,10 @@ const LaTeX2eClassLead = `
 % measure while the same quote with one was indented (#646).
 % ⛔ \@topsepadd is carried out of that group: LaTeX's \@trivlist opens none, so what
 % the list's body assigns (amsthm.sty's \@thm: \@topsepadd\thm@postskip, after
-% \trivlist) is what \@endparenv reads.
-\def\endtrivlist{\par\edef\gotex@next{\endgroup\@topsepadd=\the\@topsepadd\relax}\gotex@next\gotex@endparenv}
+% \trivlist) is what \@endparenv reads. \@endparpenalty is read inside the group
+% and handed over: \samepage inside the list sets it locally.
+\def\endtrivlist{\par\edef\gotex@next{\endgroup\@topsepadd=\the\@topsepadd\relax
+  \noexpand\gotex@endparenvwith{\the\@endparpenalty}}\gotex@next}
 \def\@itemlabel{\textbullet}
 \def\item{\@ifnextchar[{\@gotexitem}{\@gotexitem[\@itemlabel]}}
 % \@iteminterspace puts \itemsep between items and nothing before the first (the
@@ -728,7 +731,7 @@ const LaTeX2eClassLead = `
 % The minipage switch is cleared by the ITEM, not by \@trivlist: ltlists.dtx's
 % \@trivlist (596-627) does not touch it, \@item's \everypar does (964-965). So an
 % \addvspace between the list's opening and its first \item is still suppressed.
-\def\@gotexitem[#1]{\par\@iteminterspace\noindent\@minipagefalse#1\ }
+\def\@gotexitem[#1]{\par\@iteminterspace\noindent\@minipagefalse\penalty10002 #1\ }
 `
 
 // leaveVMode is \leavevmode: in vertical mode it starts a paragraph, so the box

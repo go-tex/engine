@@ -3827,25 +3827,32 @@ type glueSpec struct {
 	stretchOrder, shrinkOrder int
 }
 
+// times is g with its three components multiplied by sign (1 or -1).
+func (g glueSpec) times(sign int) glueSpec {
+	g.width, g.stretch, g.shrink = sign*g.width, sign*g.stretch, sign*g.shrink
+	return g
+}
+
 // scanGlue scans a glue: <dimen> [plus <dimen or fil>] [minus <dimen or fil>], or
 // an internal glue register / \skipdef'd alias copied whole.
 func (e *Engine) scanGlue() glueSpec {
 	e.skipOptSpace()
-	// An internal glue quantity (\skip register or \skipdef alias) is copied whole.
+	sign := e.scanSign()
+	// An internal glue quantity (\skip register or \skipdef alias) is copied
+	// whole; a minus sign negates its three components, as TeX does.
 	if t, ok := e.getXToken(); ok {
 		if t.cs_ {
 			if m := e.eq[t.cs]; m != nil {
 				switch {
 				case m.kind == mSkipRef:
-					return e.getSkip(m.code)
+					return e.getSkip(m.code).times(sign)
 				case m.kind == mPrim && m.name == "skip":
-					return e.getSkip(e.scanInt())
+					return e.getSkip(e.scanInt()).times(sign)
 				}
 			}
 		}
 		e.back(t)
 	}
-	sign := e.scanSign()
 	w, _ := e.scanDimenValue(false)
 	// A \skip register or \skipdef'd alias used directly as a glue value.
 	g := glueSpec{width: sign * w}
