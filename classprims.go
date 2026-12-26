@@ -36,6 +36,23 @@ func (e *Engine) loadClassPrims() {
 	// \leavevmode: switch to horizontal mode (start a paragraph) if in vertical mode,
 	// so a following \hbox/\rule/box attaches to a line.
 	e.prim("leavevmode", func(e *Engine) { e.leaveVMode() })
+	e.prim("gotex@markitem", func(e *Engine) {
+		e.itemMark, e.itemMarked = contentLen(e.parList), true
+	})
+	// The item's own \  is not the text starting a paragraph.
+	e.prim("gotex@itemset", func(e *Engine) { e.itemStarted = false })
+	// \gotex@whenbare<cs> runs <cs> after a trivlist item that nothing has
+	// followed, \gotex@whenstarted<cs> after one that only an explicit paragraph
+	// start has (\noindent, \leavevmode, a space or glue): see emptyItem.
+	when := func(name string, started bool) {
+		e.prim(name, func(e *Engine) {
+			if t, ok := e.getNext(); ok && e.emptyItem() && e.itemStarted == started {
+				e.push([]tok{t})
+			}
+		})
+	}
+	when("gotex@whenbare", false)
+	when("gotex@whenstarted", true)
 	// \everypar{toks} / \everypar=<toks|\toksreg>: the paragraph-start token list,
 	// fired by beginParagraph. The value may be a braced group or another toks
 	// register (amsart uses \everypar\dth@everypar), so read it like any toks
@@ -720,10 +737,16 @@ const LaTeX2eClassLead = `
 % the list's body assigns (amsthm.sty's \@thm: \@topsepadd\thm@postskip, after
 % \trivlist) is what \@endparenv reads. \@endparpenalty is read inside the group
 % and handed over: \samepage inside the list sets it locally.
-\def\endtrivlist{\gotex@flushlabel\par\edef\gotex@next{\endgroup\@topsepadd=\the\@topsepadd\relax
+\def\endtrivlist{\gotex@flushhead\par\edef\gotex@next{\endgroup\@topsepadd=\the\@topsepadd\relax
   \noexpand\gotex@endparenvwith{\the\@endparpenalty}}\gotex@next}
-% A label no paragraph has taken gets its line (\endtrivlist, l.11501-11504).
-\def\gotex@flushlabel{\if@inlabel\leavevmode\global\@inlabelfalse\fi}
+% A theorem head no paragraph has taken gets its line (\endtrivlist,
+% l.11501-11504). Only a head: an empty \item is left as it was.
+\def\gotex@flushhead{\if@gotexhead\if@inlabel\leavevmode\global\@inlabelfalse\fi
+  \@gotexheadfalse\fi}
+% Macros, so that skipped conditional text does not count an \iffalse.
+\def\@gotexheadtrue{\global\let\if@gotexhead\iftrue}
+\def\@gotexheadfalse{\global\let\if@gotexhead\iffalse}
+\@gotexheadfalse
 \def\@itemlabel{\textbullet}
 \def\item{\@ifnextchar[{\@gotexitem}{\@gotexitem[\@itemlabel]}}
 % \@iteminterspace puts \itemsep between items and nothing before the first (the
@@ -734,9 +757,9 @@ const LaTeX2eClassLead = `
 % The minipage switch is cleared by the ITEM, not by \@trivlist: ltlists.dtx's
 % \@trivlist (596-627) does not touch it, \@item's \everypar does (964-965). So an
 % \addvspace between the list's opening and its first \item is still suppressed.
-% A trivlist's \item is \@item like any other (latex.ltx l.11548), with the
-% zero label width and the plain \makelabel \trivlist sets (l.11488-11496).
-\def\@gotexitem[#1]{\labelwidth\z@\itemindent\z@\def\makelabel##1{##1}\gotex@listitem[#1]}
+% \gotex@markitem notes where the label starts, so a list or a theorem can tell
+% that nothing has followed an empty one, without a node in the list.
+\def\@gotexitem[#1]{\par\if@listfirst\else\global\@gotexsharedfalse\fi\@iteminterspace\noindent\@minipagefalse\gotex@markitem#1\ \gotex@itemset}
 `
 
 // leaveVMode is \leavevmode: in vertical mode it starts a paragraph, so the box
@@ -760,6 +783,7 @@ const LaTeX2eClassLead = `
 // x=148.71 and we put it at 133.77, the 15pt of \parindent exactly. A document that
 // wants the box flush says \noindent, and that path was never the broken one.
 func (e *Engine) leaveVMode() {
+	e.itemStarted = true
 	if !e.inPar {
 		e.beginParagraph(true)
 	}

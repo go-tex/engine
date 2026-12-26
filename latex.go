@@ -401,7 +401,7 @@ const MiniLaTeXKernel = `
   \addvspace\@tempskipa}
 % The pending label stays at the outer margin when the new list's \leftmargin
 % moves the line it will start (\@donoparitem, l.11538-11540).
-\def\gotex@donoparitem{\global\setbox\@labels\hbox{\hskip-\leftmargin\unhbox\@labels\hskip\leftmargin}%
+\def\gotex@donoparitem{\if@gotexhead\global\setbox\@labels\hbox{\hskip-\leftmargin\unhbox\@labels\hskip\leftmargin}\fi
   \if@minipage\else\@tempskipa\lastskip\vskip-\lastskip
   \advance\@tempskipa\@outerparskip\advance\@tempskipa-\parskip\vskip\@tempskipa\fi}
 % itemize and enumerate are \list{..}{..} in latex.ltx (\enumerate, \itemize after
@@ -539,11 +539,14 @@ const MiniLaTeXKernel = `
   \@gotexlabelfalse\ifhmode\ifnum\lastpenalty=10001 \@gotexlabeltrue\fi\fi
   \if@inlabel\@gotexlabeltrue\fi}
 % A \@listitem still on the line (10001) ends a line that the \par sets, so a
-% theorem inside adds none. A trivlist item or a theorem head still pending is
-% \if@inlabel, which \everypar clears when the paragraph starts.
+% theorem inside adds none. A trivlist item with nothing after it is a pending
+% label too (\gotex@whenbare). A theorem head still pending is \if@inlabel,
+% which \everypar clears when the paragraph starts.
 \def\gotex@seeshared{\ifhmode\unskip\unskip
     \ifnum\lastpenalty=10001 \global\@gotexsharedtrue
     \else\global\@gotexsharedfalse\fi
+    \gotex@whenbare\@gotexlabeltrue
+    \gotex@whenstarted\gotex@startedline
   \else\if@inlabel\else\global\@gotexsharedfalse\fi\fi}
 \def\gotex@listtopsp#1{\if@noskipsec \leavevmode \fi \@topsepadd\topsep
   \gotex@seelabel
@@ -1109,9 +1112,10 @@ const MiniLaTeXKernel = `
 % kernel's is an \item label): it goes into \@labels and \everypar sets it when
 % a paragraph starts, clearing \if@inlabel.
 \def\gotex@deferhead#1{\@restorepar\@endpefalse\global\@inlabeltrue
+  \@gotexheadtrue
   \everypar{\gotex@thmeverypar}%
   \global\setbox\@labels\hbox{\unhbox\@labels#1}}
-\def\gotex@thmeverypar{\@minipagefalse\@noparitemfalse
+\def\gotex@thmeverypar{\@minipagefalse\@noparitemfalse\@gotexheadfalse
   \if@inlabel\global\@inlabelfalse{\setbox\z@\lastbox}\unhbox\@labels\fi
   \if@nobreak\@nobreakfalse\clubpenalty\@M
   \else\clubpenalty\@clubpenalty\everypar{}\fi}
@@ -1148,6 +1152,7 @@ const MiniLaTeXKernel = `
 % in a list item too: only \if@nobreak withholds it.
 \def\gotex@amsthm@open{\if@noskipsec \leavevmode \fi
   \gotex@seelabel
+  \ifhmode\unskip\unskip\gotex@whenbare\gotex@takebare\gotex@whenstarted\gotex@startedline\fi
   \if@gotexlabel\@noparlisttrue\else\@noparlistfalse\fi
   \ifhmode\par\fi
   \if@inlabel \gotex@pendingline \fi
@@ -1155,6 +1160,11 @@ const MiniLaTeXKernel = `
   \if@nobreak\gotex@nbitem\else
     \addpenalty\@beginparpenalty
     \addvspace\@topsepadd\addvspace{-\parskip}\fi}
+% A bare trivlist item is a pending label: its line, unless it is already on the
+% list, is LaTeX's \indent\par, which the penalty keeps from being dropped.
+\def\gotex@takebare{\@gotexlabeltrue\if@gotexshared\else\penalty\z@\fi}
+% A trivlist item whose paragraph the text started has its line, empty or not.
+\def\gotex@startedline{\penalty\z@}
 % The line of a \list item still pending: none when it is already on the list and
 % the label to come is empty.
 \def\gotex@pendingline{\if@gotexshared
@@ -1171,7 +1181,7 @@ const MiniLaTeXKernel = `
 % so the stubs above take \@endpetrue away.
 % \@endparpenalty is read BEFORE \endgroup: LaTeX's \endtrivlist opens no group of
 % its own, so a \samepage inside the theorem still holds at its end.
-\def\gotex@endtheorem{\gotex@flushlabel\par
+\def\gotex@endtheorem{\gotex@flushhead\par
   \edef\gotex@next{\endgroup\noexpand\gotex@thmclose{\the\@endparpenalty}}\gotex@next}
 \let\@endtheorem\gotex@endtheorem
 \def\gotex@thmclose#1{\if@noparlist\else\addpenalty{#1}\fi\addvspace\@topsepadd\@endpetrue}

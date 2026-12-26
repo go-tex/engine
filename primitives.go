@@ -2532,6 +2532,7 @@ func (e *Engine) loadMore() {
 	// the measurements and for why it takes no save-stack entry.
 	e.prim("prevdepth", func(e *Engine) { e.scanEquals(); e.prevDepth = e.scanDimen() })
 	e.prim("indent", func(e *Engine) {
+		e.itemStarted = true
 		if !e.inPar {
 			e.beginParagraph(true)
 		} else {
@@ -2539,6 +2540,7 @@ func (e *Engine) loadMore() {
 		}
 	})
 	e.prim("noindent", func(e *Engine) {
+		e.itemStarted = true
 		if !e.inPar {
 			e.beginParagraph(false)
 		}
@@ -3199,6 +3201,7 @@ func (e *Engine) placeHGlue(g glueSpec) { e.placeHGlueNode(glueNode{spec: g}) }
 // ⛔ And that paragraph is INDENTED: vmode+hskip is in tex.web:21106's list and the
 // list calls new_graf(TRUE). See leaveVMode for the passage.
 func (e *Engine) placeHGlueNode(n glueNode) {
+	e.itemStarted = true
 	if !e.inPar {
 		e.beginParagraph(true)
 	}

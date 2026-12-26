@@ -29,11 +29,37 @@ func (e *Engine) endParagraphAtDisplay() {
 	e.endParagraph()
 }
 
-// labelPending is \if@inlabel: an \item label or a theorem head waits for
-// \everypar to set it.
+// labelPending says that a theorem head waits for \everypar to set it
+// (\if@inlabel, latex.go's \gotex@deferhead). A pending \item label is left as
+// it was before a display.
 func (e *Engine) labelPending() bool {
-	m := e.eq["if@inlabel"]
-	return m != nil && m.kind == mPrim && m.name == "iftrue"
+	for _, name := range []string{"if@gotexhead", "if@inlabel"} {
+		m := e.eq[name]
+		if m == nil || m.kind != mPrim || m.name != "iftrue" {
+			return false
+		}
+	}
+	return true
+}
+
+// emptyItem says that nothing but glue has followed the point where a trivlist's
+// \item noted the start of its label (\gotex@markitem): an empty label with no
+// text yet. Until something starts the paragraph (itemStarted), LaTeX holds
+// that as \if@inlabel; after, its line exists.
+func (e *Engine) emptyItem() bool {
+	return e.inPar && e.itemMarked && contentLen(e.parList) == e.itemMark
+}
+
+// contentLen is the length of the list without its trailing glue.
+func contentLen(list []node) int {
+	n := len(list)
+	for n > 0 {
+		if _, ok := list[n-1].(glueNode); !ok {
+			break
+		}
+		n--
+	}
+	return n
 }
 
 // openBracketDisplayLine is what latex.ltx's \[ does in vertical mode, before its

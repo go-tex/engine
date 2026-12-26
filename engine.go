@@ -175,6 +175,9 @@ type Engine struct {
 	atDisplay        bool   // the paragraph being ended is cut by a display (\displaywidowpenalty)
 	restrictedH      bool   // an \hbox's list is being built (TeX's -hmode); \par does nothing
 	parList          []node // the current paragraph's horizontal list
+	itemMark         int    // where a trivlist \item's label starts in parList
+	itemMarked       bool   // itemMark belongs to the current paragraph
+	itemStarted      bool   // a paragraph-starting command has followed the item
 	everypar         []tok  // \everypar hook, fired at each paragraph start
 	inEverypar       bool   // guard: do not re-fire \everypar while it is running
 	hsize            int    // line width for breaking (sp)
@@ -2413,6 +2416,7 @@ func lastChar(list []node) (rune, bool) {
 // (an empty hbox of that width) as TeX does for an indented paragraph.
 func (e *Engine) beginParagraph(indent bool) {
 	e.inPar = true
+	e.itemMarked = false
 	// \@afterheading with \@afterindentfalse (a heading whose beforeskip was negative,
 	// which is every \section of the standard classes): the paragraph that follows is
 	// not indented, once. See \gotexnoindentnext in classprims.go.
