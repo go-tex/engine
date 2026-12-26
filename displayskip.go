@@ -95,7 +95,12 @@ func (e *Engine) placeDisplay(boxes []*boxNode) {
 	if !e.alignDisplay && useShortDisplaySkips(e.lastLinePreDisplaySize(), displayLeftEdge(boxes[0])) {
 		above, below = "abovedisplayshortskip", "belowdisplayshortskip"
 	}
-	e.mvl = append(e.mvl, glueNode{spec: e.namedSkip(above)})
+	// \predisplaypenalty goes before that glue, and \postdisplaypenalty before
+	// the one below (tex.web §1203, §1205, and §1206 for alignments). Glue after a
+	// penalty is no breakpoint, so without them a page could break between a line
+	// and its display, which \predisplaypenalty=10000 forbids.
+	e.mvl = append(e.mvl, penaltyNode{penalty: e.namedInt("predisplaypenalty")},
+		glueNode{spec: e.namedSkip(above)})
 	if e.alignDisplay {
 		// See placeAlignmentDisplay: an alignment carries its own first-row glue.
 		e.mvl = append(e.mvl, glueNode{spec: glueSpec{width: e.baselineskip}})
@@ -128,7 +133,8 @@ func (e *Engine) placeDisplay(boxes []*boxNode) {
 	// then follows it through the ordinary interline path, prev_depth being the
 	// depth of the last display box (tex.web:22614-22615, then resume_after_display
 	// — again, nothing resets prev_depth).
-	e.mvl = append(e.mvl, glueNode{spec: e.namedSkip(below)})
+	e.mvl = append(e.mvl, penaltyNode{penalty: e.namedInt("postdisplaypenalty")},
+		glueNode{spec: e.namedSkip(below)})
 	// The text after the display resumes the same paragraph in TeX, so the fresh
 	// paragraph this engine starts for it must not carry a \parskip (see
 	// beginParagraph). An explicit \par before that text clears the flag.

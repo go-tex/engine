@@ -86,6 +86,10 @@ func TestTrivlistSpace(t *testing.T) {
 //	CASE thmpar ht=50.5pt; CASE thmhmode ht=58.5pt; CASE thmtwice ht=72.5pt;
 //	CASE thmblank ht=72.5pt; CASE thmstar ht=50.5pt; CASE thmskip ht=64.5pt;
 //	CASE thmvspace ht=73.5pt; CASE thminthm ht=70.5pt; CASE thmlist ht=70.5pt;
+//	CASE thmnext ht=62.5pt; CASE thmnextpar ht=74.5pt;
+//
+// The last: \@endtheorem is \endtrivlist, so the line straight after is not
+// indented and the two 95pt rules of thmnext share it.
 func TestKernelTheoremSpace(t *testing.T) {
 	const thm = `\begin{thm}\R\end{thm}`
 	in := func(body string) string { return `\begin{thm}` + body + `\end{thm}` }
@@ -99,6 +103,9 @@ func TestKernelTheoremSpace(t *testing.T) {
 		{"thmvspace", `\vspace{20pt}` + thm + `\vspace{3pt}`, 73.5},
 		{"thminthm", in(`\R\begin{center}\R\end{center}`), 70.5},
 		{"thmlist", in(`\R\begin{itemize}\item\R\end{itemize}`), 70.5},
+		{"thmnext", `\parindent15pt \tolerance10000 \def\S{\leavevmode\vrule width95pt height6.5pt depth1.5pt\relax}` + thm + "\n" + `\S\hskip3.33pt plus1.66pt minus1.11pt \S`, 62.5},
+		// The control: a blank line ends the flush, and the rules take two lines.
+		{"thmnextpar", `\parindent15pt \tolerance10000 \def\S{\leavevmode\vrule width95pt height6.5pt depth1.5pt\relax}` + thm + `\par \S\hskip3.33pt plus1.66pt minus1.11pt \S`, 74.5},
 	})
 }
 

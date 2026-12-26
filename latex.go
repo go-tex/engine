@@ -1116,8 +1116,11 @@ const MiniLaTeXKernel = `
   \if@nobreak\gotex@nbitem\else\addvspace\@topsepadd\addvspace{-\parskip}\fi}
 \def\gotex@amsthmstubs{%
   \def\gotex@thmopen{\@topsepadd\topsep\gotex@amsthm@open}%
-  \def\gotex@thmopenremark{\@topsepadd\topsep\divide\@topsepadd\tw@\gotex@amsthm@open}}
-\def\@endtheorem{\par\endgroup\addvspace\@topsepadd}
+  \def\gotex@thmopenremark{\@topsepadd\topsep\divide\@topsepadd\tw@\gotex@amsthm@open}%
+  \def\@endtheorem{\par\endgroup\addvspace\@topsepadd}}
+% latex.ltx's \@endtheorem is \endtrivlist, whose \@endparenv leaves the next line
+% flush; amsthm.sty's adds \@endpefalse, so the stubs above take \@endpetrue away.
+\def\@endtheorem{\par\endgroup\addvspace\@topsepadd\@endpetrue}
 % proof: an italic "Proof." head (overridable via \begin{proof}[Proof of …]), a
 % roman body, and a QED box flushed to the right margin at \end{proof}.
 \def\qedsymbol{\rule{6pt}{6pt}}
