@@ -627,13 +627,14 @@ const LaTeX2eClassLead = `
 % \@nbitem).
 \def\gotex@listitem[#1]{%
   \if@noskipsec \leavevmode \fi % \@item opens so (ltlists.dtx:940): a pending run-in heading is set first
-  \if@inlabel \indent\par \fi% a pending label with no text yet: give it its line
+  \if@noparitem\else\if@inlabel \indent\par \fi\fi% a pending label with no text yet: give it its line
   \ifhmode \unskip\unskip\par \fi
   % The space, as \@item spaces it (ltlists.dtx:950-961) now that \list sets
   % \parskip\parsep: the paragraph's own \parskip brings the \parsep, so the first
-  % item cancels it (\addvspace{-\parskip}, :956) and the others add \itemsep only
-  % (:960), by \addvspace: a glue already there is merged by maximum.
-  \if@listfirst \@listfirstfalse \vskip-\parskip \else \addvspace\itemsep \fi
+  % item lays the list's \@topsep and cancels it (\addvspace{-\parskip}, :956) and
+  % the others add \itemsep only (:960), by \addvspace: a glue already there is
+  % merged by maximum.
+  \@iteminterspace
   \global\@inlabeltrue
   \everypar{%
     \@minipagefalse % ltlists.dtx:964-965
@@ -643,7 +644,10 @@ const LaTeX2eClassLead = `
       \box\@labels
       \penalty\z@
     \fi
-    \everypar{}}%
+    % \@item's last word in \everypar (ltlists.dtx): the heading's \@nobreak
+    % ends with the first paragraph, inside a list as outside one.
+    \if@nobreak \@nobreakfalse \clubpenalty\@M
+    \else \clubpenalty\@clubpenalty \everypar{}\fi}%
   % A numbered list steps its counter for an item with no [label] of its own
   % (ltlists.dtx:1024-1032), BEFORE the label is set, since the label reads it.
   \if@noitemarg \@noitemargfalse \if@nmbrlist \refstepcounter\@listctr \fi \fi
@@ -690,27 +694,30 @@ const LaTeX2eClassLead = `
 % This was first written the other way round, with \addvspace\topsep on \list and
 % nothing on \@trivlist, from measuring a description against tectonic. The
 % measurement put it within 2.9pt and the source names that 2.9pt: \partopsep.
-% ⭐ The space itself is \gotex@listtopspace (latex.go), which this line used to
+% ⭐ The space is computed by \gotex@listtopsp (latex.go), which this line used to
 % spell out. \itemize, \enumerate and \description each spelled it out too, and
 % got it wrong — \par first, then \partopsep unconditionally — which cost 1.99pt
 % at each end of every list that follows running text (#685). This copy was the
 % CORRECT one, and having two is what let the other three diverge unnoticed, so
 % there is one now and all four call it.
 % The opening space is \topsep(+\partopsep) + the OUTER \parskip
-% (ltlists.dtx: \advance\@topsep\parskip), which the first item's
-% \addvspace{-\parskip} then takes back against its paragraph's own \parskip.
+% (ltlists.dtx: \advance\@topsep\parskip). It is only computed here: the first
+% \item lays it (\gotex@firstitemspace).
 \def\@trivlist{\gotex@listtopsp\parskip\begingroup\@listfirsttrue\def\@itemlabel{}}
 \def\trivlist{\@trivlist}
 % \@endpetrue is \@endparenv's last word (ltlists.dtx), after the space: it is
 % what makes \end run \@doendpe, so the next line is flush unless a blank line
 % intervenes. \gotex@endparenv is the one copy every list end calls.
-\def\gotex@endparenv{\addvspace\@topsepadd\@endpetrue}
+\def\gotex@endparenv{\if@noparlist\else\addvspace\@topsepadd\@endpetrue\fi}
 % ⛔ \par BEFORE \endgroup (ltlists.dtx's \endtrivlist ends the last paragraph while
 % still inside the list). Everything \list sets is scoped to the group \@trivlist
 % opened here, and with \endgroup first the shape was gone before the last paragraph
 % reached the breaker: a quote whose text ends without a \par came out at the full
 % measure while the same quote with one was indented (#646).
-\def\endtrivlist{\par\endgroup\gotex@endparenv}
+% ⛔ \@topsepadd is carried out of that group: LaTeX's \@trivlist opens none, so what
+% the list's body assigns (amsthm.sty's \@thm: \@topsepadd\thm@postskip, after
+% \trivlist) is what \@endparenv reads.
+\def\endtrivlist{\par\edef\gotex@next{\endgroup\@topsepadd=\the\@topsepadd\relax}\gotex@next\gotex@endparenv}
 \def\@itemlabel{\textbullet}
 \def\item{\@ifnextchar[{\@gotexitem}{\@gotexitem[\@itemlabel]}}
 % \@iteminterspace puts \itemsep between items and nothing before the first (the

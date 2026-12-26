@@ -385,8 +385,21 @@ const MiniLaTeXKernel = `
 % paragraph's own \parskip: LaTeX's \trivlist sets \parsep to the outer \parskip
 % (ltlists.dtx:636), and the \trivlist here leaves \parskip alone. (\list's items
 % have their own copies, which set \parskip\parsep.)
-\def\@iteminterspace{\if@listfirst\@listfirstfalse\addvspace{-\parskip}\else
+\def\@iteminterspace{\if@listfirst\@listfirstfalse\gotex@firstitemspace\else
   \addvspace\itemsep\fi}
+% The list's own opening space belongs to its FIRST \item (ltlists.dtx, \@item):
+% \@trivlist only computes \@topsep, so a \trivlist user that assigns it
+% afterwards (amsthm's \@thm) is heard. A list opened while an item label is
+% still pending (\item\begin{center}) adds none: \@donoparitem.
+% Right after a heading (\if@nobreak) it adds no space either, but \@nbitem's
+% \outerparskip-\parskip: a \label's whatsit hides the heading's glue from
+% \addvspace, so merging cannot be relied on.
+\def\gotex@firstitemspace{\if@noparitem\@noparitemfalse\gotex@donoparitem\else
+  \if@nobreak\gotex@nbitem\else\addvspace\@topsep\addvspace{-\parskip}\fi\fi}
+\def\gotex@nbitem{\@tempskipa\@outerparskip\advance\@tempskipa-\parskip
+  \addvspace\@tempskipa}
+\def\gotex@donoparitem{\if@minipage\else\@tempskipa\lastskip\vskip-\lastskip
+  \advance\@tempskipa\@outerparskip\advance\@tempskipa-\parskip\vskip\@tempskipa\fi}
 % itemize and enumerate are \list{..}{..} in latex.ltx (\enumerate, \itemize after
 % l.14390), and \list (l.14223-14244) runs \@list<level> (latex.ltx's size10.clo:47-87, which sets
 % \topsep, \parsep and \itemsep for that depth) BEFORE \@trivlist, then sets
@@ -408,8 +421,7 @@ const MiniLaTeXKernel = `
 % \topsep is not paid twice); the others \addvspace\itemsep, and the paragraph's own
 % \parskip (= \parsep) brings the rest. It is \addvspace, not \vskip: a glue already
 % there (a \vskip-5pt before the \item) is merged by maximum, not summed.
-\def\gotex@iteminterspace{\if@listfirst\@listfirstfalse\vskip-\parskip\else
-  \addvspace\itemsep\fi}
+\def\gotex@iteminterspace{\@iteminterspace}
 % \@listitem{counter}{what \ref prints}{what the PAGE shows}: a numbered item.
 %
 % The third argument exists because the first two uses were ONE. It read
@@ -446,16 +458,23 @@ const MiniLaTeXKernel = `
 % a nested item printed "a" where tectonic prints "2a", and a third-level one "i"
 % where it prints "2(a)i". So the signature is now {counter name}{page label}: what
 % \ref prints is \refstepcounter's to compose, not the call site's.
-\def\@listitem#1#2{\par\noindent\refstepcounter{#1}\llap{#2\enspace}}
-\def\@bulletitem#1{\par\noindent\llap{#1\enspace}}
+\def\@listitem#1#2{\par\noindent\refstepcounter{#1}\llap{#2\enspace}\gotex@itemmark}
+\def\@bulletitem#1{\par\noindent\llap{#1\enspace}\gotex@itemmark}
+% These items typeset their label at once, so \if@inlabel never says it is pending.
+% The mark says it: a list opening while it is still the last thing on the line
+% (\item\begin{center}) is LaTeX's \@noparitem case, with no space of its own.
+\def\gotex@itemmark{\penalty10001\relax\ignorespaces}
+\def\@gotexlabeltrue{\let\if@gotexlabel\iftrue}
+\def\@gotexlabelfalse{\let\if@gotexlabel\iffalse}
+\@gotexlabelfalse
 % \@itemopt reads the optional [label] of an \item in itemize/enumerate and uses
 % it verbatim in place of the default bullet/number. \@descitem does the same for
 % description, but emboldens the term. Both are delimited macros, so they consume
 % the bracket that \@ifnextbracket has already confirmed is present.
-\def\@itemopt[#1]{\par\noindent\llap{#1\enspace}}
-\def\@descitem[#1]{\par\noindent\llap{{\bf #1}\enspace}}
-% \gotex@listtopspace: the vertical space a list environment opens with, and the
-% value \@topsepadd keeps for closing with too.
+\def\@itemopt[#1]{\par\noindent\llap{#1\enspace}\gotex@itemmark}
+\def\@descitem[#1]{\par\noindent\llap{{\bf #1}\enspace}\gotex@itemmark}
+% \gotex@listtopsp: the vertical space a list environment opens with (laid by its
+% first \item), and the value \@topsepadd keeps for closing with too.
 %
 % ⛔⛔ \partopsep IS ADDED ONLY IN VERTICAL MODE. ltlists.dtx:596-603:
 %
@@ -509,13 +528,15 @@ const MiniLaTeXKernel = `
 % run-in heading still pending is set as its own paragraph before the list begins,
 % else \begin{itemize} directly after \paragraph{…} loses the heading's text.
 \def\gotex@listtopsp#1{\if@noskipsec \leavevmode \fi \@topsepadd\topsep
+  \@gotexlabelfalse\ifhmode\ifnum\lastpenalty=10001 \@gotexlabeltrue\fi\fi
+  \if@inlabel\@gotexlabeltrue\fi
   \ifvmode\advance\@topsepadd\partopsep\else\par\fi
-  \advance\@topsepadd#1\addvspace\@topsepadd\advance\@topsepadd-#1}
-\def\gotex@listtopspace{\gotex@listtopsp\z@}
+  \if@gotexlabel\@noparitemtrue\@noparlisttrue\else\@noparitemfalse\@noparlistfalse\fi
+  \@topsep\@topsepadd\advance\@topsep#1\relax\@outerparskip\parskip}
 % ⭐ The opening space is \@topsep = \@topsepadd + the OUTER \parskip (latex.ltx
 % l.14262, \advance\@topsep \parskip, before \list sets \parskip to \parsep):
-% the first item then adds \addvspace{-\parskip} of the NEW \parskip (l.14370),
-% which only cancels the glue the item's paragraph opens with. Inside a list the
+% the first item lays it and then adds \addvspace{-\parskip} of the NEW \parskip
+% (l.14370), which only cancels the glue the item's paragraph opens with. Inside a list the
 % outer \parskip is the enclosing level's \parsep, so a nested list opens with
 % \topsep + that \parsep; at the top \parskip is 0 and nothing changes.
 % \list-built environments (itemize, enumerate, description) and \@trivlist
@@ -1080,7 +1101,8 @@ const MiniLaTeXKernel = `
 \def\@oparg#1[#2]{\@ifnextbracket{#1}{#1[#2]}}
 % The kernel's \@thm is a \trivlist with one \item (latex.ltx), so a theorem
 % takes a trivlist's space: \topsep, plus \partopsep in vertical mode.
-\def\gotex@thmopen{\gotex@listtopsp\z@}
+\def\gotex@thmopen{\gotex@listtopsp\z@
+  \if@nobreak\gotex@nbitem\else\addvspace\@topsep\fi}
 \def\gotex@thmopenremark{\gotex@thmopen}
 % amsthm (amsthm.sty, \@thm and \deferred@thm@head) overwrites both of the
 % trivlist's skips: \@topsep \thm@preskip and \@topsepadd \thm@postskip, which
@@ -1090,7 +1112,8 @@ const MiniLaTeXKernel = `
 % no amsthm.sty to run.
 \def\gotex@amsthm@open{\if@noskipsec \leavevmode \fi
   \ifhmode\unskip\unskip\par\fi
-  \addvspace\@topsepadd\addvspace{-\parskip}}
+  \@outerparskip\parskip
+  \if@nobreak\gotex@nbitem\else\addvspace\@topsepadd\addvspace{-\parskip}\fi}
 \def\gotex@amsthmstubs{%
   \def\gotex@thmopen{\@topsepadd\topsep\gotex@amsthm@open}%
   \def\gotex@thmopenremark{\@topsepadd\topsep\divide\@topsepadd\tw@\gotex@amsthm@open}}
@@ -1099,10 +1122,13 @@ const MiniLaTeXKernel = `
 % roman body, and a QED box flushed to the right margin at \end{proof}.
 \def\qedsymbol{\rule{6pt}{6pt}}
 \def\qed{\hfill\qedsymbol\par}
-\def\proof{\par\medskip\begingroup\@ifnextbracket{\@opargproof}{\@stdproof}}
+% The space is amsthm's (amsthm.sty:433): \topsep6pt plus6pt on a \trivlist, so
+% it merges with what the theorem before it left instead of adding to it.
+\def\proof{\par\begingroup\topsep6pt plus 6pt\relax\@trivlist\@iteminterspace
+  \@ifnextbracket{\@opargproof}{\@stdproof}}
 \def\@stdproof{\noindent{\it Proof.}\ }
 \def\@opargproof[#1]{\noindent{\it #1.}\ }
-\def\endproof{\qed\endgroup\medskip}
+\def\endproof{\qed\endtrivlist\@endpefalse\endgroup}
 % amsthm's QED stack and \proofname, verbatim (amsthm.sty:280-289, :441). A paper
 % that REDEFINES the proof environment — three of the 200 corpus papers do, to add
 % an optional title or a diamond QED — writes amsthm's own internals, and without
@@ -1451,7 +1477,7 @@ const MiniLaTeXKernel = `
 % layer loads: #1 the counter's NAME (stepped through \refstepcounter, which
 % composes \p@<ctr>\the<ctr> for \ref), #2 what the page shows (#845). The reference
 % type is "item" here, overriding the counter name \refstepcounter records.
-\def\@listitem#1#2{\par\noindent\refstepcounter{#1}\def\@currentreftype{item}\def\@currentlabelname{}\llap{#2\enspace}}
+\def\@listitem#1#2{\par\noindent\refstepcounter{#1}\def\@currentreftype{item}\def\@currentlabelname{}\llap{#2\enspace}\gotex@itemmark}
 \def\@npart#1{\par\bigskip\advance\c@part by1 \edef\@currentlabel{\thepart}\def\@currentreftype{part}\def\@currentlabelname{#1}\centerline{\Large\bf Part \thepart}\smallskip\centerline{\Large\bf#1}\par\bigskip}
 % A theorem's reference type is the ENVIRONMENT's name, not the word "theorem"
 % and not the counter's: cleveref keys its naming on it, and it is what

@@ -200,11 +200,18 @@ const LaTeX2eClassKernel = `
 \newskip\Urlmuskip
 \newskip\abovedisplayshortskip
 \newskip\belowdisplayshortskip
-% ── standard vertical-space amounts (\bigskip/\medskip/\smallskip macros come
-% from the Plain layer; only the amount registers are added). ─────────────────
-\newskip\bigskipamount
-\newskip\medskipamount
-\newskip\smallskipamount
+% ── standard vertical-space amounts (latex.ltx) ─────────────────────────────
+% In LaTeX \bigskip is \vspace\bigskipamount (ltspace.dtx), so it ends with
+% \vskip\z@skip and a following \addvspace adds to it instead of merging. The
+% Plain layer's rigid \vskip versions are replaced; in horizontal mode the
+% paragraph is still ended first, as they did.
+\newskip\bigskipamount \bigskipamount=12pt plus 4pt minus 4pt
+\newskip\medskipamount \medskipamount=6pt plus 2pt minus 2pt
+\newskip\smallskipamount \smallskipamount=3pt plus 1pt minus 1pt
+\def\smallskip{\ifhmode\par\fi\vspace{\smallskipamount}}
+\def\medskip{\ifhmode\par\fi\vspace{\medskipamount}}
+\def\bigskip{\ifhmode\par\fi\vspace{\bigskipamount}}
+\newskip\@outerparskip
 % ── float dimens / registers ────────────────────────────────────────────────
 % \footins / \@mpfootins are inserts in real LaTeX (\newinsert); the engine has
 % no inserts, so allocate them as \newcount pointing at high, otherwise-unused
@@ -534,6 +541,10 @@ const LaTeX2eClassKernel = `
 \def\reversemarginpar{\@reversemargintrue}
 \def\normalmarginpar{\@reversemarginfalse}
 \newif\if@nobreak
+% GLOBAL, as latex.ltx has it: the \everypar that clears it runs inside whatever
+% group opens the first paragraph after a heading (a theorem, a list).
+\def\@nobreakfalse{\global\let\if@nobreak\iffalse}
+\def\@nobreaktrue{\global\let\if@nobreak\iftrue}
 \newif\if@minipage
 % The switch is GLOBAL (latex.ltx:11838-11839): \everypar clears it from inside
 % whatever group the first paragraph opens in.

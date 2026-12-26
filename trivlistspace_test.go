@@ -132,4 +132,94 @@ func TestAmsthmTheoremSpace(t *testing.T) {
 		{"list", env("thm", `\R`+env("itemize", `\item\R`)), 66.5},
 		{"inlist", env("description", `\item[A]\R `+thm+` \item[B]\R`), 94.5},
 	})
+
+	// proof is a trivlist with \topsep6pt plus 6pt (amsthm.sty, \proof), so its
+	// space merges with the one a theorem leaves. tectonic:
+	//
+	//	CASE thmproof ht=66.5pt; CASE proof ht=46.5pt; CASE proofarg ht=46.5pt;
+	//	CASE proofmid ht=58.5pt; CASE proofpars ht=60.5pt;
+	//	CASE proofvs ht=69.5pt; CASE thmtext ht=58.5pt;
+	proof := env("proof", `\R`)
+	checkHeights(t, preamble, []heightCase{
+		{"thmproof", thm + proof, 66.5},
+		{"proof", proof, 46.5},
+		{"proofarg", `\begin{proof}[P]\R\end{proof}`, 46.5},
+		{"proofmid", `\R` + proof, 58.5},
+		{"proofpars", `\parskip7pt ` + proof, 60.5},
+		{"proofvs", `\vspace{20pt}` + proof + `\vspace{3pt}`, 69.5},
+		{"thmtext", thm + `\R`, 58.5},
+	})
+}
+
+// A list opens its space at the first \item, so a list that starts another
+// item's text adds none (ltlists.dtx, \@item and \@noparitem); and \medskip is a
+// \vspace (ltspace.dtx). tectonic:
+//
+//	CASE dnoitem ht=50.5pt; CASE dnoitemb ht=50.5pt; CASE medcenter ht=68.5pt;
+//	CASE bigbetween ht=94.5pt; CASE medmed ht=54.5pt; CASE smallbig ht=57.5pt;
+//	CASE t ht=76.5pt; CASE centermid ht=118.5pt; CASE dn ht=50.5pt;
+func TestNoParItemSpace(t *testing.T) {
+	env := func(name, body string) string { return `\begin{` + name + `}` + body + `\end{` + name + `}` }
+	center := env("center", `\R`)
+	checkHeights(t, "", []heightCase{
+		{"dnoitem", env("description", `\item `+center), 50.5},
+		{"dnoitemb", env("description", `\item[] `+center), 50.5},
+		{"medcenter", `\R\par\medskip` + center, 68.5},
+		{"bigbetween", center + `\bigskip` + center, 94.5},
+		{"medmed", `\R\par\medskip\medskip\R`, 54.5},
+		{"smallbig", `\R\par\smallskip\bigskip\R`, 57.5},
+		{"t", env("itemize", `\item\R\par\trivlist\item\relax\R\endtrivlist`), 76.5},
+		{"centermid", env("itemize", `\item\R `+center+` \R\item\R`), 118.5},
+		{"dn", env("description", `\item[A]`+env("itemize", `\item\R`)), 50.5},
+	})
+}
+
+// After a heading (\@afterheading, so \if@nobreak) a theorem, list, center or
+// proof that follows takes \@outerparskip in place of \@topsep (\@nbitem), even
+// with a \label in between, and the next heading keeps its own space. \H is that
+// heading without its fonts. tectonic, amsthm loaded:
+//
+//	CASE headthm ht=60.4pt; CASE headlist ht=62.4pt; CASE headcenter ht=62.4pt;
+//	CASE headproof ht=60.4pt; CASE headthmtwo ht=82.29999pt;
+func TestSpaceAfterHeading(t *testing.T) {
+	preamble := `\usepackage{amsthm}\theoremstyle{definition}\newtheorem{defn}{D}` +
+		`\makeatletter\def\H{\par\noindent\R\par\nobreak\vskip9.9pt \@afterheading}\makeatother`
+	defn := `\begin{defn}\R\end{defn}`
+	checkHeights(t, preamble, []heightCase{
+		{"headthm", `\H\label{a}\par` + defn, 60.4},
+		{"headlist", `\H\begin{list}{}{}\item\R\end{list}`, 62.4},
+		{"headcenter", `\H\begin{center}\R\end{center}`, 62.4},
+		{"headproof", `\H\begin{proof}\R\end{proof}`, 60.4},
+		{"headthmtwo", `\H` + defn + `\H`, 82.29999},
+	})
+}
+
+// A theorem, a proof and a theorem in a row: the run 2604.03842 is made of.
+// tectonic:
+//
+//	CASE corproofcor ht=86.5pt; CASE proofcor ht=66.5pt;
+func TestTheoremProofRun(t *testing.T) {
+	cor := `\begin{cor}\R\end{cor}`
+	proof := `\begin{proof}\R\end{proof}`
+	checkHeights(t, `\usepackage{amsthm}\newtheorem{cor}{C}`, []heightCase{
+		{"corproofcor", cor + proof + cor, 86.5},
+		{"proofcor", proof + cor, 66.5},
+	})
+}
+
+// latex.ltx's \@tabular opens with \leavevmode, so a tabular met in vertical mode
+// takes \parskip like any paragraph. In a center (which \maketitle's author block
+// is) its absence left the block one \parskip short. tectonic:
+//
+//	CASE tabpar ht=42.5pt; CASE tabstar ht=42.5pt; CASE tabcenter ht=96.5pt;
+//	CASE vskipcenter ht=62.5pt;
+func TestTabularStartsParagraph(t *testing.T) {
+	checkHeights(t, `\setlength{\parskip}{6pt}\setlength{\parindent}{0pt}`, []heightCase{
+		// [t], because no font is loaded here and the default [c] centres on the
+		// math axis a font gives.
+		{"tabpar", `\begin{tabular}[t]{c}\R\end{tabular}`, 42.5},
+		{"tabstar", `\begin{tabular*}{100pt}[t]{c}\R\end{tabular*}`, 42.5},
+		{"tabcenter", `\vskip 10pt \begin{center}\R\par\vskip 16pt \begin{tabular}[t]{c}\R\end{tabular}\par\end{center}`, 96.5},
+		{"vskipcenter", `\vskip 10pt \begin{center}\R\end{center}`, 62.5},
+	})
 }
