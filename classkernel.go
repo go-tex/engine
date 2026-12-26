@@ -272,9 +272,12 @@ const LaTeX2eClassKernel = `
 \newcount\@lowpenalty \@lowpenalty=51
 \newcount\@medpenalty \@medpenalty=151
 \newcount\@highpenalty \@highpenalty=301
-\newcount\@beginparpenalty
-\newcount\@endparpenalty
-\newcount\@itempenalty
+% article.cls: \@beginparpenalty, \@endparpenalty and \@itempenalty are all
+% -\@lowpenalty. Lists emit them (\gotex@firstitemspace, \@iteminterspace,
+% \gotex@endparenv): they are the breakpoints TeX prefers around a list.
+\newcount\@beginparpenalty \@beginparpenalty=-51
+\newcount\@endparpenalty \@endparpenalty=-51
+\newcount\@itempenalty \@itempenalty=-51
 % \@secpenalty = -300 (ltsect.dtx:229-230). It was DECLARED and never assigned,
 % so it held 0 — and a \penalty 0 before a heading is not a weaker version of
 % the reference's, it is the absence of one: 0 is exactly "no preference", which
@@ -965,7 +968,11 @@ const LaTeX2eClassKernel = `
 % reference opens with \penalty -300 and we opened with the beforeskip glue
 % (go-tex/engine#691).
 %
-% ltspace.dtx:992-1051, ported whole rather than reduced to its common branch:
+% ltspace.dtx:992-1051. The branches are ported here; the body of the last one,
+% which moves the penalty in front of the skip already on the list, is in Go
+% (addvspace.go): it reads \prevdepth, which the engine cannot read as an internal
+% dimension (go-tex/engine#1104) -- the macro form executed it as an assignment,
+% and the next line was then set as if the one before it had no depth.
 %
 %	\protected\def\addpenalty#1{%
 %	  \ifhmode \ifinner \@LRmoderr \else \par \fi \fi
@@ -1001,21 +1008,7 @@ const LaTeX2eClassKernel = `
       \ifdim\lastskip=\z@
         \penalty#1\relax
       \else
-        \@tempskipb\lastskip
-        \begingroup
-          \@tempskipa\@tempskipb
-          \advance\@tempskipb
-            \ifdim\prevdepth>\maxdepth\maxdepth\else
-              \ifdim\prevdepth=-1000pt \z@ \else \prevdepth \fi
-            \fi
-          \vskip -\@tempskipb
-          \penalty#1%
-          \ifdim\@tempskipa=\@tempskipb\else
-            \advance\@tempskipb -\@tempskipa
-            \vskip \@tempskipb
-          \fi
-          \vskip \@tempskipa
-        \endgroup
+        \gotex@addpenalty#1\relax
       \fi
     \fi
   \fi}

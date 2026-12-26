@@ -386,7 +386,7 @@ const MiniLaTeXKernel = `
 % (ltlists.dtx:636), and the \trivlist here leaves \parskip alone. (\list's items
 % have their own copies, which set \parskip\parsep.)
 \def\@iteminterspace{\if@listfirst\@listfirstfalse\gotex@firstitemspace\else
-  \addvspace\itemsep\fi}
+  \addpenalty\@itempenalty\addvspace\itemsep\fi}
 % The list's own opening space belongs to its FIRST \item (ltlists.dtx, \@item):
 % \@trivlist only computes \@topsep, so a \trivlist user that assigns it
 % afterwards (amsthm's \@thm) is heard. A list opened while an item label is
@@ -395,7 +395,8 @@ const MiniLaTeXKernel = `
 % \outerparskip-\parskip: a \label's whatsit hides the heading's glue from
 % \addvspace, so merging cannot be relied on.
 \def\gotex@firstitemspace{\if@noparitem\@noparitemfalse\gotex@donoparitem\else
-  \if@nobreak\gotex@nbitem\else\addvspace\@topsep\addvspace{-\parskip}\fi\fi}
+  \if@nobreak\gotex@nbitem\else\addpenalty\@beginparpenalty
+  \addvspace\@topsep\addvspace{-\parskip}\fi\fi}
 \def\gotex@nbitem{\@tempskipa\@outerparskip\advance\@tempskipa-\parskip
   \addvspace\@tempskipa}
 \def\gotex@donoparitem{\if@minipage\else\@tempskipa\lastskip\vskip-\lastskip

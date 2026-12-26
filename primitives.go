@@ -189,6 +189,7 @@ func (e *Engine) loadPrimitives() {
 	// \addvspace's body: "leave AT LEAST this much", a maximum against the skip
 	// already on the list rather than a sum. See addvspace.go.
 	e.prim("gotex@addvspace", func(e *Engine) { e.addVSpaceToPage(e.scanGlue()) })
+	e.prim("gotex@addpenalty", func(e *Engine) { e.addPenaltyBeforeSkip(e.scanInt()) })
 	e.prim("romannumeral", func(e *Engine) { e.pushString(roman(e.scanInt())) })
 
 	// e-TeX expressions (see etex.go). Executed on their own they contribute

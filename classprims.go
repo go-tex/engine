@@ -623,8 +623,8 @@ const LaTeX2eClassLead = `
 % off with \lastbox. Starting the paragraph here instead (a first draft did) typeset
 % the space after "\item\relax", which LaTeX drops in vertical mode, and every first
 % line came out one stretched interword space — 4.6 to 7.9bp — right of tectonic's.
-% Left out of \@item: the page-break penalties (\@beginparpenalty, \@itempenalty,
-% \@nbitem).
+% \@item's page-break penalties (\@beginparpenalty, \@itempenalty) are laid with
+% the space, by \gotex@firstitemspace and \@iteminterspace.
 \def\gotex@listitem[#1]{%
   \if@noskipsec \leavevmode \fi % \@item opens so (ltlists.dtx:940): a pending run-in heading is set first
   \if@noparitem\else\if@inlabel \indent\par \fi\fi% a pending label with no text yet: give it its line
@@ -708,7 +708,7 @@ const LaTeX2eClassLead = `
 % \@endpetrue is \@endparenv's last word (ltlists.dtx), after the space: it is
 % what makes \end run \@doendpe, so the next line is flush unless a blank line
 % intervenes. \gotex@endparenv is the one copy every list end calls.
-\def\gotex@endparenv{\if@noparlist\else\addvspace\@topsepadd\@endpetrue\fi}
+\def\gotex@endparenv{\if@noparlist\else\addpenalty\@endparpenalty\addvspace\@topsepadd\@endpetrue\fi}
 % ⛔ \par BEFORE \endgroup (ltlists.dtx's \endtrivlist ends the last paragraph while
 % still inside the list). Everything \list sets is scoped to the group \@trivlist
 % opened here, and with \endgroup first the shape was gone before the last paragraph
