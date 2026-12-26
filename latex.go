@@ -528,9 +528,11 @@ const MiniLaTeXKernel = `
 % ⛔ \if@noskipsec \leavevmode \fi FIRST, as \@trivlist opens (ltlists.dtx:596): a
 % run-in heading still pending is set as its own paragraph before the list begins,
 % else \begin{itemize} directly after \paragraph{…} loses the heading's text.
-\def\gotex@listtopsp#1{\if@noskipsec \leavevmode \fi \@topsepadd\topsep
+\def\gotex@seelabel{%
   \@gotexlabelfalse\ifhmode\ifnum\lastpenalty=10001 \@gotexlabeltrue\fi\fi
-  \if@inlabel\@gotexlabeltrue\fi
+  \if@inlabel\@gotexlabeltrue\fi}
+\def\gotex@listtopsp#1{\if@noskipsec \leavevmode \fi \@topsepadd\topsep
+  \gotex@seelabel
   \ifvmode\advance\@topsepadd\partopsep\else\par\fi
   \if@gotexlabel\@noparitemtrue\@noparlisttrue\else\@noparitemfalse\@noparlistfalse\fi
   \@topsep\@topsepadd\advance\@topsep#1\relax\@outerparskip\parskip}
@@ -1101,9 +1103,12 @@ const MiniLaTeXKernel = `
 % swallows everything up to it.
 \def\@oparg#1[#2]{\@ifnextbracket{#1}{#1[#2]}}
 % The kernel's \@thm is a \trivlist with one \item (latex.ltx), so a theorem
-% takes a trivlist's space: \topsep, plus \partopsep in vertical mode.
+% takes a trivlist's space: \topsep, plus \partopsep in vertical mode. That
+% \item lays \@beginparpenalty before the space, except after a heading
+% (\@nbitem) and in an item's own paragraph (\@donoparitem).
 \def\gotex@thmopen{\gotex@listtopsp\z@
-  \if@nobreak\gotex@nbitem\else\addvspace\@topsep\fi}
+  \if@nobreak\gotex@nbitem\else
+    \if@noparitem\else\addpenalty\@beginparpenalty\fi\addvspace\@topsep\fi}
 \def\gotex@thmopenremark{\gotex@thmopen}
 % amsthm (amsthm.sty, \@thm and \deferred@thm@head) overwrites both of the
 % trivlist's skips: \@topsep \thm@preskip and \@topsepadd \thm@postskip, which
@@ -1111,17 +1116,27 @@ const MiniLaTeXKernel = `
 % and no outer \parskip: \addvspace\@topsep\addvspace{-\parskip}, and the head's
 % paragraph brings \parskip back. Installed by \usepackage{amsthm} when there is
 % no amsthm.sty to run.
+% The head lays \@beginparpenalty before that space. In an item's own paragraph,
+% whose label stays on the head's line here, the list has already laid it and
+% \@trivlist's \@noparlist keeps \endtrivlist from closing with another.
 \def\gotex@amsthm@open{\if@noskipsec \leavevmode \fi
+  \gotex@seelabel
+  \if@gotexlabel\@noparlisttrue\else\@noparlistfalse\fi
   \ifhmode\unskip\unskip\par\fi
   \@outerparskip\parskip
-  \if@nobreak\gotex@nbitem\else\addvspace\@topsepadd\addvspace{-\parskip}\fi}
+  \if@nobreak\gotex@nbitem\else
+    \if@noparlist\else\addpenalty\@beginparpenalty\fi
+    \addvspace\@topsepadd\addvspace{-\parskip}\fi}
 \def\gotex@amsthmstubs{%
   \def\gotex@thmopen{\@topsepadd\topsep\gotex@amsthm@open}%
   \def\gotex@thmopenremark{\@topsepadd\topsep\divide\@topsepadd\tw@\gotex@amsthm@open}%
-  \def\@endtheorem{\par\endgroup\addvspace\@topsepadd}}
-% latex.ltx's \@endtheorem is \endtrivlist, whose \@endparenv leaves the next line
-% flush; amsthm.sty's adds \@endpefalse, so the stubs above take \@endpetrue away.
-\def\@endtheorem{\par\endgroup\addvspace\@topsepadd\@endpetrue}
+  \def\@endtheorem{\par\endgroup
+    \if@noparlist\else\addpenalty\@endparpenalty\fi\addvspace\@topsepadd}}
+% latex.ltx's \@endtheorem is \endtrivlist, whose \@endparenv lays
+% \@endparpenalty and leaves the next line flush; amsthm.sty's adds \@endpefalse,
+% so the stubs above take \@endpetrue away.
+\def\@endtheorem{\par\endgroup
+  \if@noparlist\else\addpenalty\@endparpenalty\fi\addvspace\@topsepadd\@endpetrue}
 % proof: an italic "Proof." head (overridable via \begin{proof}[Proof of …]), a
 % roman body, and a QED box flushed to the right margin at \end{proof}.
 \def\qedsymbol{\rule{6pt}{6pt}}
