@@ -70,6 +70,31 @@ func (e *Engine) addVSpaceToPage(g glueSpec) {
 	// Otherwise the skip already there is the larger: nothing is added at all.
 }
 
+// addPenaltyBeforeSkip is \addpenalty's last branch (ltspace.dtx), for a list that
+// ends with a skip s: the penalty belongs before that space, so the list gets
+//
+//	\vskip -(s+d)  \penalty  \vskip d  \vskip s
+//
+// where d is \prevdepth, at most \maxdepth and zero after -1000pt. The sum is
+// still s, and a page broken at the penalty ends at the baseline, without s.
+func (e *Engine) addPenaltyBeforeSkip(penalty int) {
+	last, _ := e.lastGlueOnPage()
+	d := e.prevDepth
+	if limit, _ := e.namedDimen("maxdepth"); d > limit {
+		d = limit
+	} else if d == ignoreDepth {
+		d = 0
+	}
+	back := last
+	back.width, back.stretch, back.shrink = -(last.width + d), -last.stretch, -last.shrink
+	e.mvl = append(e.mvl, glueNode{spec: back})
+	e.place(penaltyNode{penalty: penalty})
+	if d != 0 {
+		e.mvl = append(e.mvl, glueNode{spec: glueSpec{width: d}})
+	}
+	e.mvl = append(e.mvl, glueNode{spec: last})
+}
+
 // lastGlueOnPage reports the glue that ends the main vertical list, if it ends with
 // glue. It is \lastskip, which is zero when the list ends with anything else.
 //

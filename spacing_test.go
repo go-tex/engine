@@ -72,15 +72,19 @@ func TestVspaceInBox(t *testing.T) {
 }
 
 // \vspace at top level (the primitive path) contributes vertical glue to the
-// main vertical list.
+// main vertical list, then \vskip\z@skip: tectonic 0.17.0 after
+// A\par\vspace{7pt} prints LASTSKIP=0.0pt, and after one \unskip THEN=7.0pt.
 func TestVspaceTopLevel(t *testing.T) {
 	e := New()
 	e.LoadLaTeX()
 	if _, err := e.Run(`\vspace{7pt}`); err != nil {
 		t.Fatal(err)
 	}
-	if len(e.mvl) != 1 {
-		t.Fatalf("main vertical list = %d nodes, want 1", len(e.mvl))
+	if len(e.mvl) != 2 {
+		t.Fatalf("main vertical list = %d nodes, want 2", len(e.mvl))
+	}
+	if z, ok := e.mvl[1].(glueNode); !ok || z.spec != (glueSpec{}) {
+		t.Errorf("mvl[1] = %+v, want zero glue", e.mvl[1])
 	}
 	g, ok := e.mvl[0].(glueNode)
 	if !ok || g.spec.width != 7*unity {

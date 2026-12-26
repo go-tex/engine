@@ -16,16 +16,17 @@ func displaySkips(t *testing.T, e *Engine) (above, below int) {
 			}
 		}
 	}
-	if dispIdx < 2 || dispIdx+1 >= len(e.mvl) {
+	// The display's \postdisplaypenalty sits between it and the glue below.
+	if dispIdx < 2 || dispIdx+2 >= len(e.mvl) {
 		t.Fatalf("pas de display encadré de colle (idx %d sur %d)", dispIdx, len(e.mvl))
 	}
 	a, ok := e.mvl[dispIdx-2].(glueNode)
 	if !ok {
 		t.Fatalf("au-dessus du display: %T, attendu une colle", e.mvl[dispIdx-2])
 	}
-	b, ok := e.mvl[dispIdx+1].(glueNode)
+	b, ok := e.mvl[dispIdx+2].(glueNode)
 	if !ok {
-		t.Fatalf("sous le display: %T, attendu une colle", e.mvl[dispIdx+1])
+		t.Fatalf("sous le display: %T, attendu une colle", e.mvl[dispIdx+2])
 	}
 	return a.spec.width, b.spec.width
 }

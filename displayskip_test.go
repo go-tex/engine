@@ -66,9 +66,85 @@ func TestDisplaySkipsAroundDisplay(t *testing.T) {
 	if _, ok := e.mvl[dispIdx-1].(glueNode); !ok {
 		t.Errorf("no interline glue between \\abovedisplayskip and the display box: %+v", e.mvl[dispIdx-1])
 	}
-	below, ok := e.mvl[dispIdx+1].(glueNode)
+	// tex.web §1203, §1205: \penalty\predisplaypenalty, the glue, the display,
+	// \penalty\postdisplaypenalty, the glue.
+	if dispIdx < 3 || dispIdx+2 >= len(e.mvl) {
+		t.Fatalf("no room for the display penalties (idx %d of %d)", dispIdx, len(e.mvl))
+	}
+	if p, ok := e.mvl[dispIdx-3].(penaltyNode); !ok || p.penalty != 10000 {
+		t.Errorf("before \\abovedisplayskip = %+v, want penalty 10000", e.mvl[dispIdx-3])
+	}
+	if p, ok := e.mvl[dispIdx+1].(penaltyNode); !ok || p.penalty != 0 {
+		t.Errorf("after the display = %+v, want penalty 0", e.mvl[dispIdx+1])
+	}
+	below, ok := e.mvl[dispIdx+2].(glueNode)
 	if !ok || below.spec.width != 7*unity {
-		t.Errorf("below-display glue = %+v, want width 7pt", e.mvl[dispIdx+1])
+		t.Errorf("below-display glue = %+v, want width 7pt", e.mvl[dispIdx+2])
+	}
+}
+
+// The page may not break between a line and its display at
+// \predisplaypenalty=10000 (tex.web:19496: glue after a penalty is no
+// breakpoint), and may break after the display at \postdisplaypenalty=0.
+func TestDisplayPenaltiesDecideThePageBreak(t *testing.T) {
+	for _, tc := range []struct {
+		set       string
+		wantAbove bool
+		wantBelow bool
+	}{
+		{``, false, true},
+		{`\predisplaypenalty=0 \postdisplaypenalty=10000 `, true, false},
+	} {
+		e := New()
+		e.SetFont(spMock{})
+		e.hsize = 200 * unity
+		if _, err := e.Run(`\newcount\predisplaypenalty \predisplaypenalty=10000 ` +
+			`\newcount\postdisplaypenalty ` + tc.set +
+			`before $$` + wideDisplay + `$$ after\par`); err != nil {
+			t.Fatal(err)
+		}
+		disp := -1
+		for i, n := range e.mvl {
+			if b, ok := n.(*boxNode); ok && b.kind == hbox {
+				for _, c := range b.list {
+					if _, ok := c.(mathNode); ok {
+						disp = i
+					}
+				}
+			}
+		}
+		if disp < 0 {
+			t.Fatal("display box not found")
+		}
+		// breaks reports a legal breakpoint in list[lo:hi].
+		breaks := func(lo, hi int) bool {
+			for i := lo; i < hi; i++ {
+				if ok, _ := legalPageBreak(e.mvl, i, 0); ok {
+					return true
+				}
+			}
+			return false
+		}
+		first := -1
+		for i, n := range e.mvl {
+			if _, ok := n.(*boxNode); ok {
+				first = i
+				break
+			}
+		}
+		if got := breaks(first+1, disp); got != tc.wantAbove {
+			t.Errorf("%q: break between the line and the display = %v, want %v", tc.set, got, tc.wantAbove)
+		}
+		after := disp + 1
+		for after < len(e.mvl) {
+			if _, ok := e.mvl[after].(*boxNode); ok {
+				break
+			}
+			after++
+		}
+		if got := breaks(disp+1, after); got != tc.wantBelow {
+			t.Errorf("%q: break between the display and the next line = %v, want %v", tc.set, got, tc.wantBelow)
+		}
 	}
 }
 

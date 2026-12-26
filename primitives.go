@@ -189,6 +189,7 @@ func (e *Engine) loadPrimitives() {
 	// \addvspace's body: "leave AT LEAST this much", a maximum against the skip
 	// already on the list rather than a sum. See addvspace.go.
 	e.prim("gotex@addvspace", func(e *Engine) { e.addVSpaceToPage(e.scanGlue()) })
+	e.prim("gotex@addpenalty", func(e *Engine) { e.addPenaltyBeforeSkip(e.scanInt()) })
 	e.prim("romannumeral", func(e *Engine) { e.pushString(roman(e.scanInt())) })
 
 	// e-TeX expressions (see etex.go). Executed on their own they contribute
@@ -2543,7 +2544,10 @@ func (e *Engine) loadMore() {
 	e.prim("newtheorem", func(e *Engine) { e.doNewtheorem() })
 	e.prim("declaretheorem", func(e *Engine) { e.doDeclaretheorem() }) // thmtools' key-value front end (see doDeclaretheorem)
 	e.prim("newtheorem*", func(e *Engine) { e.doNewtheorem() })        // starred form: same here (number is still generated)
-	e.prim("theoremstyle", func(e *Engine) { e.readBraceName() })      // style selector accepted; only "plain" is modelled
+	// The style is kept for \newtheorem (thmOpenTok): "remark" has its own space.
+	e.prim("theoremstyle", func(e *Engine) {
+		e.define("gotex@thmstyle", &meaning{kind: mMacro, body: stringToToks(e.readBraceName())}, false)
+	})
 	// LaTeX counter interface. Counters are \count registers aliased \c@<name>;
 	// these mutate them (see counters.go). \@Roman is an expandable helper (an
 	// uppercase \romannumeral) used by the \Roman formatting macro in latex.go.
@@ -2829,6 +2833,10 @@ func (e *Engine) loadStomach() {
 	// still set on the grid: the rule holds the glue on the page without also eating
 	// the baseline it would otherwise be measured from.
 	//
+	// ⛔ BOTH \@vspace AND \@vspacer END WITH \vskip\z@skip (ltspace.dtx), so
+	// \lastskip is zero after a \vspace and a following \addvspace — a list's
+	// \item or its end — ADDS to the space instead of merging with it.
+	//
 	// Measured on `Premiere ligne du document.\par \vspace*{50pt} Apres le vspace
 	// etoile.\par` in article, the two baselines:
 	//
@@ -2845,10 +2853,12 @@ func (e *Engine) loadStomach() {
 			e.contribute(ruleNode{widthRun: true})
 			e.contribute(penaltyNode{penalty: 10000}) // \nobreak
 			e.contribute(glueNode{spec: g})
+			e.contribute(glueNode{}) // \vskip\z@skip
 			e.prevDepth = saved
 			return
 		}
 		e.contribute(glueNode{spec: g})
+		e.contribute(glueNode{}) // \vskip\z@skip
 	})
 	e.prim("hrulefill", func(e *Engine) {
 		e.placeHGlueNode(glueNode{spec: fillGlue(), leader: leaderRule})

@@ -85,8 +85,14 @@ func TestParityBibliographyMatchesTheReference(t *testing.T) {
 		t.Fatal(err)
 	}
 	ys := baselineYs(t, pages[0])
-	// tectonic, bp → pt: Alfa→References 32.97, then 21.92, 12, 20, 20, 12.
-	gaps := []float64{33.09, 22.0, 12, 20, 20, 12}
+	// tectonic, bp → pt: Alfa→References 32.97, then 12, 20, 20, 12. The second
+	// gap is read from tectonic's own \showoutput, in pt, between the heading
+	// and the first entry: \hbox(10.08+0.17279), \penalty 10000, \glue 9.913,
+	// \glue -9.913, \glue 5.913, \glue(\parskip) 4.0, \glue(\baselineskip)
+	// 4.32721, \hbox(7.5+2.49998): 0.17279+9.913+4.32721+7.5 = 21.91. The 22.0
+	// asserted here before was \@topsep+\partopsep (10pt) laid under a heading,
+	// where \@item takes \@nbitem and adds nothing.
+	gaps := []float64{33.09, 21.91, 12, 20, 20, 12}
 	if len(ys) != len(gaps)+2 {
 		t.Fatalf("%d baselines, want %d: %v", len(ys), len(gaps)+2, ys)
 	}

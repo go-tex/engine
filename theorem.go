@@ -145,7 +145,7 @@ func (e *Engine) doNewtheorem() {
 	// counter (global to survive the group), freeze the number as \@currentlabel,
 	// then hand {Heading}{number} to \@begintheorem (which reads the optional note).
 	body := []tok{
-		csTok("par"), csTok("medskip"), csTok("begingroup"),
+		e.thmOpenTok(), csTok("begingroup"),
 	}
 	body = append(body, thmTypeToks(env)...)
 	body = append(body, []tok{
@@ -174,7 +174,7 @@ func (e *Engine) doNewtheorem() {
 // number handed to \@begintheorem — which is what amsthm's starred form produces.
 func (e *Engine) defineUnnumberedTheorem(env string, head []tok) {
 	body := []tok{
-		csTok("par"), csTok("medskip"), csTok("begingroup"),
+		e.thmOpenTok(), csTok("begingroup"),
 	}
 	body = append(body, thmTypeToks(env)...)
 	body = append(body, []tok{
@@ -184,6 +184,16 @@ func (e *Engine) defineUnnumberedTheorem(env string, head []tok) {
 	body = append(body, chTok('}', catEnd))
 	e.define(env, &meaning{kind: mMacro, body: body}, true)
 	e.define("end"+env, &meaning{kind: mMacro, body: []tok{csTok("@endtheorem")}}, true)
+}
+
+// thmOpenTok is the macro a theorem environment declared now opens with. The
+// style is the one in force at \newtheorem, as in amsthm; only "remark" differs
+// in space (latex.go, \gotex@thmopenremark).
+func (e *Engine) thmOpenTok() tok {
+	if m := e.eq["gotex@thmstyle"]; m != nil && e.toksToString(m.body) == "remark" {
+		return csTok("gotex@thmopenremark")
+	}
+	return csTok("gotex@thmopen")
 }
 
 // addToReset arranges for counter `name` to be zeroed whenever the parent
