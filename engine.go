@@ -327,6 +327,16 @@ type Engine struct {
 	// tocLongOnly: the class lists the LONG title and ignores [Short] (revtex4-2).
 	tocLongOnly bool
 
+	// structure export (see structure.go): the caller's sink, this engine's
+	// buffered events, whether they go straight to the sink (NewDocument), and
+	// whether the cite being recorded came from \nocite.
+	structure       StructureSink
+	structureEvents []StructureEvent
+	structureDirect bool
+	structureNocite bool
+	structureMuted  int // inside a contents list, which sets stored titles again
+	structureBytes  int // what structureEvents holds, against maxStructureBytes
+
 	// index (see index.go): \makeindex enables collection, \index records entries
 	// (carried from the aux pass into the render pass exactly like tocEntries),
 	// and \printindex typesets a sorted, grouped index — LaTeX's .idx two-pass.
