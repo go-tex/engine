@@ -200,11 +200,18 @@ const LaTeX2eClassKernel = `
 \newskip\Urlmuskip
 \newskip\abovedisplayshortskip
 \newskip\belowdisplayshortskip
-% ── standard vertical-space amounts (\bigskip/\medskip/\smallskip macros come
-% from the Plain layer; only the amount registers are added). ─────────────────
-\newskip\bigskipamount
-\newskip\medskipamount
-\newskip\smallskipamount
+% ── standard vertical-space amounts (latex.ltx) ─────────────────────────────
+% In LaTeX \bigskip is \vspace\bigskipamount (ltspace.dtx), so it ends with
+% \vskip\z@skip and a following \addvspace adds to it instead of merging. The
+% Plain layer's rigid \vskip versions are replaced; in horizontal mode the
+% paragraph is still ended first, as they did.
+\newskip\bigskipamount \bigskipamount=12pt plus 4pt minus 4pt
+\newskip\medskipamount \medskipamount=6pt plus 2pt minus 2pt
+\newskip\smallskipamount \smallskipamount=3pt plus 1pt minus 1pt
+\def\smallskip{\ifhmode\par\fi\vspace{\smallskipamount}}
+\def\medskip{\ifhmode\par\fi\vspace{\medskipamount}}
+\def\bigskip{\ifhmode\par\fi\vspace{\bigskipamount}}
+\newskip\@outerparskip
 % ── float dimens / registers ────────────────────────────────────────────────
 % \footins / \@mpfootins are inserts in real LaTeX (\newinsert); the engine has
 % no inserts, so allocate them as \newcount pointing at high, otherwise-unused
@@ -265,9 +272,12 @@ const LaTeX2eClassKernel = `
 \newcount\@lowpenalty \@lowpenalty=51
 \newcount\@medpenalty \@medpenalty=151
 \newcount\@highpenalty \@highpenalty=301
-\newcount\@beginparpenalty
-\newcount\@endparpenalty
-\newcount\@itempenalty
+% article.cls: \@beginparpenalty, \@endparpenalty and \@itempenalty are all
+% -\@lowpenalty. Lists emit them (\gotex@firstitemspace, \@iteminterspace,
+% \gotex@endparenv): they are the breakpoints TeX prefers around a list.
+\newcount\@beginparpenalty \@beginparpenalty=-51
+\newcount\@endparpenalty \@endparpenalty=-51
+\newcount\@itempenalty \@itempenalty=-51
 % \@secpenalty = -300 (ltsect.dtx:229-230). It was DECLARED and never assigned,
 % so it held 0 — and a \penalty 0 before a heading is not a weaker version of
 % the reference's, it is the absence of one: 0 is exactly "no preference", which
@@ -534,6 +544,10 @@ const LaTeX2eClassKernel = `
 \def\reversemarginpar{\@reversemargintrue}
 \def\normalmarginpar{\@reversemarginfalse}
 \newif\if@nobreak
+% GLOBAL, as latex.ltx has it: the \everypar that clears it runs inside whatever
+% group opens the first paragraph after a heading (a theorem, a list).
+\def\@nobreakfalse{\global\let\if@nobreak\iffalse}
+\def\@nobreaktrue{\global\let\if@nobreak\iftrue}
 \newif\if@minipage
 % The switch is GLOBAL (latex.ltx:11838-11839): \everypar clears it from inside
 % whatever group the first paragraph opens in.
@@ -954,7 +968,11 @@ const LaTeX2eClassKernel = `
 % reference opens with \penalty -300 and we opened with the beforeskip glue
 % (go-tex/engine#691).
 %
-% ltspace.dtx:992-1051, ported whole rather than reduced to its common branch:
+% ltspace.dtx:992-1051. The branches are ported here; the body of the last one,
+% which moves the penalty in front of the skip already on the list, is in Go
+% (addvspace.go): it reads \prevdepth, which the engine cannot read as an internal
+% dimension (go-tex/engine#1104) -- the macro form executed it as an assignment,
+% and the next line was then set as if the one before it had no depth.
 %
 %	\protected\def\addpenalty#1{%
 %	  \ifhmode \ifinner \@LRmoderr \else \par \fi \fi
@@ -990,21 +1008,7 @@ const LaTeX2eClassKernel = `
       \ifdim\lastskip=\z@
         \penalty#1\relax
       \else
-        \@tempskipb\lastskip
-        \begingroup
-          \@tempskipa\@tempskipb
-          \advance\@tempskipb
-            \ifdim\prevdepth>\maxdepth\maxdepth\else
-              \ifdim\prevdepth=-1000pt \z@ \else \prevdepth \fi
-            \fi
-          \vskip -\@tempskipb
-          \penalty#1%
-          \ifdim\@tempskipa=\@tempskipb\else
-            \advance\@tempskipb -\@tempskipa
-            \vskip \@tempskipb
-          \fi
-          \vskip \@tempskipa
-        \endgroup
+        \gotex@addpenalty#1\relax
       \fi
     \fi
   \fi}

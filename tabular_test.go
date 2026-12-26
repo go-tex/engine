@@ -5,10 +5,21 @@ import (
 	"testing"
 )
 
-func lastVbox(e *Engine) *boxNode {
-	for i := len(e.mvl) - 1; i >= 0; i-- {
-		if b, ok := e.mvl[i].(*boxNode); ok && b.kind == vbox {
+// A tabular is horizontal material (\leavevmode), so its box sits in a line of the
+// paragraph it started; the search goes into those lines.
+func lastVbox(e *Engine) *boxNode { return lastVboxIn(e.mvl) }
+
+func lastVboxIn(list []node) *boxNode {
+	for i := len(list) - 1; i >= 0; i-- {
+		b, ok := list[i].(*boxNode)
+		if !ok {
+			continue
+		}
+		if b.kind == vbox {
 			return b
+		}
+		if inner := lastVboxIn(b.list); inner != nil {
+			return inner
 		}
 	}
 	return nil

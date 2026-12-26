@@ -541,7 +541,14 @@ func (e *Engine) buildVBoxList() []node {
 	// paragraph.
 	savedRestricted := e.restrictedH
 	e.restrictedH = false
-	defer func() { e.internalVertical--; e.restrictedH = savedRestricted }()
+	// The \hbox around it is not the current list either: \lastskip, \lastpenalty
+	// and \unskip inside this box read this box's own list.
+	savedBoxLists := e.boxLists
+	e.boxLists = nil
+	defer func() {
+		e.internalVertical--
+		e.restrictedH, e.boxLists = savedRestricted, savedBoxLists
+	}()
 
 	depth := 0
 	for e.err == nil {

@@ -9,20 +9,25 @@ import (
 	"testing"
 )
 
-// boxTotal is the height plus depth of \hbox{body} in an article document.
-func boxTotal(t *testing.T, body string) int {
+// runArticle runs body in an article document with a box register \b, and
+// returns the log.
+func runArticle(t *testing.T, body string) string {
 	t.Helper()
 	e := New()
 	if err := e.LoadLaTeX(); err != nil {
 		t.Fatal(err)
 	}
-	src := `\documentclass{article}\newbox\b \begin{document}` +
-		`\setbox\b\hbox{` + body + `}` +
-		`\message{H=\the\ht\b,\the\dp\b;}\end{document}`
-	log, err := e.Run(src)
+	log, err := e.Run(`\documentclass{article}\newbox\b \begin{document}` + body + `\end{document}`)
 	if err != nil {
 		t.Fatal(err)
 	}
+	return log
+}
+
+// boxTotal is the height plus depth of \hbox{body} in an article document.
+func boxTotal(t *testing.T, body string) int {
+	t.Helper()
+	log := runArticle(t, `\setbox\b\hbox{`+body+`}\message{H=\the\ht\b,\the\dp\b;}`)
 	i := strings.Index(log, "H=")
 	if i < 0 {
 		t.Fatalf("no height in %q", log)
@@ -90,6 +95,107 @@ func TestTheMinipageSwitchIsClearedByTheItem(t *testing.T) {
 		if plain, spaced := items(""), items(`\addvspace{30pt}`); spaced < plain+20 {
 			t.Errorf("%s: \\addvspace after the first item adds %dpt, want it kept", env[0], spaced-plain)
 		}
+	}
+}
+
+// Between two items \@item does \addvspace\itemsep (ltlists.dtx:959-960), so a
+// glue already on the list is merged by maximum, and the \parsep comes from the
+// next paragraph's \parskip; \trivlist sets \parsep to the outer \parskip
+// (ltlists.dtx:636), which is 0pt in a minipage.
+//
+// Totals are ht+dp from tectonic 0.17.0 (article), \hbox{<body>}:
+//
+//	M trivlist-plain ht=14.5pt dp=9.5pt        24
+//	M trivlist-add30 ht=27.5pt dp=22.5pt       50
+//	M trivlist-itemsep10 ht=17.5pt dp=12.5pt   30
+//	M trivlist-parskip6 ht=17.5pt dp=12.5pt    30
+//	M everypar-add30 ht=27.5pt dp=22.5pt       50
+//	M list-plain ht=16.5pt dp=11.5pt           28
+//	M list-add30 ht=29.5pt dp=24.5pt           54
+//	M list-add2 ht=16.5pt dp=11.5pt            28
+//	M vbox-trivlist-plain ht=56.0pt dp=0.0pt   56
+//	M vbox-trivlist-add30 ht=82.0pt dp=0.0pt   82
+//	M vbox-list-plain ht=60.0pt dp=0.0pt       60
+//	M vbox-list-add30 ht=86.0pt dp=0.0pt       86
+func TestTheSpaceBetweenItemsIsAddvspace(t *testing.T) {
+	item := `\item\relax` + boxRule
+	in := func(env, before, between string) string {
+		return `\begin{` + env + `}` + map[string]string{"list": `{}{}`}[env] +
+			before + item + `\par` + between + item + `\end{` + env + `}`
+	}
+	mini := func(env, before, between string) string { return inMinipage(in(env, before, between)) }
+	vbox := func(env, between string) string {
+		return `\vbox{\hsize200pt ` + boxRule + `\par` + in(env, "", between) + `}`
+	}
+	const add30 = `\addvspace{30pt}`
+	for _, c := range []struct {
+		body string
+		want int
+	}{
+		{mini("trivlist", "", ""), 24},
+		{mini("trivlist", "", add30), 50},
+		{mini("trivlist", `\itemsep10pt `, ""), 30},
+		{inMinipage(`\parskip6pt ` + in("trivlist", "", "")), 30},
+		// Here only \@gotexitem's own \@minipagefalse clears the switch: the
+		// document's \everypar{} removed the one that \@setminipage set.
+		{inMinipage(`\everypar{}` + in("trivlist", "", add30)), 50},
+		{mini("list", "", ""), 28},
+		{mini("list", "", add30), 54},
+		{mini("list", "", `\addvspace{2pt}`), 28},
+		{vbox("trivlist", ""), 56},
+		{vbox("trivlist", add30), 82},
+		{vbox("list", ""), 60},
+		{vbox("list", add30), 86},
+	} {
+		if got := boxTotal(t, c.body); got != c.want {
+			t.Errorf("%s: %dpt, want %d", c.body, got, c.want)
+		}
+	}
+}
+
+// \@vspace and \@vspacer end with \vskip\z@skip, so a following \addvspace (a
+// trivlist's or a list's \item) adds to the space instead of merging with it. The
+// nested \list rows hold the same total on the reference.
+//
+// Totals are ht+dp from tectonic 0.17.0 (article) of
+// \hbox{\vbox{\hsize200pt \noindent\R\par <body>\par\noindent\R}}, R = \rule{1pt}{8pt}:
+//
+//	trivvspace ht=78.0pt dp=0.0pt; trivvspaceneg ht=63.0pt dp=0.0pt;
+//	itemvspace ht=82.0pt dp=0.0pt; vsadd ht=60.0pt dp=0.0pt; starvsadd ht=60.0pt dp=0.0pt;
+//	listnested ht=108.0pt dp=0.0pt; listnestedend ht=108.0pt dp=0.0pt;
+//	itemizeinlist ht=108.0pt dp=0.0pt;
+func TestVSpaceEndsWithAZeroSkip(t *testing.T) {
+	r := boxRule
+	env := func(name, body string) string { return `\begin{` + name + `}` + body + `\end{` + name + `}` }
+	list := func(body string) string { return `\begin{list}{}{}` + body + `\end{list}` }
+	two := `\item` + r + `\item` + r
+	spaced := func(d string) string { return `\item` + r + `\par\vspace{` + d + `}\item` + r }
+	for _, c := range []struct {
+		name, body string
+		want       int
+	}{
+		{"trivvspace", env("trivlist", spaced("10pt")), 78},
+		{"trivvspaceneg", env("trivlist", spaced("-5pt")), 63},
+		{"itemvspace", env("itemize", spaced("10pt")), 82},
+		{"vsadd", r + `\par\vspace{10pt}\addvspace{6pt}\noindent` + r, 60},
+		{"starvsadd", r + `\par\vspace*{10pt}\addvspace{6pt}\noindent` + r, 60},
+		{"listnested", list(`\item` + r + ` ` + list(two) + ` \item` + r), 108},
+		{"listnestedend", list(`\item` + r + ` ` + list(two) + `\item` + r), 108},
+		{"itemizeinlist", list(`\item` + r + ` ` + env("itemize", two) + ` \item` + r), 108},
+	} {
+		got := boxTotal(t, `\vbox{\hsize200pt \noindent`+r+`\par `+c.body+`\par\noindent`+r+`}`)
+		if got != c.want {
+			t.Errorf("%s: ht+dp = %dpt, want %dpt", c.name, got, c.want)
+		}
+	}
+}
+
+// Inside an \hbox the \unskip ending a minipage acts on the minipage, not on the
+// box's own list. tectonic 0.17.0: M width ht=6.5pt dp=1.5pt wd=220.0pt.
+func TestAMinipageInAnHboxKeepsItsWidth(t *testing.T) {
+	log := runArticle(t, `\setbox\b\hbox{\hskip20pt`+inMinipage(boxRule)+`}\message{W=\the\wd\b;}`)
+	if !strings.Contains(log, "W=220.0pt;") {
+		t.Errorf("log %q, want W=220.0pt", log)
 	}
 }
 
@@ -185,6 +291,8 @@ func TestPendingEndMatching(t *testing.T) {
 		{"another control sequence", group("begin", "verbatim"), false, false},
 		{"no control sequence", []tok{chTok('x', catLetter)}, false, false},
 		{"a name cut short", whole[:3:3], true, false},
+		// Every letter, no closing brace: one token short of a whole \end{name}.
+		{"a name with no closing brace", whole[:10:10], true, false},
 	} {
 		e := &Engine{lists: [][]tok{c.pending}}
 		if got := e.pendingHoldsEnd(); got != c.anyEnd {

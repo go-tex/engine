@@ -788,6 +788,11 @@ func (e *Engine) doUsepackageLoad() {
 		// Its options stay readable to \@ifpackagewith (opt@<name>.sty), as for a loaded
 		// file: the emulation keys on them (algorithm2e's linesnumbered).
 		e.define("opt@"+name+".sty", &meaning{kind: mMacro, body: stringToToks(strings.Join(opts, ","))}, true)
+		if name == "amsthm" {
+			// amsthm spaces a theorem its own way (latex.go, \gotex@amsthmstubs).
+			e.push([]tok{csTok("gotex@amsthmstubs")})
+			continue
+		}
 		if name == "authblk" {
 			// Only when no authblk.sty could be run: \author accumulates and \affil
 			// takes \Affilfont (latex.go, \gotex@authblkstubs).

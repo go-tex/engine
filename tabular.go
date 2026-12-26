@@ -138,6 +138,10 @@ func (b tabBuilt) isRow() bool { return !b.isRule() && !b.noalign }
 // including [c] on the math AXIS rather than the baseline — the reference's
 // 20.5/15.5 on a total of 36 implies a 2.5pt axis, which is axisHeight() at 10pt.
 func (e *Engine) doTabular() {
+	// latex.ltx's \@tabular opens with \leavevmode, so a tabular met in vertical
+	// mode starts a paragraph: \parskip above it, the paragraph indent beside it.
+	// tabular* and tabularx go through the same \leavevmode.
+	e.leaveVMode()
 	pos := e.scanOptBracketVPos() // [t]/[b]/[c] before the column spec; default c
 	aligns, pwidths, vrules := e.scanColSpec()
 	items := e.collectTabularBody("tabular")
@@ -159,6 +163,7 @@ func (e *Engine) doTabular() {
 // Undefined, its 10 uses in one IEEEtran paper each set their body as running text
 // and the paper came out 43 pages against a reference of 27.
 func (e *Engine) doTabularStar() {
+	e.leaveVMode()
 	width := e.readBraceDimen()
 	pos := e.scanOptBracketVPos() // [t]/[b]/[c] AFTER the width for tabular*; default c
 	aligns, pwidths, vrules := e.scanColSpec()
@@ -180,6 +185,7 @@ func (e *Engine) doTabularStar() {
 // have been rewritten into ordinary p{} columns the rest of the tabular machinery
 // (rules, \\, &, \multicolumn, \multirow) is reused unchanged.
 func (e *Engine) doTabularx() {
+	e.leaveVMode()
 	pos := e.scanOptBracketVPos() // [t]/[b]/[c] before the {width}; default c
 	width := e.readBraceDimen()
 	aligns, pwidths, vrules := e.scanColSpec()
