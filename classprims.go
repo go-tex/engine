@@ -244,10 +244,14 @@ const LaTeX2eClassLead = `
 % \the<name> and must see the section it names. The starred form does not mark, and
 % \@gxstar accordingly leaves it alone.
 %
+% ⛔ BOTH BRANCHES WRITE THE CONTENTS ENTRY, as ltsect.dtx:422-426 (display) and
+% :437-441 (run-in) do: only the \numberline is inside \ifnum #2>\c@secnumdepth.
+% Whether the list SHOWS it is tocdepth's business (toc.go, tocList).
+%
 % The marks default to \@gobble (latex.ltx:12870-12872), so this costs nothing
 % until a page style redefines them; \ps@headings does
 % \def\sectionmark##1{\markright{\MakeUppercase{…##1}}}.
-\long\def\@gxnum#1#2#3#4#5#6{\@gxname{#5}\ifnum#2>\c@secnumdepth\csname #1mark\endcsname{#5}\@gxhead{\@tsstyle{#1}{#3}}{\@tstitle{#1}{#6}}{\@tsafter{#1}{#4}}\else\refstepcounter{#1}\csname #1mark\endcsname{#5}\@tocentry{toc}{#2}{\csname the#1\endcsname}{#5}\@gxhead{\@tsstyle{#1}{#3}}{\@tslabel{#1}\@tstitle{#1}{#6}}{\@tsafter{#1}{#4}}\fi}
+\long\def\@gxnum#1#2#3#4#5#6{\@gxname{#5}\ifnum#2>\c@secnumdepth\csname #1mark\endcsname{#5}\@tocentry{toc}{#2}{}{#5}\@gxhead{\@tsstyle{#1}{#3}}{\@tstitle{#1}{#6}}{\@tsafter{#1}{#4}}\else\refstepcounter{#1}\csname #1mark\endcsname{#5}\@tocentry{toc}{#2}{\csname the#1\endcsname}{#5}\@gxhead{\@tsstyle{#1}{#3}}{\@tslabel{#1}\@tstitle{#1}{#6}}{\@tsafter{#1}{#4}}\fi}
 % titlesec hooks (\titleformat / \titlespacing store per-name macros, see
 % classkernel.go). With nothing stored they expand to the class's own argument, so
 % a document without titlesec sets exactly what it did before.

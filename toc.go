@@ -50,6 +50,12 @@ type tocEntry struct {
 	bookmarkLead string
 	marker       int
 	page         int
+	// list is the \l@<list> that shapes an entry whose name is not a sectioning
+	// level ("appendix"); empty for every other entry.
+	list string
+	// beyondDepth marks a heading deeper than tocdepth where it stood: hyperref,
+	// whose bookmarksdepth defaults to tocdepth, writes no bookmark for it.
+	beyondDepth bool
 }
 
 // bookmarkTitle is the string the PDF outline shows for the entry.
@@ -71,12 +77,13 @@ func (e *Engine) doTOCEntry() {
 		e.tocShort = nil
 	}
 	e.tocEntries = append(e.tocEntries, tocEntry{
-		kind:       kind,
-		level:      level,
-		number:     number,
-		title:      title,
-		plainTitle: plain,
-		marker:     len(e.mvl),
+		kind:        kind,
+		level:       level,
+		number:      number,
+		title:       title,
+		plainTitle:  plain,
+		marker:      len(e.mvl),
+		beyondDepth: kind == "toc" && level > e.counterValue("c@tocdepth"),
 	})
 	e.emitTOCStructure(e.tocEntries[len(e.tocEntries)-1])
 }
@@ -108,6 +115,12 @@ var tocAddLevels = map[string]int{
 	"section": 1, "subsection": 2, "subsubsection": 3, "paragraph": 4, "subparagraph": 5,
 }
 
+// "appendix" is recorded too. No standard class defines \l@appendix, but
+// \addcontentsline writes the line whatever the name, and hyperref bookmarks it at
+// level 0 (measured with mutool on tectonic's output); the outline here does not,
+// as for every level-0 entry (pdfkit.AddOutlineItem takes levels from 1). See
+// tocList.
+
 // numberlineEnd is what \numberline{N} leaves after the number (classkernel.go),
 // so the recorder can tell the entry's number from its title. A class writes the
 // two as one argument: "\numberline{3}The Third Chapter".
@@ -123,6 +136,10 @@ func (e *Engine) doAddContentsLine() {
 	toks := e.readTitleGroup()
 	text, plain := titleToString(toks), e.plainTitle(toks)
 	level, ok := tocAddLevels[name]
+	list := ""
+	if name == "appendix" {
+		level, ok, list = 0, true, name
+	}
 	if kind != "toc" || !ok {
 		return
 	}
@@ -154,6 +171,8 @@ func (e *Engine) doAddContentsLine() {
 		classNumber:  classNumber,
 		bookmarkLead: bookmarkLead,
 		marker:       len(e.mvl),
+		list:         list,
+		beyondDepth:  level > e.counterValue("c@tocdepth"),
 	})
 	e.emitTOCStructure(e.tocEntries[len(e.tocEntries)-1])
 }
@@ -364,12 +383,37 @@ func (e *Engine) tocList(kind string) []tocEntry {
 	depth := e.counterValue("c@tocdepth")
 	var out []tocEntry
 	for _, en := range src {
-		if en.kind != kind || (kind == "toc" && en.level > depth) {
+		level := en.level
+		if en.list != "" {
+			// The depth test lives inside \l@<list>: \@dottedtocline's is on its own
+			// first argument, and a class with no such macro has none at all.
+			level = e.dottedLevel(en.list)
+		}
+		if en.kind != kind || (kind == "toc" && level > depth) {
 			continue
 		}
 		out = append(out, en)
 	}
 	return out
+}
+
+// dottedLevel is the level \l@<name> hands \@dottedtocline, or 0 when it is not
+// one: the entry then passes at every tocdepth of 0 or more.
+func (e *Engine) dottedLevel(name string) int {
+	m := e.eq["l@"+name]
+	if m == nil || m.kind != mMacro {
+		return 0
+	}
+	i := indexOfCS(m.body, "@dottedtocline")
+	if i < 0 {
+		return 0
+	}
+	g, _, ok := braceGroupAt(m.body, i+1)
+	if !ok {
+		return 0
+	}
+	n, _ := strconv.Atoi(trimSpaces(e.toksToString(g)))
+	return n
 }
 
 // doTableOfContents implements \tableofcontents: a "Contents" heading followed
@@ -514,6 +558,9 @@ func (e *Engine) tocShapeFor(en tocEntry) tocShape {
 	name := en.kind // "figure"/"table" ARE the \l@ names
 	if en.kind == "toc" {
 		name = tocLevelName[en.level]
+		if en.list != "" {
+			name = en.list
+		}
 	}
 	indent, numWidth, haveDims, dotted := e.dottedTocLine(name)
 	fallback := tocFallbackLadder[min(max(en.level, 1), len(tocFallbackLadder))-1]
@@ -636,6 +683,19 @@ func emOfToks(ts []tok) (float64, bool) {
 // Shared by \tableofcontents and \@starttoc.
 func (e *Engine) emitTOCEntryTokens(b *tocTokens, entries []tocEntry) {
 	for _, en := range entries {
+		if en.list != "" {
+			if m := e.eq["l@"+en.list]; m == nil || m.kind != mMacro {
+				// \contentsline{appendix} is then \csname l@appendix\endcsname, which
+				// is \relax, and its arguments are set as ordinary text: tectonic
+				// prints "Title3" in the running paragraph, no leader, no line of its
+				// own.
+				b.text(en.title)
+				if en.page > 0 {
+					b.text(strconv.Itoa(en.page))
+				}
+				continue
+			}
+		}
 		shape := e.tocShapeFor(en)
 		if shape.vspaceBefore > 0 {
 			// \l@chapter opens with \vskip 1.0em and article's \l@section with

@@ -107,9 +107,9 @@ func (e *Engine) RenderPDF(w io.Writer, margin float64) error {
 	// Section headings become the PDF's outline (the viewer's bookmark sidebar):
 	// every \@tocentry of kind "toc" (a sectioning entry, not a caption) is an item
 	// at its level, jumping to the page its anchor fell on. AddOutlineItem ignores an
-	// out-of-range page.
+	// out-of-range page. A heading deeper than tocdepth has none, as hyperref's.
 	for _, te := range e.tocEntries {
-		if te.kind != "toc" {
+		if te.kind != "toc" || te.beyondDepth {
 			continue
 		}
 		if pg := e.pageOfIndex(te.marker); pg >= 1 {

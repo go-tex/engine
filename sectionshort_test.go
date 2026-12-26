@@ -21,7 +21,7 @@ func TestSectioningShortTitleGoesToTocAndMark(t *testing.T) {
 	for _, tc := range []struct {
 		class, cmd string
 		level      int
-		inToc      bool
+		shown      bool // within the default tocdepth; the entry is written either way
 	}{
 		{"article", "section", 1, true},
 		{"article", "subsection", 2, true},
@@ -53,6 +53,9 @@ func TestSectioningShortTitleGoesToTocAndMark(t *testing.T) {
 		var titles []string
 		for _, en := range e.tocEntries {
 			titles = append(titles, en.title)
+			if en.beyondDepth == tc.shown {
+				t.Errorf("%s: beyondDepth = %v, want %v", name, en.beyondDepth, !tc.shown)
+			}
 			// The PDF bookmark (hyperref) takes the same Short title.
 			if tc.cmd != "part" && en.plainTitle != "ShortT" {
 				t.Errorf("%s: bookmark title %q, want ShortT", name, en.plainTitle)
@@ -63,11 +66,8 @@ func TestSectioningShortTitleGoesToTocAndMark(t *testing.T) {
 		if tc.cmd == "part" {
 			got = strings.TrimPrefix(got, `I\hspace {1em}`)
 		}
-		if tc.inToc && got != "ShortT" {
+		if got != "ShortT" {
 			t.Errorf("%s: contents entries %q, want ShortT", name, got)
-		}
-		if !tc.inToc && got != "" {
-			t.Errorf("%s: contents entries %q, want none", name, got)
 		}
 	}
 }
