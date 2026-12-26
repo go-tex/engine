@@ -4,6 +4,7 @@
 package engine
 
 import (
+	"math"
 	"slices"
 	"testing"
 )
@@ -32,6 +33,50 @@ func TestAmsthmTheoremOpeningAnItem(t *testing.T) {
 		{"itemafter", env("itemize", `\item `+thm+`\R\item \R`), 106.5},
 		// The control: text before the theorem, so nothing is pending.
 		{"centertext", env("center", `\R `+thm), 70.5},
+	})
+}
+
+// checkTypedHeights is checkHeights with a font set: a theorem head then makes
+// its line, which the fontless engine drops.
+func checkTypedHeights(t *testing.T, preamble string, cases []heightCase) {
+	t.Helper()
+	for _, c := range cases {
+		e := New()
+		e.SetFont(spMock{})
+		if got := vboxHeightIn(t, e, preamble, c.body); math.Abs(got-c.want) > 0.001 {
+			t.Errorf("%s: ht = %vpt, want %vpt", c.name, got, c.want)
+		}
+	}
+}
+
+// Lists nested two and three deep around a theorem share one pending line, and
+// ones with no theorem set none. tectonic's values, but for pti and ptc: a head
+// followed by a list takes a line of its own here (tectonic: 46.5).
+func TestAmsthmTheoremInNestedLists(t *testing.T) {
+	env := func(name, body string) string { return `\begin{` + name + `}` + body + `\end{` + name + `}` }
+	thm, center := env("thm", `\R`), func(body string) string { return env("center", body) }
+	quote := func(body string) string { return env("quote", body) }
+	checkTypedHeights(t, `\usepackage{amsthm}\newtheorem{thm}{T}`, []heightCase{
+		{"center-quote", center(quote(thm)), 70.5},
+		{"center-list", center(env("list", `{}{}\item `+thm)), 70.5},
+		{"item-quote", env("itemize", `\item `+quote(thm)), 66.5},
+		{"center-center", center(center(thm)), 70.5},
+		{"center-center-center", center(center(center(thm))), 70.5},
+		{"thm-quote-thm", env("thm", quote(thm)), 66.5},
+		{"thm-center-thm", env("thm", center(thm)), 66.5},
+		{"center-quote-text", center(quote(`\R`)), 50.5},
+		{"center-center-text", center(center(`\R`)), 50.5},
+		{"center-itemize-text", center(env("itemize", `\item \R`)), 50.5},
+		{"thm-itemize", env("thm", env("itemize", `\item \R`)), 58.5},
+		{"thm-center", env("thm", center(`\R`)), 58.5},
+	})
+}
+
+// amsthm.sty defines \@endtheorem over a class's own.
+func TestAmsthmReplacesAClassEndTheorem(t *testing.T) {
+	checkTypedHeights(t, `\makeatletter\def\@endtheorem{\endtrivlist\vskip20pt\relax}\makeatother`+
+		`\usepackage{amsthm}\newtheorem{thm}{T}`, []heightCase{
+		{"own", `\begin{thm}\R\end{thm}`, 46.5},
 	})
 }
 

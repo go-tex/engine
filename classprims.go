@@ -628,6 +628,7 @@ const LaTeX2eClassLead = `
 \def\gotex@listitem[#1]{%
   \if@noskipsec \leavevmode \fi % \@item opens so (ltlists.dtx:940): a pending run-in heading is set first
   \if@noparitem\else\if@inlabel \indent\par \fi\fi% a pending label with no text yet: give it its line
+  \if@listfirst\else\global\@gotexsharedfalse\fi% a later item has its own line to come
   \ifhmode \unskip\unskip\par \fi
   % The space, as \@item spaces it (ltlists.dtx:950-961) now that \list sets
   % \parskip\parsep: the paragraph's own \parskip brings the \parsep, so the first
@@ -731,7 +732,7 @@ const LaTeX2eClassLead = `
 % The minipage switch is cleared by the ITEM, not by \@trivlist: ltlists.dtx's
 % \@trivlist (596-627) does not touch it, \@item's \everypar does (964-965). So an
 % \addvspace between the list's opening and its first \item is still suppressed.
-\def\@gotexitem[#1]{\par\@iteminterspace\noindent\@minipagefalse\penalty10002 #1\ }
+\def\@gotexitem[#1]{\par\if@listfirst\else\global\@gotexsharedfalse\fi\@iteminterspace\noindent\@minipagefalse\penalty10002 #1\ }
 `
 
 // leaveVMode is \leavevmode: in vertical mode it starts a paragraph, so the box

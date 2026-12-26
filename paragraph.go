@@ -3,6 +3,8 @@
 
 package engine
 
+import "slices"
+
 // This file is the paragraph builder: TeX's transition from horizontal to
 // vertical mode. Text accumulated at top level forms a horizontal list; \par (or
 // end of input) breaks it into lines of \hsize with Knuth–Plass, packs each line
@@ -14,6 +16,13 @@ package engine
 // inserted above a box when the previous depth is this value (top of page/after a
 // rule).
 var ignoreDepth = ptToSP(-1000)
+
+// The marks a list reads off an open paragraph (latex.go, \gotex@seeshared):
+// \penalty10002 after \@gotexitem's label, \penalty10003 after a theorem head.
+const (
+	itemMarkPenalty = 10002
+	headMarkPenalty = 10003
+)
 
 // endParagraphAtDisplay ends a paragraph that a display interrupts: tex.web §1145
 // calls line_break(display_widow_penalty), so its last line before the display is
@@ -50,6 +59,13 @@ func (e *Engine) endParagraph() {
 	//
 	// Measured against tectonic, x of the second word on a line ended by a forced
 	// break: 456.72 there (the right margin) against 147.18 here.
+	// The marks are read while the paragraph is open and are not material: an
+	// item with nothing after it still makes no line, and a head followed by a
+	// list sets no more lines than its text.
+	hlist = slices.DeleteFunc(hlist, func(n node) bool {
+		p, ok := n.(penaltyNode)
+		return ok && (p.penalty == itemMarkPenalty || p.penalty == headMarkPenalty)
+	})
 	if len(hlist) > 0 {
 		e.layoutSegment(hlist)
 	}

@@ -15,7 +15,13 @@ import (
 // enters the figure.
 func vboxHeight(t *testing.T, preamble, body string) float64 {
 	t.Helper()
-	e := New()
+	return vboxHeightIn(t, New(), preamble, body)
+}
+
+// vboxHeightIn is vboxHeight in an engine the caller prepared: with a font set,
+// a theorem head makes its line too.
+func vboxHeightIn(t *testing.T, e *Engine, preamble, body string) float64 {
+	t.Helper()
 	if err := e.LoadLaTeX(); err != nil {
 		t.Fatal(err)
 	}

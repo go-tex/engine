@@ -467,6 +467,11 @@ const MiniLaTeXKernel = `
 \def\gotex@itemmark{\penalty10001\relax\ignorespaces}
 \def\@gotexlabeltrue{\let\if@gotexlabel\iftrue}
 \def\@gotexlabelfalse{\let\if@gotexlabel\iffalse}
+% \if@gotexshared: the line a pending label needs is already on the list.
+\def\@gotexsharedtrue{\let\if@gotexshared\iftrue}
+\def\@gotexsharedfalse{\let\if@gotexshared\iffalse}
+\let\if@gotexshared\iffalse
+\let\gotex@headmark\relax
 \@gotexlabelfalse
 % \@itemopt reads the optional [label] of an \item in itemize/enumerate and uses
 % it verbatim in place of the default bullet/number. \@descitem does the same for
@@ -531,8 +536,20 @@ const MiniLaTeXKernel = `
 \def\gotex@seelabel{%
   \@gotexlabelfalse\ifhmode\ifnum\lastpenalty=10001 \@gotexlabeltrue\fi\fi
   \if@inlabel\@gotexlabeltrue\fi}
+% A list opened while a label is pending shares that label's one line, however
+% deep the nesting (ltlists.dtx, \@noparitem). 10002 is \@gotexitem's mark, with
+% nothing typeset after it: its paragraph is dropped by the \par here. 10001 (an
+% item) and 10003 (a theorem head) end a line that the \par sets, so a theorem
+% inside adds none.
+\def\gotex@seeshared{\ifhmode\unskip\unskip
+    \ifnum\lastpenalty=10002 \@gotexlabeltrue
+    \else\ifnum\lastpenalty=10003 \@gotexlabeltrue\global\@gotexsharedtrue
+    \else\ifnum\lastpenalty=10001 \global\@gotexsharedtrue
+    \else\global\@gotexsharedfalse\fi\fi\fi
+  \else\if@inlabel\else\global\@gotexsharedfalse\fi\fi}
 \def\gotex@listtopsp#1{\if@noskipsec \leavevmode \fi \@topsepadd\topsep
   \gotex@seelabel
+  \gotex@seeshared
   \ifvmode\advance\@topsepadd\partopsep\else\par\fi
   \if@gotexlabel\@noparitemtrue\@noparlisttrue\else\@noparitemfalse\@noparlistfalse\fi
   \@topsep\@topsepadd\advance\@topsep#1\relax\@outerparskip\parskip}
@@ -1089,11 +1106,11 @@ const MiniLaTeXKernel = `
 % \newtheorem*'s unnumbered head: the same heading with no number, so no space
 % before the period ("Theorem." rather than "Theorem .").
 \def\@beginthmnonum#1{\noindent{\bf #1}\@ifnextbracket{\@opargbegintheorem}{\@stdbegintheorem}}
-\def\@stdbegintheorem{{\bf .}\ \it }
+\def\@stdbegintheorem{{\bf .}\ \gotex@headmark\it }
 % An EMPTY note is no note: \@oparg supplies [] when the document gave none, so
 % this arm now runs for every theorem and must not set an empty pair of
 % parentheses.
-\def\@opargbegintheorem[#1]{\def\gotex@thmnote{#1}\ifx\gotex@thmnote\@empty\@stdbegintheorem\else{\bf\ (#1).}\ \it \fi}
+\def\@opargbegintheorem[#1]{\def\gotex@thmnote{#1}\ifx\gotex@thmnote\@empty\@stdbegintheorem\else{\bf\ (#1).}\ \gotex@headmark\it \fi}
 % amsgen's \@oparg: call #1 with the bracket group the document supplies, or with
 % [#2] when it supplies none. \newtheorem's generated macro routes its call to
 % \@begintheorem through this, exactly as amsthm does (amsthm.sty:143), because a
@@ -1120,21 +1137,31 @@ const MiniLaTeXKernel = `
 % of its own first, \indent\par, with the list's space before it and the
 % theorem's after it (\deferred@thm@head, amsclass.dtx). A \trivlist's \item
 % (center, flushleft) is typeset at once here rather than pending in \if@inlabel;
-% \@gotexitem's \penalty10002 keeps that line even when the label is empty, and
-% still being last it says nothing has followed. The head lays \@beginparpenalty
+% \@gotexitem's \penalty10002, still last, says nothing has followed. A paragraph
+% ends without it, so that line is asked for here (\penalty\z@), unless it is
+% already on the list (\if@gotexshared). The head lays \@beginparpenalty
 % before that space, in a list item too: only \if@nobreak withholds it.
 \def\gotex@amsthm@open{\if@noskipsec \leavevmode \fi
   \gotex@seelabel
   \ifhmode\unskip\unskip
-    \ifnum\lastpenalty=10002 \@gotexlabeltrue\fi\fi
+    \ifnum\lastpenalty=10002 \@gotexlabeltrue \unpenalty
+      \if@gotexshared\else\penalty\z@\fi\fi\fi
   \if@gotexlabel\@noparlisttrue\else\@noparlistfalse\fi
   \ifhmode\par\fi
-  \if@inlabel \indent\par \fi
+  \if@inlabel \gotex@pendingline \fi
   \@outerparskip\parskip
   \if@nobreak\gotex@nbitem\else
     \addpenalty\@beginparpenalty
     \addvspace\@topsepadd\addvspace{-\parskip}\fi}
+% The line of a \list item still pending: none when it is already on the list and
+% the label to come is empty.
+\def\gotex@pendingline{\if@gotexshared
+    \ifdim\wd\@labels=\z@ \global\@inlabelfalse\everypar{}\else\indent\par\fi
+  \else\indent\par\fi}
+% amsthm.sty defines \@endtheorem, over a class's own.
 \def\gotex@amsthmstubs{%
+  \let\@endtheorem\gotex@endtheorem
+  \def\gotex@headmark{\penalty10003\relax}%
   \def\gotex@thmopen{\@topsepadd\topsep\gotex@amsthm@open}%
   \def\gotex@thmopenremark{\@topsepadd\topsep\divide\@topsepadd\tw@\gotex@amsthm@open}%
   \def\gotex@thmclose##1{\if@noparlist\else\addpenalty{##1}\addvspace\@topsepadd\fi}}
@@ -1143,8 +1170,9 @@ const MiniLaTeXKernel = `
 % so the stubs above take \@endpetrue away.
 % \@endparpenalty is read BEFORE \endgroup: LaTeX's \endtrivlist opens no group of
 % its own, so a \samepage inside the theorem still holds at its end.
-\def\@endtheorem{\par
+\def\gotex@endtheorem{\par
   \edef\gotex@next{\endgroup\noexpand\gotex@thmclose{\the\@endparpenalty}}\gotex@next}
+\let\@endtheorem\gotex@endtheorem
 \def\gotex@thmclose#1{\if@noparlist\else\addpenalty{#1}\fi\addvspace\@topsepadd\@endpetrue}
 % proof: an italic "Proof." head (overridable via \begin{proof}[Proof of …]), a
 % roman body, and a QED box flushed to the right margin at \end{proof}.
