@@ -1689,6 +1689,16 @@ func (e *Engine) doDelimitedMath(closeName string, display bool) {
 	e.placeMath(e.stampSrcRange(e.mathOrDiagram(src, display), open), display)
 }
 
+// doDisplayBrackets is \[ … \]. The source is collected before the paragraph
+// opens, as in doMath, so that \everypar cannot reach into the formula.
+func (e *Engine) doDisplayBrackets() {
+	open := e.srcMark()
+	src := e.collectMathUntilCS("]")
+	m := e.stampSrcRange(e.mathOrDiagram(src, true), open)
+	e.openDisplayInVMode(true)
+	e.placeMath(m, true)
+}
+
 // srcMark is where the reader is now: the position of the token just read,
 // which at the start of a formula is its opening delimiter.
 type srcMark struct{ line, col int }
