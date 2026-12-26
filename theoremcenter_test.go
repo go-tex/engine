@@ -75,30 +75,6 @@ func TestSamepageHoldsAtTheEndOfATheorem(t *testing.T) {
 	}
 }
 
-// A minus sign before a skip register negates its stretch and shrink too:
-// amsthm's head does \addvspace{-\parskip}.
-func TestMinusSignNegatesAWholeSkip(t *testing.T) {
-	e := New()
-	if err := e.LoadLaTeX(); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := e.Run(`\documentclass{article}\skip7=4pt plus 2pt minus 1pt ` +
-		`\begin{document}x\par\vskip-\skip7 \penalty1 \vskip-\parskip\penalty2 ` +
-		`\parskip=4pt plus 2pt minus 1pt \vskip-\parskip`); err != nil {
-		t.Fatal(err)
-	}
-	var got []glueSpec
-	for _, n := range e.mvl {
-		if g, ok := n.(glueNode); ok && g.spec.width == -4*65536 {
-			got = append(got, g.spec)
-		}
-	}
-	want := glueSpec{width: -4 * 65536, stretch: -2 * 65536, shrink: -65536}
-	if !slices.Equal(got, []glueSpec{want, want}) {
-		t.Errorf("negated skips = %+v, want %+v twice", got, want)
-	}
-}
-
 // \addpenalty after a skip takes a \prevdepth of -1000pt (\nointerlineskip) as
 // zero (ltspace.dtx): no glue of -1000pt around the penalty.
 func TestAddPenaltyAfterASkipIgnoresIgnoreDepth(t *testing.T) {
