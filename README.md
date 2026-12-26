@@ -475,9 +475,12 @@ _, err := engine.CompileToPDF(src, engine.Options{Structure: &o}, io.Discard)
 
 Three kinds of event arrive, in document order:
 
-- `StructHeading` — `\part` … `\subparagraph` that reach the table of contents
-  (numbered ones, and any `\addcontentsline{toc}`): `Level` (-1 part, 0 chapter,
-  1 section … 5 subparagraph), `Number`, `Text` (the title as plain text).
+- `StructHeading` — every unstarred `\part` … `\subparagraph`, and every
+  `\addcontentsline{toc}` naming one of those levels or `appendix`: `Level` (-1
+  part, 0 chapter, 1 section … 5 subparagraph; 0 for `appendix`), `Number`
+  (empty when the heading is deeper than `secnumdepth`), `Text` (the title as
+  plain text). `tocdepth` does not filter events. A starred heading is reported
+  only when the class or the document adds it to the contents.
 - `StructCaption` — a `\caption`: `Float` is the float type (`figure`, `table`,
   `subfigure`, `algorithm`, any `\newfloat`), `Number`, `Text`.
 - `StructCite` — `\cite`, `\citeauthor`, `\nocite` and natbib's `\citep`,

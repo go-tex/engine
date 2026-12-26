@@ -29,10 +29,11 @@ import (
 // drives Run — and delivers each event as it is raised.
 //
 // What this first version raises, and what it does not yet:
-//   - StructHeading: every NUMBERED sectioning command (the \@tocentry route), and
-//     every \addcontentsline{toc}{<level>}{…} — so \part, \chapter, and a starred
-//     section the document adds to the contents by hand. A \section* is raised
-//     only where the class lists it (amsart does, article does not).
+//   - StructHeading: every unstarred sectioning command (the \@tocentry route,
+//     with an empty Number beyond secnumdepth), and every
+//     \addcontentsline{toc}{<level> or appendix}{…} — so \part, \chapter, and a
+//     starred section the document adds to the contents by hand. A \section* is
+//     raised only where the class lists it (amsart does, article does not).
 //   - StructCaption: every \caption that reaches a list of floats.
 //   - StructCite: \cite, \citep, \citet, \citeauthor, \citenum and \nocite, the
 //     engine's own and natbib's.
