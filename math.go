@@ -1686,6 +1686,9 @@ func (e *Engine) doMath() {
 func (e *Engine) doDelimitedMath(closeName string, display bool) {
 	open := e.srcMark()
 	src := e.collectMathUntilCS(closeName)
+	if display {
+		e.openBracketDisplayLine()
+	}
 	e.placeMath(e.stampSrcRange(e.mathOrDiagram(src, display), open), display)
 }
 

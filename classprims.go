@@ -720,8 +720,10 @@ const LaTeX2eClassLead = `
 % the list's body assigns (amsthm.sty's \@thm: \@topsepadd\thm@postskip, after
 % \trivlist) is what \@endparenv reads. \@endparpenalty is read inside the group
 % and handed over: \samepage inside the list sets it locally.
-\def\endtrivlist{\par\edef\gotex@next{\endgroup\@topsepadd=\the\@topsepadd\relax
+\def\endtrivlist{\gotex@flushlabel\par\edef\gotex@next{\endgroup\@topsepadd=\the\@topsepadd\relax
   \noexpand\gotex@endparenvwith{\the\@endparpenalty}}\gotex@next}
+% A label no paragraph has taken gets its line (\endtrivlist, l.11501-11504).
+\def\gotex@flushlabel{\if@inlabel\leavevmode\global\@inlabelfalse\fi}
 \def\@itemlabel{\textbullet}
 \def\item{\@ifnextchar[{\@gotexitem}{\@gotexitem[\@itemlabel]}}
 % \@iteminterspace puts \itemsep between items and nothing before the first (the
@@ -732,7 +734,9 @@ const LaTeX2eClassLead = `
 % The minipage switch is cleared by the ITEM, not by \@trivlist: ltlists.dtx's
 % \@trivlist (596-627) does not touch it, \@item's \everypar does (964-965). So an
 % \addvspace between the list's opening and its first \item is still suppressed.
-\def\@gotexitem[#1]{\par\if@listfirst\else\global\@gotexsharedfalse\fi\@iteminterspace\noindent\@minipagefalse\penalty10002 #1\ }
+% A trivlist's \item is \@item like any other (latex.ltx l.11548), with the
+% zero label width and the plain \makelabel \trivlist sets (l.11488-11496).
+\def\@gotexitem[#1]{\labelwidth\z@\itemindent\z@\def\makelabel##1{##1}\gotex@listitem[#1]}
 `
 
 // leaveVMode is \leavevmode: in vertical mode it starts a paragraph, so the box

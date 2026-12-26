@@ -50,8 +50,7 @@ func checkTypedHeights(t *testing.T, preamble string, cases []heightCase) {
 }
 
 // Lists nested two and three deep around a theorem share one pending line, and
-// ones with no theorem set none. tectonic's values, but for pti and ptc: a head
-// followed by a list takes a line of its own here (tectonic: 46.5).
+// ones with no theorem set none. tectonic's values.
 func TestAmsthmTheoremInNestedLists(t *testing.T) {
 	env := func(name, body string) string { return `\begin{` + name + `}` + body + `\end{` + name + `}` }
 	thm, center := env("thm", `\R`), func(body string) string { return env("center", body) }
@@ -67,9 +66,94 @@ func TestAmsthmTheoremInNestedLists(t *testing.T) {
 		{"center-quote-text", center(quote(`\R`)), 50.5},
 		{"center-center-text", center(center(`\R`)), 50.5},
 		{"center-itemize-text", center(env("itemize", `\item \R`)), 50.5},
-		{"thm-itemize", env("thm", env("itemize", `\item \R`)), 58.5},
-		{"thm-center", env("thm", center(`\R`)), 58.5},
+		{"thm-itemize", env("thm", env("itemize", `\item \R`)), 46.5},
+		{"thm-center", env("thm", center(`\R`)), 46.5},
 	})
+}
+
+// A theorem head is pending until the paragraph really starts (LaTeX's
+// \@inlabel, cleared by \everypar), not until something is read: a list or
+// display environment right after the head joins its line, and \leavevmode,
+// \hfill, "\ ", \noindent or \mbox{} give the head a line of its own, while a
+// \label does not. Every value is tectonic's.
+func TestTheoremHeadPendingUntilTheParagraphStarts(t *testing.T) {
+	env := func(name, body string) string { return `\begin{` + name + `}` + body + `\end{` + name + `}` }
+	openings := []struct {
+		name, tex string
+		starts    bool // the opening starts the head's paragraph
+	}{
+		{"none", ``, false},
+		{"label", `\label{x}`, false},
+		{"leavevmode", `\leavevmode`, true},
+		{"hfill", `\hfill`, true},
+		{"controlspace", `\ `, true},
+		{"noindent", `\noindent`, true},
+		{"mbox", `\mbox{}`, true},
+		{"leavevmode-label", `\leavevmode\label{y}`, true},
+		{"label-leavevmode", `\label{z}\leavevmode`, true},
+	}
+	lists := map[string]string{
+		"enumerate": env("enumerate", `\item \R`),
+		"itemize":   env("itemize", `\item \R`),
+		"center":    env("center", `\R`),
+		"quote":     env("quote", `\R`),
+	}
+	for _, class := range []struct {
+		preamble        string
+		pending, opened float64
+	}{
+		{`\usepackage{amsthm}\newtheorem{thm}{T}`, 46.5, 66.5},
+		{`\newtheorem{thm}{T}`, 50.5, 70.5},
+	} {
+		var cases []heightCase
+		for _, o := range openings {
+			want := class.pending
+			if o.starts {
+				want = class.opened
+			}
+			for name, list := range lists {
+				cases = append(cases, heightCase{o.name + "-" + name, env("thm", o.tex+list), want})
+			}
+		}
+		checkTypedHeights(t, class.preamble, cases)
+		// Something between a center and its theorem starts center's paragraph.
+		thm := env("thm", `\R`)
+		checkTypedHeights(t, class.preamble, []heightCase{
+			{"center-noindent", env("center", `\noindent`+thm), 70.5},
+			{"center-hspace", env("center", `\hspace{1cm}`+thm), 70.5},
+			{"center-leavevmode", env("center", `\leavevmode`+thm), 70.5},
+		})
+	}
+	checkTypedHeights(t, `\usepackage{amsthm}\newtheorem{thm}{T}`, []heightCase{
+		{"quote-thm-itemize", env("quote", env("thm", env("itemize", `\item \R`))), 70.5},
+		{"note-leavevmode", `\begin{thm}[n]\leavevmode` + lists["enumerate"] + `\end{thm}`, 66.5},
+	})
+	checkTypedHeights(t, `\newtheorem{thm}{T}`, []heightCase{
+		{"quote-thm-itemize", env("quote", env("thm", env("itemize", `\item \R`))), 50.5},
+	})
+}
+
+// A display opening a theorem meets the head still waiting: \[ gives it a line of
+// its own (latex.ltx's \makebox[.6\linewidth]{}) and $$ starts its paragraph.
+// tectonic's values.
+func TestTheoremHeadBeforeAnOpeningDisplay(t *testing.T) {
+	for _, class := range []struct {
+		preamble                        string
+		bracket, bracketText, otherText float64
+	}{
+		{`\usepackage{amsthm}`, 68, 88, 76.5},
+		{``, 70, 92, 80.5},
+	} {
+		// The line \[ makes is as tall as the head itself, so the head gets a
+		// rule taller than any glyph, real or spMock's.
+		preamble := class.preamble + `\newtheorem{thm}{\vrule width0pt height8pt\relax T}`
+		checkTypedHeights(t, preamble, []heightCase{
+			{"bracket", `\begin{thm}\[a=b\]\end{thm}`, class.bracket},
+			{"bracket-text", `\begin{thm}\[a=b\]\R\end{thm}`, class.bracketText},
+			{"dollar", `\begin{thm}$$a=b$$\R\end{thm}`, class.otherText},
+			{"equation", `\begin{thm}\begin{equation}a=b\end{equation}\R\end{thm}`, class.otherText},
+		})
+	}
 }
 
 // amsthm.sty defines \@endtheorem over a class's own.
@@ -144,4 +228,74 @@ func TestAddPenaltyAfterASkipIgnoresIgnoreDepth(t *testing.T) {
 	if !ok1 || !ok2 || before.spec.width != -8*65536 || after.spec.width != 8*65536 {
 		t.Errorf("around the penalty: %+v, %+v; want -8pt and 8pt", e.mvl[i-1], e.mvl[i+1])
 	}
+}
+
+// Nothing that marks a pending head stays in the list: \label and \index find
+// the head's glue last and swallow the space after them, as tectonic does.
+func TestNoSpaceAfterALabelOpeningATheorem(t *testing.T) {
+	xOfZ := func(body string) (x float64) {
+		e := New()
+		e.SetFont(spMock{})
+		if err := e.LoadLaTeX(); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := e.Run(`\documentclass{article}\usepackage{amsthm}\newtheorem{thm}{T}` +
+			`\begin{document}\global\setbox0\vbox{\hsize200pt \begin{thm}` + body + `\end{thm}}\end{document}`); err != nil {
+			t.Fatal(err)
+		}
+		var find func(b *boxNode) bool
+		find = func(b *boxNode) bool {
+			at := 0.0
+			for _, c := range b.list {
+				switch v := c.(type) {
+				case charNode:
+					if v.ch == 'Z' {
+						x += at
+						return true
+					}
+					at += spToPt(v.width)
+				case *boxNode:
+					if find(v) {
+						if b.kind == hbox {
+							x += at
+						}
+						return true
+					}
+					at += spToPt(v.width)
+				case kernNode:
+					at += spToPt(v.width)
+				case glueNode:
+					at += spToPt(b.setWidth(v.spec))
+				}
+			}
+			return false
+		}
+		if !find(e.box[0]) {
+			t.Fatalf("no Z in %q", body)
+		}
+		return x
+	}
+	for _, c := range []struct{ plain, marked string }{
+		{`Z`, `\label{a} Z`},
+		{`Z`, "\n\\label{a}\nZ"},
+		{`Z`, `\index{a} Z`},
+		{`[N]Z`, `[N]\label{a} Z`},
+	} {
+		if plain, got := xOfZ(c.plain), xOfZ(c.marked); got != plain {
+			t.Errorf("%q: Z at %vpt, want %vpt as in %q", c.marked, got, plain, c.plain)
+		}
+	}
+}
+
+// A penalty the document writes is kept, whatever its value: these two forbid
+// the only break between the rules. tectonic's values.
+func TestUserPenaltiesAboveInfinityAreKept(t *testing.T) {
+	par := func(penalty string) string {
+		return `{\rightskip0pt plus1fil \def\A{\leavevmode\vrule width120pt height6.5pt depth1.5pt\relax}` +
+			`\A\penalty` + penalty + ` \hskip5pt \A\par}`
+	}
+	checkTypedHeights(t, "", []heightCase{
+		{"10002", par("10002"), 30.5},
+		{"10003", par("10003"), 30.5},
+	})
 }

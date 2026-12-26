@@ -3,8 +3,6 @@
 
 package engine
 
-import "slices"
-
 // This file is the paragraph builder: TeX's transition from horizontal to
 // vertical mode. Text accumulated at top level forms a horizontal list; \par (or
 // end of input) breaks it into lines of \hsize with Knuth–Plass, packs each line
@@ -17,20 +15,37 @@ import "slices"
 // rule).
 var ignoreDepth = ptToSP(-1000)
 
-// The marks a list reads off an open paragraph (latex.go, \gotex@seeshared):
-// \penalty10002 after \@gotexitem's label, \penalty10003 after a theorem head.
-const (
-	itemMarkPenalty = 10002
-	headMarkPenalty = 10003
-)
-
 // endParagraphAtDisplay ends a paragraph that a display interrupts: tex.web §1145
 // calls line_break(display_widow_penalty), so its last line before the display is
 // charged \displaywidowpenalty, not \widowpenalty (§890 final_widow_penalty).
 func (e *Engine) endParagraphAtDisplay() {
+	// TeX's $$ met in vertical mode starts a paragraph first, so \everypar sets the
+	// label that waits for one (\if@inlabel) before the display, not after it.
+	if !e.inPar && e.labelPending() {
+		e.beginParagraph(true)
+	}
 	e.atDisplay = true
 	defer func() { e.atDisplay = false }()
 	e.endParagraph()
+}
+
+// labelPending is \if@inlabel: an \item label or a theorem head waits for
+// \everypar to set it.
+func (e *Engine) labelPending() bool {
+	m := e.eq["if@inlabel"]
+	return m != nil && m.kind == mPrim && m.name == "iftrue"
+}
+
+// openBracketDisplayLine is what latex.ltx's \[ does in vertical mode, before its
+// $$: \nointerlineskip\makebox[.6\linewidth]{}. Done where a label waits, so the
+// label gets that line and the display takes the long skips after it.
+func (e *Engine) openBracketDisplayLine() {
+	if e.inPar || !e.labelPending() {
+		return
+	}
+	e.prevDepth = ignoreDepth
+	e.beginParagraph(true)
+	e.parList = append(e.parList, &boxNode{kind: hbox, width: e.lineWidthValue() * 3 / 5})
 }
 
 // endParagraph finishes the current paragraph: it appends \parfillskip and a
@@ -59,13 +74,6 @@ func (e *Engine) endParagraph() {
 	//
 	// Measured against tectonic, x of the second word on a line ended by a forced
 	// break: 456.72 there (the right margin) against 147.18 here.
-	// The marks are read while the paragraph is open and are not material: an
-	// item with nothing after it still makes no line, and a head followed by a
-	// list sets no more lines than its text.
-	hlist = slices.DeleteFunc(hlist, func(n node) bool {
-		p, ok := n.(penaltyNode)
-		return ok && (p.penalty == itemMarkPenalty || p.penalty == headMarkPenalty)
-	})
 	if len(hlist) > 0 {
 		e.layoutSegment(hlist)
 	}
