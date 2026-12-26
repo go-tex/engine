@@ -85,6 +85,9 @@ func (e *Engine) doWrite() {
 			e.back(t)
 		}
 	}
+	if e.structure != nil {
+		e.citationWritten(toks)
+	}
 	b, open := e.outStream[n]
 	if !open {
 		return

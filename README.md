@@ -457,6 +457,48 @@ selection and at-size scaling, checked against 2220 `\pdffontsize` rows from
 real pdflatex (`testdata/nfss_pdflatex.golden`, compared in CI). Typesetting
 does not use them yet: this is stage 1 of 4, and stages 2-4 wire them in.
 
+## Reading a document's structure
+
+`Options.Structure` takes a `StructureSink`. It receives the document's
+structure **after macro expansion**, as the engine itself sees it: a `\mysec`
+defined as `\section` arrives as a heading, which no regex-level reader of the
+source can promise.
+
+```go
+type outline struct{ evs []engine.StructureEvent }
+
+func (o *outline) Structure(ev engine.StructureEvent) { o.evs = append(o.evs, ev) }
+
+var o outline
+_, err := engine.CompileToPDF(src, engine.Options{Structure: &o}, io.Discard)
+```
+
+Three kinds of event arrive, in document order:
+
+- `StructHeading` — `\part` … `\subparagraph` that reach the table of contents
+  (numbered ones, and any `\addcontentsline{toc}`): `Level` (-1 part, 0 chapter,
+  1 section … 5 subparagraph), `Number`, `Text` (the title as plain text).
+- `StructCaption` — a `\caption`: `Float` is the float type (`figure`, `table`,
+  `subfigure`, `algorithm`, any `\newfloat`), `Number`, `Text`.
+- `StructCite` — `\cite`, `\citeauthor`, `\nocite` and natbib's `\citep`,
+  `\citet`, `\citenum`: `Keys`; `Nocite` is set for `\nocite`. biblatex's
+  `\parencite` is not defined by the engine.
+
+A title or citation that a contents list sets again is not raised twice.
+
+A document with cross-references is compiled in several passes; the events of
+the **final** pass only are delivered, once, when typesetting succeeds. Delivery
+precedes PDF rendering, so a render or writer error can follow a delivered
+stream, and a sink that panics propagates to the caller. The buffer is capped at
+32 MiB: a document that loops over citations fails with `capacity exceeded: the
+structure export…` and delivers nothing. `NewDocument` (one pass) delivers as
+events happen; it is plain TeX, where only citations are defined. A nil sink
+costs nothing: the hooks allocate 0 bytes (`BenchmarkStructureHooks/nil`). Not
+yet emitted: a `\section*` the class does not list (`amsart` lists them),
+a `\cite` inside maths, listings captions, paragraphs, lists, maths, labels.
+`\nofiles` is not defined by the engine; natbib raises a citation from the branch
+that writes it to the `.aux` file, so it would silence those events if it were.
+
 ## Compiling a document you did not write
 
 A `.tex` is a program and this package is its interpreter. Lenient mode is
