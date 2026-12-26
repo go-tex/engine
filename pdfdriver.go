@@ -115,7 +115,7 @@ func (e *Engine) RenderPDF(w io.Writer, margin float64) error {
 		if pg := e.pageOfIndex(te.marker); pg >= 1 {
 			// plainTitle has markup and accents resolved, so a heading like
 			// \section{R\'esum\'e} reads "Résumé" in the sidebar, not "R\'esum\'e".
-			doc.AddOutlineItem(te.plainTitle, te.level, pg-1)
+			doc.AddOutlineItem(te.bookmarkTitle(), te.level, pg-1)
 		}
 	}
 	return doc.Write(w)
