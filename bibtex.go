@@ -48,6 +48,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"unicode"
 )
 
 // bibEntry is one parsed .bib record. typ and field names are lowercased.
@@ -345,8 +346,20 @@ func isBibSpace(r rune) bool { return r == ' ' || r == '\t' || r == '\n' || r ==
 // e.g. `Knuth, Donald E. and Lamport, Leslie` → "Donald E. Knuth and Leslie Lamport".
 func formatAuthors(field string) string {
 	names := splitAuthors(field)
+	// A final "others" stands for the names left out: plain.bst writes "et al.",
+	// after a comma when more than one name precedes it.
+	etAl := len(names) > 1 && names[len(names)-1] == "others"
+	if etAl {
+		names = names[:len(names)-1]
+	}
 	for i, n := range names {
 		names[i] = formatName(n)
+	}
+	if etAl {
+		if len(names) > 1 {
+			return strings.Join(names, ", ") + ", et~al."
+		}
+		return names[0] + " et~al."
 	}
 	switch len(names) {
 	case 0:
@@ -379,7 +392,7 @@ func bibWords(s string) []string {
 		case '}':
 			depth = max(depth-1, 0)
 		}
-		return depth == 0 && isBibSpace(r)
+		return depth == 0 && unicode.IsSpace(r)
 	})
 }
 
@@ -420,16 +433,24 @@ func splitAndSep(field string) []string {
 	return parts
 }
 
-// formatName reorders a single "Last, First" name to "First Last"; a name without
-// a comma is returned unchanged.
+// formatName reorders a single "Last, First" name to "First Last", and "Last, Jr,
+// First" to "First Last, Jr"; a name without a comma is returned unchanged.
 func formatName(name string) string {
 	if i := bibComma(name); i >= 0 {
 		last := strings.TrimSpace(name[:i])
 		first := strings.TrimSpace(name[i+1:])
-		if first == "" {
-			return last
+		var jr string
+		if j := bibComma(first); j >= 0 {
+			jr, first = strings.TrimSpace(first[:j]), strings.TrimSpace(first[j+1:])
 		}
-		return first + " " + last
+		out := last
+		if first != "" {
+			out = first + " " + last
+		}
+		if jr != "" {
+			out += ", " + jr
+		}
+		return out
 	}
 	return strings.TrimSpace(name)
 }
@@ -471,7 +492,8 @@ func formatEntry(b bibEntry) string {
 			parts = append(parts, s)
 		}
 	}
-	add(formatAuthors(b.field("author")))
+	// The join below ends each part: "et al." and "Jr." must not get a second dot.
+	add(strings.TrimSuffix(formatAuthors(b.field("author")), "."))
 	add(b.field("title"))
 	switch b.typ {
 	case "book":

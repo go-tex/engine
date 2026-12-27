@@ -6,20 +6,75 @@ import (
 	"testing"
 )
 
-// The expected strings are what BibTeX 0.99d writes to the .bbl with plain.bst
+// The expected strings are what BibTeX 0.99d writes to the .bbl with unsrt.bst
 // for these author fields.
-func TestBracedAuthorsMatchBibtex(t *testing.T) {
-	for _, c := range []struct{ field, names, surname string }{
-		{"{Qualcomm Technologies, Inc.}", "{Qualcomm Technologies, Inc.}", "{Qualcomm Technologies, Inc.}"},
-		{"{Barnes and Noble, Inc.} and Smith, John", "{Barnes and Noble, Inc.} and John Smith", "{Barnes and Noble, Inc.}"},
-		{"{European Space Agency}", "{European Space Agency}", "{European Space Agency}"},
+func TestAuthorsMatchBibtex(t *testing.T) {
+	for _, c := range []struct{ field, want string }{
+		{"{Qualcomm Technologies, Inc.}", "{Qualcomm Technologies, Inc.}"},
+		{"{Barnes and Noble, Inc.} and Smith, John", "{Barnes and Noble, Inc.} and John Smith"},
+		{"{Alpha {Beta, Gamma} Delta}", "{Alpha {Beta, Gamma} Delta}"},
+		{"{Rock {and} Roll, Inc.} and Smith, John", "{Rock {and} Roll, Inc.} and John Smith"},
+		{"{A {B and C} D}", "{A {B and C} D}"},
+		{`Kurt G{\"o}del and G{\"o}del, Kurt`, `Kurt G{\"o}del and Kurt G{\"o}del`},
+		{`{\'E}cole, Jean`, `Jean {\'E}cole`},
+		{"{Company, Inc.}, Jr, First", "First {Company, Inc.}, Jr"},
+		{"Ford, Jr., Henry", "Henry Ford, Jr."},
+		{"{von Last}, First", "First {von Last}"},
+		{"Smith, John and others", "John Smith et~al."},
+		{"Smith, John and Doe, Jane and others", "John Smith, Jane Doe, et~al."},
+		{"others", "others"},
+		{"Smith, John and {others}", "John Smith and {others}"},
+		{"Smith, John AND Doe, Jane", "John Smith and Jane Doe"},
 	} {
-		if got := formatAuthors(c.field); got != c.names {
-			t.Errorf("formatAuthors(%q) = %q, want %q", c.field, got, c.names)
+		if got := formatAuthors(c.field); got != c.want {
+			t.Errorf("formatAuthors(%q) = %q, want %q", c.field, got, c.want)
 		}
-		if got := surname(c.field); got != c.surname {
-			t.Errorf("surname(%q) = %q, want %q", c.field, got, c.surname)
+	}
+}
+
+// One period follows the names, as add.period$ leaves it.
+func TestAuthorsEndWithOnePeriod(t *testing.T) {
+	for author, want := range map[string]string{
+		"Smith, John and others": "John Smith et~al. T.",
+		"Ford, Jr., Henry":       "Henry Ford, Jr. T.",
+	} {
+		b := bibEntry{typ: "misc", fields: map[string]string{"author": author, "title": "T"}}
+		if got := formatEntry(b); got != want {
+			t.Errorf("formatEntry(%q) = %q, want %q", author, got, want)
 		}
+	}
+}
+
+// A comma with nothing on one side of it adds no separator of its own.
+func TestNameWithEmptyParts(t *testing.T) {
+	for in, want := range map[string]string{
+		"Last, Jr,":    "Last, Jr",
+		"Last,, First": "First Last",
+	} {
+		if got := formatName(in); got != want {
+			t.Errorf("formatName(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestBracedSurname(t *testing.T) {
+	for _, field := range []string{
+		"{European Space Agency}",
+		"{Qualcomm Technologies, Inc.}",
+	} {
+		if got := surname(field); got != field {
+			t.Errorf("surname(%q) = %q, want it whole", field, got)
+		}
+	}
+	if got := surname("{Barnes and Noble, Inc.} and Smith, John"); got != "{Barnes and Noble, Inc.}" {
+		t.Errorf("surname = %q", got)
+	}
+}
+
+// White space that is not ASCII still separates words.
+func TestUnicodeSpaceStillSeparates(t *testing.T) {
+	if got := surname("Jean\u00a0Dupont"); got != "Dupont" {
+		t.Errorf("surname = %q, want Dupont", got)
 	}
 }
 
@@ -30,7 +85,7 @@ func TestStrayBraceKeepsNameSeparators(t *testing.T) {
 	}
 }
 
-// BibTeX sorts these as "barnes..., european..., zed": braces do not count.
+// BibTeX sorts these as "barnes", "european", "zed": braces do not count.
 func TestPlainSortIgnoresBraces(t *testing.T) {
 	entry := func(key, author string) bibEntry {
 		return bibEntry{key: key, fields: map[string]string{"author": author}}
@@ -44,7 +99,7 @@ func TestPlainSortIgnoresBraces(t *testing.T) {
 
 // An unbalanced group from a split name closed the list and restarted its
 // numbering.
-func TestBracedAuthorKeepsNumbering(t *testing.T) {
+func TestBracedAuthorKeepsBalance(t *testing.T) {
 	dir := t.TempDir()
 	t.Chdir(dir)
 	base := filepath.Join(dir, "refs")
