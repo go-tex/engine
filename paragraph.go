@@ -172,11 +172,16 @@ func (e *Engine) layoutSegment(hlist []node) {
 		// about the order: append_to_vlist(just_box) first, THEN the adjustment, then
 		// adjust_tail is cleared. Emitting it first would put a \vadjust's space above
 		// the line it was written on.
+		// The adjustment is spliced onto the list, not appended box by box
+		// (§17417 links it), so \prevdepth stays the line's: a rule in it (the one
+		// of a \vspace*) must not switch off the next line's interline glue.
+		depth := e.prevDepth
 		for _, a := range adjusts {
 			for _, n := range a {
 				e.contribute(n)
 			}
 		}
+		e.prevDepth = depth
 		e.appendInterlinePenalty(i, lines, list, ln)
 	}
 	e.normalParagraph()

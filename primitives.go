@@ -2850,6 +2850,10 @@ func (e *Engine) loadStomach() {
 	e.prim("vspace", func(e *Engine) {
 		star := e.scanOptStar()
 		g := e.readBraceGlue()
+		if e.inPar {
+			e.vspaceInParagraph(star, g)
+			return
+		}
 		if star {
 			saved := e.prevDepth
 			e.contribute(ruleNode{widthRun: true})
