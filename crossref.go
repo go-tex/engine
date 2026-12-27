@@ -148,7 +148,8 @@ func (e *Engine) jobFile(ext string) string {
 // a_close(write_file[k])"), and beamer never closes \tf@nav itself.
 func (e *Engine) fileAtEnd(name string) (string, bool) {
 	for _, n := range slices.Sorted(maps.Keys(e.outName)) {
-		if e.outName[n] == name {
+		open := e.outName[n]
+		if open == name {
 			return e.outStream[n].String(), true
 		}
 	}
