@@ -573,10 +573,10 @@ accident, each with a test that fails if it stops being true:
 
 What that does **not** cover, stated rather than glossed over:
 
-- `\font` reads any path the document names, because the engine loads system
-  fonts from `/System/Library/Fonts`. A file that is not a font yields an error
-  and no content, but a font file anywhere on the machine can be used, and the
-  *shape* of the error tells a document whether a path exists.
+- `\font` reads any path the document names, so that system fonts can be named
+  by path. A file that is not a font yields an error and no content, but a font
+  file anywhere on the machine can be used, and the *shape* of the error tells a
+  document whether a path exists.
 - Symbolic links inside a search root are followed wherever they point, so a
   tree that arrives with links in it is not confined
   ([#1002](https://github.com/go-tex/engine/issues/1002)).

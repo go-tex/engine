@@ -53,11 +53,11 @@ import (
 // size are under the same rule, so that none of them tells a document what lies
 // outside the roots.
 //
-// \font is NOT gated. It decodes its file as OpenType, and the engine loads
-// SYSTEM fonts by absolute path (/System/Library/Fonts/…): a first version of
-// this file that gated it broke \href's font. A document can therefore still
-// name any font file the process can read, and learn from the error whether a
-// path exists.
+// \font is NOT gated. It decodes its file as OpenType, and programs driving the
+// engine name SYSTEM fonts with it by absolute path
+// (/System/Library/Fonts/…): a first version of this file that gated it broke
+// \href's test, which does so. A document can therefore still name any font
+// file the process can read, and learn from the error whether a path exists.
 //
 // Symbolic links inside a root are followed wherever they point
 // (go-tex/engine#1002).
