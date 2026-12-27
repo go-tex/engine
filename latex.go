@@ -1112,7 +1112,7 @@ const MiniLaTeXKernel = `
 % kernel's is an \item label): it goes into \@labels and \everypar sets it when
 % a paragraph starts, clearing \if@inlabel.
 \def\gotex@deferhead#1{\if@endpe\@restorepar\@endpefalse\fi\global\@inlabeltrue
-  \@gotexheadtrue
+  \@gotexheadtrue\@gotexholdlabelfalse
   \everypar{\gotex@thmeverypar}\aftergroup\gotex@rearmhead
   \global\setbox\@labels\hbox{\unhbox\@labels#1}}
 % A group closed around a head still waiting (LaTeX rejects that input, this

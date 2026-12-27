@@ -33,12 +33,17 @@ func (e *Engine) endParagraphAtDisplay() {
 // latex.go's \gotex@deferhead, or a class's own \deferred@thm@head (amsart.cls).
 // Left pending past a display, it reaches the next theorem, which then drops the
 // skips around it.
+//
+// \if@gotexholdlabel leaves it waiting: for a list's own \item label, as setting
+// it first, as LaTeX does, costs the next item its indentation here; and inside a
+// minipage, parbox or float, whose \everypar does not set a label from outside.
 func (e *Engine) labelPending() bool {
 	m := e.eq["if@inlabel"]
 	if m == nil || m.kind != mPrim || m.name != "iftrue" {
 		return false
 	}
-	return true
+	hold := e.eq["if@gotexholdlabel"]
+	return hold == nil || hold.name != "iftrue"
 }
 
 // emptyItem says that nothing but glue has followed the point where a trivlist's

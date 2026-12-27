@@ -355,6 +355,75 @@ func TestClassDeferredHeadBeforeADisplay(t *testing.T) {
 	})
 }
 
+// A list's \item label is left pending past a display that opens the item.
+// LaTeX sets it first; doing so here costs the next item its indentation.
+func TestListItemLabelStaysPendingAtADisplay(t *testing.T) {
+	e := New()
+	e.SetFont(spMock{})
+	if err := e.LoadLaTeX(); err != nil {
+		t.Fatal(err)
+	}
+	log, err := e.Run(`\documentclass{article}` +
+		`\makeatletter\def\P{\message{label=\if@inlabel pending\else set\fi;}}\makeatother` +
+		`\begin{document}\begin{list}{-}{}\item \[a=b\]\P x\end{list}\end{document}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(log, "label=pending;") {
+		t.Errorf("log = %q, want the label still pending", log)
+	}
+}
+
+// A minipage or a float has its own \everypar: a head waiting outside is not set
+// by a display inside it, which gets no line of its own for it.
+func TestPendingHeadIsNotSetInsideABox(t *testing.T) {
+	for name, box := range map[string][2]string{
+		"minipage": {`\begin{minipage}{100pt}`, `\end{minipage}`},
+		"parbox":   {`\parbox{100pt}{`, `}`},
+	} {
+		height := func(pending string) string {
+			e := New()
+			e.SetFont(spMock{})
+			if err := e.LoadLaTeX(); err != nil {
+				t.Fatal(err)
+			}
+			log, err := e.Run(`\documentclass{article}\begin{document}\makeatletter` + pending +
+				`\setbox0\vbox{` + box[0] + `\[a=b\]` + box[1] + `}\message{height=\the\ht0+\the\dp0;}\end{document}`)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, after, ok := strings.Cut(log, "height=")
+			if !ok {
+				t.Fatalf("%s: log = %q, no height", name, log)
+			}
+			h, _, _ := strings.Cut(after, ";")
+			return h
+		}
+		if got, want := height(`\global\@inlabeltrue`), height(``); got != want {
+			t.Errorf("%s: height with a head waiting = %s, want %s", name, got, want)
+		}
+	}
+}
+
+// A theorem inside the box waits for the box's own paragraphs: the display sets
+// its head.
+func TestHeadInsideAMinipageIsSetAtADisplay(t *testing.T) {
+	e := New()
+	e.SetFont(spMock{})
+	if err := e.LoadLaTeX(); err != nil {
+		t.Fatal(err)
+	}
+	log, err := e.Run(`\documentclass{article}\newtheorem{thm}{Theorem}` +
+		`\makeatletter\def\P{\message{label=\if@inlabel pending\else set\fi;}}\makeatother` +
+		`\begin{document}\begin{minipage}{100pt}\begin{thm}\[a=b\]\P x\end{thm}\end{minipage}\end{document}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(log, "label=set;") {
+		t.Errorf("log = %q, want the head set", log)
+	}
+}
+
 // LaTeX rejects a group closed around a head still waiting; this engine goes on.
 // The group takes the local \everypar with it, so the head is armed again
 // outside: the next paragraph sets it, rather than a later list's label being

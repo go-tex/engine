@@ -497,8 +497,10 @@ const LaTeX2eClassLead = `
 %
 % \gotex@setminipage is \@setminipage (latex.ltx:13026-13029).
 \def\gotex@parboxreset{\parindent\z@\parskip\z@skip\leftskip\z@skip
-  \rightskip\z@skip\parfillskip 0pt plus 1fil\relax\everypar{}\linewidth\hsize}
-\def\gotex@setminipage{\@minipagetrue\everypar{\@minipagefalse\everypar{}}}
+  \rightskip\z@skip\parfillskip 0pt plus 1fil\relax\everypar{}\linewidth\hsize
+  \let\if@gotexholdlabel\iftrue}
+\def\gotex@setminipage{\@minipagetrue\everypar{\@minipagefalse\everypar{}}
+  \let\if@gotexholdlabel\iftrue}
 % wrapfig.sty:40-84, as macros: \wrapfigure is an ordinary begin macro and
 % \endwrapfigure its end, so \begin{wrapfigure} and a \newenvironment holding
 % \wrapfigure … \endwrapfigure behave alike. The material is set ONCE, in the box
@@ -654,10 +656,12 @@ const LaTeX2eClassLead = `
   % merged by maximum.
   \@iteminterspace
   \global\@inlabeltrue
+  \@gotexholdlabeltrue
   \everypar{%
     \@minipagefalse % ltlists.dtx:964-965
     \if@inlabel
       \global\@inlabelfalse
+      \@gotexholdlabelfalse
       {\setbox\z@\lastbox \ifvoid\z@ \kern-\itemindent \fi}%
       \box\@labels
       \penalty\z@
@@ -747,6 +751,11 @@ const LaTeX2eClassLead = `
 \def\@gotexheadtrue{\global\let\if@gotexhead\iftrue}
 \def\@gotexheadfalse{\global\let\if@gotexhead\iffalse}
 \@gotexheadfalse
+% Whether a pending label is not to be set before a display here: it is a list's
+% \item (\gotex@listitem), or it waits outside the box being set.
+\def\@gotexholdlabeltrue{\global\let\if@gotexholdlabel\iftrue}
+\def\@gotexholdlabelfalse{\global\let\if@gotexholdlabel\iffalse}
+\@gotexholdlabelfalse
 \def\@itemlabel{\textbullet}
 \def\item{\@ifnextchar[{\@gotexitem}{\@gotexitem[\@itemlabel]}}
 % \@iteminterspace puts \itemsep between items and nothing before the first (the
