@@ -79,17 +79,12 @@ func TestEmptyHypertargetInVerticalModeKeepsItsDestination(t *testing.T) {
 		t.Errorf("SVG lacks the empty destination: %s", svg)
 	}
 
-	fp := pdfFontOrSkip(t)
-	e := New()
-	e.LoadLaTeX()
-	e.Run(`\font\rm={` + fp + `} at 12pt \rm \hsize=300pt \baselineskip=15pt `)
 	// No \hyperlink: the name can then only reach the file from the destination.
-	if _, err := e.Run("PARA\\par\n\\hypertarget{sec}{}\nHEAD\\par"); err != nil {
-		t.Fatal(err)
-	}
+	// The embedded fonts, so that this runs where there is no system font.
 	var buf bytes.Buffer
-	if err := e.RenderPDF(&buf, 24); err != nil {
-		t.Fatalf("RenderPDF: %v", err)
+	if _, err := CompileToPDF([]byte("\\documentclass{article}\\begin{document}\n"+
+		"PARA\n\n\\hypertarget{sec}{}\n\nHEAD\n\\end{document}\n"), Options{}, &buf); err != nil {
+		t.Fatal(err)
 	}
 	for _, want := range []string{"/Dests", "(sec)"} {
 		if !strings.Contains(buf.String(), want) {
