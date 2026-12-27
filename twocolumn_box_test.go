@@ -25,6 +25,12 @@ func TestColumnSwitchInsideABoxLeavesThePageAlone(t *testing.T) {
 		name, src string
 		once      []string // each must be on the pages exactly once
 	}{
+		// The hbox cases come first: without its guard they go wrong without
+		// crashing, so an assertion reports it before a later case panics.
+		{"twocolumn in an hbox", head + `BEFORE.\par\hbox{\twocolumn[INNER]} AFTER.\end{document}`,
+			[]string{"BEFORE", "INNER", "AFTER"}},
+		{"onecolumn in an hbox", head + `BEFORE.\par\hbox{\onecolumn INNER} AFTER.\end{document}`,
+			[]string{"BEFORE", "INNER", "AFTER"}},
 		{"maketitle in a span", head + `\twocolumn[{\maketitle SPANEND}] BODY.\end{document}`,
 			[]string{"TITLEWORD", "AUTHORWORD", "SPANEND", "BODY"}},
 		{"twocolumn in a span", head + `\twocolumn[{FIRST \twocolumn[INNER] LAST}] BODY.\end{document}`,
@@ -35,10 +41,6 @@ func TestColumnSwitchInsideABoxLeavesThePageAlone(t *testing.T) {
 		// recorded from it was past the end of the page's list.
 		{"onecolumn in a long minipage", box(`A\par B\par C\par D\par E\par F\par \onecolumn LAST`),
 			[]string{"BEFORE", "LAST", "AFTER"}},
-		{"twocolumn in an hbox", head + `BEFORE.\par\hbox{\twocolumn[INNER]} AFTER.\end{document}`,
-			[]string{"BEFORE", "INNER", "AFTER"}},
-		{"onecolumn in an hbox", head + `BEFORE.\par\hbox{\onecolumn INNER} AFTER.\end{document}`,
-			[]string{"BEFORE", "INNER", "AFTER"}},
 		{"double float in a minipage", box(`\begin{figure*}INNER\end{figure*}`),
 			[]string{"BEFORE", "INNER", "AFTER"}},
 		{"revtex body hook in a minipage", box(`KEPT\par\csname gotex@revtexbodytwocol\endcsname`),
