@@ -24,6 +24,17 @@ func TestAuthorsMatchBibtex(t *testing.T) {
 		{"others", "others"},
 		{"Smith, John and {others}", "John Smith and {others}"},
 		{"Smith, John AND Doe, Jane", "John Smith and Jane Doe"},
+		// Only the lower-case word stands for the names left out.
+		{"Smith, John and Others", "John Smith and Others"},
+		// The comma that parts Jr from First is one outside braces.
+		{"Smith, {John, Jr.}", "{John, Jr.} Smith"},
+		// BibTeX drops the commas, ties, hyphens and spaces that end a name.
+		{"Smith, John,", "John Smith"},
+		{"Smith, John, and Doe, Jane,", "John Smith and Jane Doe"},
+		{"John Smith,", "John Smith"},
+		{"Smith, John,~", "John Smith"},
+		{"Smith, John-", "John Smith"},
+		{"Smith, John and others,", "John Smith et~al."},
 	} {
 		if got := formatAuthors(c.field); got != c.want {
 			t.Errorf("formatAuthors(%q) = %q, want %q", c.field, got, c.want)
@@ -97,18 +108,52 @@ func TestAnEntryWithNothingToPrintIsEmpty(t *testing.T) {
 	}
 }
 
-// A comma with nothing on one side of it adds no separator of its own.
+// A comma with nothing on one side of it adds no separator of its own. A final
+// comma is dropped before the commas are counted, so "Last, Jr," is "Last, Jr".
 func TestNameWithEmptyParts(t *testing.T) {
 	for in, want := range map[string]string{
-		"Last, Jr,":        "Last, Jr",
+		"Last, Jr,":        "Jr Last",
 		"Last,, First":     "First Last",
 		"Ford, Jr., Henry": "Henry Ford, Jr.",
-		"Ford, Jr.,":       "Ford, Jr.",
+		"Ford, Jr.,":       "Jr. Ford",
 		"Last, First":      "First Last",
 		"Last,":            "Last",
+		"Last,,":           "Last",
 	} {
-		if got := formatName(in); got != want {
-			t.Errorf("formatName(%q) = %q, want %q", in, got, want)
+		if got := formatAuthors(in); got != want {
+			t.Errorf("formatAuthors(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+// A @string keeps one space where its value ends in white space; only the
+// field's own ends are trimmed.
+func TestStringMacroWhiteSpace(t *testing.T) {
+	es := parseBib("@string{p = \"Proc.\n\n of  \"}\n@misc{k, title = p # \"Things\"}")
+	if len(es) != 1 || es[0].field("title") != "Proc. of Things" {
+		t.Errorf("entries %+v", es)
+	}
+}
+
+// bibtex.web compresses each run of white space in a field value to one space,
+// at every brace level, and drops it at both ends. A blank line kept inside a
+// braced name ended the paragraph in the middle of the entry.
+func TestFieldWhiteSpaceIsCompressed(t *testing.T) {
+	src := "@misc{k, author = {{Joint Research Centre\n\n(European Commission)} and Samoili, S.},\n" +
+		" title = {A    title   {with   {deep\r\n\r\n  runs}}\tend},\n" +
+		" note = \"  One \" # \"  two  \", howpublished = {a\u00a0 b}}"
+	es := parseBib(src)
+	if len(es) != 1 {
+		t.Fatalf("%d entries", len(es))
+	}
+	for name, want := range map[string]string{
+		"author":       "{Joint Research Centre (European Commission)} and Samoili, S.",
+		"title":        "A title {with {deep runs}} end",
+		"note":         "One two",
+		"howpublished": "a\u00a0 b", // not white space to BibTeX
+	} {
+		if got := es[0].field(name); got != want {
+			t.Errorf("%s = %q, want %q", name, got, want)
 		}
 	}
 }

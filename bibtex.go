@@ -31,12 +31,14 @@ package engine
 //     entry-type and field names.
 //   - Field values may be {braced} (nested braces balanced), "quoted" (nested
 //     braces balanced), or a bare word/number; pieces joined with '#' are
-//     concatenated (BibTeX string concatenation).
+//     concatenated (BibTeX string concatenation). Each run of white space in a
+//     value is one space, and a field's value has none at either end.
 //   - Unknown fields are ignored. A malformed entry (unbalanced brace, junk) is
 //     skipped without a panic; parsing resumes at the next '@'.
 //   - Author names: "Last, First" is reordered to "First Last"; multiple authors
-//     are joined with ", " and a final " and ". No von/Jr particle handling and no
-//     initials abbreviation (a plain, readable approximation, not bst-exact).
+//     are joined with ", " and a final " and ". "Last, Jr, First" becomes "First
+//     Last, Jr"; there is no von particle handling and no initials abbreviation
+//     (a plain, readable approximation, not bst-exact).
 //   - Ordering: plain style — alphabetical by first author surname; numbering
 //     follows that order. (Not citation-order/unsrt.)
 //   - Field values are emitted as LaTeX source, so \'e, {LaTeX}, ~ etc. work; a
@@ -45,8 +47,9 @@ package engine
 //     exactly like \input. Passing .bib content inline is out of scope.
 
 import (
+	"cmp"
 	"fmt"
-	"sort"
+	"slices"
 	"strings"
 	"unicode"
 )
@@ -151,7 +154,7 @@ func (p *bibParser) parseEntry() (bibEntry, bool) {
 			continue
 		}
 		p.pos++ // consume '='
-		val := p.readValue(rune(close))
+		val := strings.Trim(p.readValue(rune(close)), " ")
 		if name != "" {
 			e.fields[name] = val
 		}
@@ -180,7 +183,9 @@ func (p *bibParser) parseString(close rune) {
 
 // readValue reads one field value: a {braced} group, a "quoted" string, or a bare
 // word (a number, or a @string macro name that is expanded). Pieces joined by '#'
-// are concatenated.
+// are concatenated. As bibtex.web does, it makes each run of white space one
+// space, at every brace level: a blank line left in a value would end the
+// paragraph in the middle of the printed entry.
 func (p *bibParser) readValue(close rune) string {
 	var b strings.Builder
 	for {
@@ -191,8 +196,27 @@ func (p *bibParser) readValue(close rune) string {
 			p.pos++
 			continue
 		}
-		return b.String()
+		return compressBibSpace(b.String())
 	}
+}
+
+// compressBibSpace replaces each run of BibTeX white space in s by one space.
+func compressBibSpace(s string) string {
+	var b strings.Builder
+	b.Grow(len(s))
+	space := false
+	for _, r := range s {
+		if isBibSpace(r) {
+			if !space {
+				b.WriteByte(' ')
+			}
+			space = true
+			continue
+		}
+		space = false
+		b.WriteRune(r)
+	}
+	return b.String()
 }
 
 // readValuePiece reads a single value piece (no concatenation).
@@ -371,10 +395,12 @@ func formatAuthors(field string) string {
 }
 
 // splitAuthors splits on the delimiter " and " (case-insensitive), trimming each.
+// As BibTeX does, it drops the commas, ties, hyphens and spaces that end a name,
+// so "Ford, Jr.," has one comma and Jr. is read as the first name.
 func splitAuthors(field string) []string {
 	var out []string
 	for _, part := range splitAndSep(field) {
-		if s := strings.TrimSpace(part); s != "" {
+		if s := strings.TrimRight(strings.TrimSpace(part), " ,~-"); s != "" {
 			out = append(out, s)
 		}
 	}
@@ -871,21 +897,25 @@ func (e *Engine) selectEntries(entries []bibEntry) []bibEntry {
 // sortEntriesPlain orders entries alphabetically by first-author surname, then by
 // year, then by key — the "plain" bst ordering.
 func sortEntriesPlain(entries []bibEntry) {
-	// Braces do not sort: BibTeX's purify$ drops them.
-	sortName := func(e bibEntry) string {
-		s := strings.ToLower(surname(e.field("author")))
-		return strings.NewReplacer("{", "", "}", "").Replace(s)
+	// Braces do not sort, as BibTeX's purify$ drops them. That is all of
+	// purify$ done here: accent commands and accented letters sort as written.
+	braces := strings.NewReplacer("{", "", "}", "")
+	type keyed struct {
+		name string // computed once: reading a name is not free
+		bibEntry
 	}
-	sort.SliceStable(entries, func(i, j int) bool {
-		si, sj := sortName(entries[i]), sortName(entries[j])
-		if si != sj {
-			return si < sj
-		}
-		if yi, yj := entries[i].field("year"), entries[j].field("year"); yi != yj {
-			return yi < yj
-		}
-		return entries[i].key < entries[j].key
+	byName := make([]keyed, len(entries))
+	for i, e := range entries {
+		byName[i] = keyed{braces.Replace(strings.ToLower(surname(e.field("author")))), e}
+	}
+	slices.SortStableFunc(byName, func(a, b keyed) int {
+		return cmp.Or(cmp.Compare(a.name, b.name),
+			cmp.Compare(a.field("year"), b.field("year")),
+			cmp.Compare(a.key, b.key))
 	})
+	for i := range byName {
+		entries[i] = byName[i].bibEntry
+	}
 }
 
 // spliceSource inserts s into the base input at the current position, so it is
