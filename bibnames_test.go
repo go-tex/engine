@@ -68,6 +68,35 @@ func TestEveryPartEndsAsAddPeriodLeavesIt(t *testing.T) {
 	}
 }
 
+// The last part, here the only one, is ended by the same rule.
+func TestTheLastPartEndsAsAddPeriodLeavesIt(t *testing.T) {
+	for title, want := range map[string]string{
+		"Really?": "Really?",
+		"Stop!":   "Stop!",
+		"Done.":   "Done.",
+		"{Done.}": "{Done.}",
+		"{Why?}":  "{Why?}",
+		"{Stop!}": "{Stop!}",
+		"Plain":   "Plain.",
+		"{Plain}": "{Plain}.",
+	} {
+		b := bibEntry{typ: "misc", fields: map[string]string{"title": title}}
+		if got := formatEntry(b); got != want {
+			t.Errorf("formatEntry(%q) = %q, want %q", title, got, want)
+		}
+	}
+}
+
+// add.period$ adds nothing to the null string (bibtex.web, x_add_period).
+func TestAnEntryWithNothingToPrintIsEmpty(t *testing.T) {
+	for _, typ := range []string{"misc", "article", "book"} {
+		b := bibEntry{typ: typ, fields: map[string]string{"title": "  "}}
+		if got := formatEntry(b); got != "" {
+			t.Errorf("formatEntry(%s) = %q, want empty", typ, got)
+		}
+	}
+}
+
 // A comma with nothing on one side of it adds no separator of its own.
 func TestNameWithEmptyParts(t *testing.T) {
 	for in, want := range map[string]string{

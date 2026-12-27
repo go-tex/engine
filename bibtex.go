@@ -518,14 +518,20 @@ func formatEntry(b bibEntry) string {
 	if b.field("note") != "" {
 		add(b.field("note"))
 	}
-	for i, p := range parts {
-		parts[i] = addPeriod(p)
+	for i := 0; i < len(parts)-1; i++ {
+		parts[i] = addPeriod(parts[i])
 	}
-	return strings.Join(parts, " ")
+	out := strings.Join(parts, " ")
+	if out == "" {
+		return ""
+	}
+	return addPeriod(out)
 }
 
 // addPeriod ends s as BibTeX's add.period$ does: a period is added unless the
-// last character before any closing braces is already '.', '?' or '!'.
+// last character before any closing braces is already '.', '?' or '!'. It is
+// only called on non-empty text: x_add_period leaves the null string alone, and
+// here that rule lives in formatEntry.
 func addPeriod(s string) string {
 	bare := strings.TrimRight(s, "}")
 	if strings.HasSuffix(bare, ".") || strings.HasSuffix(bare, "?") || strings.HasSuffix(bare, "!") {
