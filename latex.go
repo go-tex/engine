@@ -1653,8 +1653,10 @@ const MiniLaTeXKernel = `
 % tex.web §392 abandons the call and the whole subfigure goes. 13 in the corpus.
 \long\def\@subfloatopt[#1]#2{\subcaptionbox{#1}{#2}}
 \long\def\@subfloatnoopt#1{\subcaptionbox{}{#1}}
-\long\def\figure{\par\bigskip\begingroup\gotex@singlespace\centering\def\@captype{figure}\global\advance\c@subfigure by-\c@subfigure\relax\@discardopt}
-\long\def\table{\par\bigskip\begingroup\gotex@singlespace\centering\def\@captype{table}\global\advance\c@subfigure by-\c@subfigure\relax\@discardopt}
+% A float's text is not the text of a pending \item: \gotex@holdemptyitem
+% (classprims.go, loaded after this) keeps the item pending across the group.
+\long\def\figure{\par\bigskip\begingroup\gotex@holdemptyitem\gotex@singlespace\centering\def\@captype{figure}\global\advance\c@subfigure by-\c@subfigure\relax\@discardopt}
+\long\def\table{\par\bigskip\begingroup\gotex@holdemptyitem\gotex@singlespace\centering\def\@captype{table}\global\advance\c@subfigure by-\c@subfigure\relax\@discardopt}
 % ─── end sub-captions / \captionof / \captionsetup ───────────────────────────
 % ─── real-world preamble robustness ──────────────────────────────────────────
 % Real papers configure many packages in the preamble with commands that do not

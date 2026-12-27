@@ -64,6 +64,58 @@ func TestSpaceAfterAnEmptyItemIsIgnored(t *testing.T) {
 	}
 }
 
+// An empty item that nothing was typed into still has its line when its list
+// ends, or at the next \item of the same list (ltlists.dtx: \if@inlabel
+// \leavevmode). A list inside the item takes it over instead.
+func TestAnEmptyItemWithNothingTypedHasItsLine(t *testing.T) {
+	tspan := regexp.MustCompile(`<tspan x="[0-9.]+" y="([0-9.]+)"[^>]*>([^<]*)`)
+	class := "article"
+	ys := func(body string) map[string]float64 {
+		pages, err := CompileToSVGPages([]byte("\\documentclass{"+class+"}\\begin{document}AAA\\par "+body+"\n\nBBB\\end{document}"), Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ys := map[string]float64{}
+		for _, m := range tspan.FindAllStringSubmatch(pages[0], -1) {
+			ys[m[2]], _ = strconv.ParseFloat(m[1], 64)
+		}
+		return ys
+	}
+	for _, c := range []struct{ got, want string }{
+		{"\\begin{center}\n\\end{center}", "\\begin{center}\n\\mbox{}\\end{center}"},
+		{"\\begin{center}\n\\vskip5pt\n\\end{center}", "\\begin{center}\n\\vskip5pt\\mbox{}\\end{center}"},
+		{"\\begin{center}\n\\begin{figure}[h]CCC\\end{figure}\n\\end{center}", "\\begin{center}\n\\begin{figure}[h]CCC\\end{figure}\n\\mbox{}\\end{center}"},
+		{"\\begin{trivlist}\\item[]\n\\item[]\nKKK\\end{trivlist}", "\\begin{trivlist}\\item[]\\mbox{}\n\\item[]\nKKK\\end{trivlist}"},
+		// The list inside takes the pending item over: no line of its own.
+		{"\\begin{center}\n\\begin{center}\nEEE\\end{center}\n\\end{center}", "\\begin{center}\nEEE\\end{center}"},
+		{"\\begin{center}\n\\begin{itemize}\\item EEE\\end{itemize}\n\\end{center}", "\\begin{itemize}\\item EEE\\end{itemize}"},
+		// An environment's \list takes it over too: its \item carries it.
+		{"\\begin{center}\n\\begin{quote}EEE\\end{quote}\n\\end{center}", "\\begin{quote}EEE\\end{quote}"},
+		// A verbatim block sets its own lines, which are the item's text.
+		{"\\begin{center}\n\\begin{verbatim}\nEEE\n\\end{verbatim}\n\\end{center}", "\\begin{center}\n\\makeatletter\\global\\gotex@emptyitemfalse\\makeatother\\begin{verbatim}\nEEE\n\\end{verbatim}\n\\end{center}"},
+		// \noindent opens the paragraph and nothing follows: the line is there.
+		{"\\begin{center}\n\\noindent\\end{center}", "\\begin{center}\n\\mbox{}\\end{center}"},
+	} {
+		if got, want := ys(c.got)["BBB"], ys(c.want)["BBB"]; got < want-0.1 || got > want+0.1 {
+			t.Errorf("%q: BBB at y=%.2f, want %.2f", c.got, got, want)
+		}
+	}
+	// A float leaves the pending item alone whichever way it is defined: the
+	// kernel's \figure and \table (a class with none of its own), the placer's
+	// inline route ([H]) and the \@float of the placer switched off.
+	for _, c := range []struct{ class, floats, env, place string }{
+		{"llncs", "1", "figure", "h"}, {"llncs", "1", "table", "h"},
+		{"article", "1", "figure", "H"}, {"article", "0", "figure", "h"},
+	} {
+		t.Setenv("GOTEX_FLOATS", c.floats)
+		class = c.class
+		float := "\\begin{center}\n\\begin{" + c.env + "}[" + c.place + "]CCC\\end{" + c.env + "}\n"
+		if got, want := ys(float + "\\end{center}")["BBB"], ys(float + "\\mbox{}\\end{center}")["BBB"]; got < want-0.1 || got > want+0.1 {
+			t.Errorf("%+v: BBB at y=%.2f, want %.2f", c, got, want)
+		}
+	}
+}
+
 // Whatever can open a line opens it after an empty item as it does after
 // \noindent: each starts horizontal mode, as in LaTeX.
 func TestWhatOpensALineAfterAnEmptyItem(t *testing.T) {
