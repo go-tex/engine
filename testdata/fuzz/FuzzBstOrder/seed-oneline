@@ -1,0 +1,2 @@
+go test fuzz v1
+string("ENTRY { author }{}{}\nFUNCTION {presort} { author #1 \"{ll}\" format.name$ purify$ 'sort.key$ := }\nREAD ITERATE {presort} SORT\n")
