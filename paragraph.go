@@ -844,6 +844,10 @@ func toItems(list []node) []Item {
 		case imageNode:
 			// Without this an image weighed nothing and a run of images never broke.
 			items[i] = Box(spToPt(c.width))
+		case decoNode:
+			items[i] = Box(spToPt(c.width()))
+		case internalLinkNode:
+			items[i] = Box(spToPt(c.width()))
 		}
 	}
 	return items
