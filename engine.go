@@ -3085,9 +3085,16 @@ func (e *Engine) churnCheckpoint() bool {
 // render that carried on would be the one thing the deadline exists to prevent.
 // The error wraps the context's own, so errors.Is(err, context.DeadlineExceeded)
 // holds; an error already recorded is kept beside it rather than lost.
+//
+// A caller that restores a saved input state after a nested read (ifthen.go,
+// image.go, format.go) can bring tokens back after the stop; the next poll
+// stops again, and the error is then recorded only once.
 func (e *Engine) stopForContext(cause error) {
 	e.lists = nil
 	e.noBase = true
+	if errors.Is(e.err, cause) {
+		return
+	}
 	err := fmt.Errorf("texengine: compile stopped at line %d: %w", e.curSrcLine, cause)
 	if e.err == nil {
 		e.err = err
@@ -3192,6 +3199,29 @@ func (e *Engine) tripCapacity() {
 	e.noBase = true
 	e.fail(fmt.Sprintf("capacity exceeded: one paragraph grew past %d nodes "+
 		"(a macro that expands exponentially, or a runaway that produces text)", maxParNodes))
+}
+
+// maxInOpen is the reference's limit on files open at once: TeX Live's
+// texmf.cnf sets max_in_open = 15 ("simultaneous input files and error
+// insertions"), and TeX halts with "text input levels=15" past it.
+//
+// ⛔ NO OTHER CEILING SEES A FILE THAT \input S ITSELF. Opening a level costs no
+// expansion step, resets the no-progress counter (pushInputLevelKind) and turns
+// the mouth to a new buffer, which closes the churn run; maxInputDepth counts
+// token lists, not files. Measured before this limit (go-tex/engine#1115
+// review): `\input x ` in x.tex ran with 0 steps and a no-progress peak of 0
+// while the heap grew ~37 MB/s, and only Options.Context ended it.
+const maxInOpen = 15
+
+// tripInputLevels ends the run because a file was opened past maxInOpen. It
+// stops even in lenient mode for the reason tripCapacity does: what overflowed
+// is still there to overflow again.
+func (e *Engine) tripInputLevels() {
+	e.runaway = true
+	e.lists = nil
+	e.noBase = true
+	e.fail(fmt.Sprintf("capacity exceeded: text input levels=%d "+
+		"(a file that reads itself in, directly or through others)", maxInOpen))
 }
 
 // tripTokenCapacity ends the run because one replacement text grew past

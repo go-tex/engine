@@ -6,6 +6,7 @@ package engine
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"strings"
 	"testing"
@@ -133,6 +134,108 @@ func TestACancelledContextStopsAtOnce(t *testing.T) {
 			Options{Lenient: lenient, Context: ctx}, io.Discard)
 		if !errors.Is(err, context.Canceled) {
 			t.Errorf("lenient=%v: error %v, want one wrapping context.Canceled", lenient, err)
+		}
+	}
+}
+
+// A context stop is the caller's deadline, not a runaway: the diagnostics must
+// not blame the document.
+func TestAContextStopIsNotARunaway(t *testing.T) {
+	for _, lenient := range []bool{true, false} {
+		ctx, cancel := context.WithCancel(context.Background())
+		e, err := buildEngine(Options{Lenient: lenient, Context: ctx}, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		cancel() // after the build, which reads macros under the same context
+		_, err = e.Run(csnameLoop(10))
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("lenient=%v: error %v, want one wrapping context.Canceled", lenient, err)
+		}
+		if d := e.Diagnostics(); d.Runaway {
+			t.Errorf("lenient=%v: Diagnostics.Runaway is true after a context stop", lenient)
+		}
+	}
+}
+
+// A stop repeated after a caller restored its input records the error once.
+func TestStopForContextRecordsItsErrorOnce(t *testing.T) {
+	e := New()
+	e.stopForContext(context.Canceled)
+	first := e.err.Error()
+	e.stopForContext(context.Canceled)
+	if got := e.err.Error(); got != first {
+		t.Fatalf("err after a second stop = %q, want %q", got, first)
+	}
+}
+
+// selfInput runs a file that \input s itself, with no context: no macro, no
+// list token, so only the file-level limit can end it. Measured before the
+// limit: 0 steps, a no-progress peak of 0, the heap growing ~37 MB/s.
+func selfInput(t *testing.T, lenient bool, body string) (*Engine, error) {
+	t.Helper()
+	opt := Options{Lenient: lenient, Resolve: func(n string) ([]byte, bool) {
+		if n == "x" || n == "x.tex" {
+			return []byte(body), true
+		}
+		return nil, false
+	}}
+	e, err := buildEngine(opt, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = e.Run(body)
+	return e, err
+}
+
+func TestAFileThatInputsItselfStops(t *testing.T) {
+	for _, lenient := range []bool{true, false} {
+		done := make(chan struct{})
+		var e *Engine
+		var err error
+		go func() { e, err = selfInput(t, lenient, `\input x `); close(done) }()
+		select {
+		case <-done:
+		case <-time.After(30 * time.Second):
+			t.Fatalf("lenient=%v: still running after 30 s", lenient)
+		}
+		if err == nil || !strings.Contains(err.Error(), "text input levels=15") {
+			t.Fatalf("lenient=%v: error %v, want text input levels=15", lenient, err)
+		}
+		if !e.Diagnostics().Runaway {
+			t.Errorf("lenient=%v: Diagnostics.Runaway is false", lenient)
+		}
+	}
+}
+
+// The limit is TeX's: fifteen files open at once, the document among them, are
+// fine; the sixteenth is refused. nest(n) serves n files, each reading in the
+// next, under the document — n+1 files in all.
+func TestFifteenFilesOpenAtOnceAreAllowed(t *testing.T) {
+	nest := func(n int) Options {
+		return Options{Resolve: func(name string) ([]byte, bool) {
+			var k int
+			if _, err := fmt.Sscanf(name, "f%d", &k); err != nil || k < 1 || k > n {
+				return nil, false
+			}
+			if k == n {
+				return []byte(`\gdef\deep{yes}`), true
+			}
+			return []byte(fmt.Sprintf(`\input f%d `, k+1)), true
+		}}
+	}
+	for _, c := range []struct {
+		n      int
+		refuse bool
+	}{{14, false}, {15, true}} {
+		e, err := buildEngine(nest(c.n), false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = e.Run(`\input f1 `)
+		refused := err != nil && strings.Contains(err.Error(), "text input levels=15")
+		if refused != c.refuse {
+			t.Errorf("%d nested files: err %v, want refused=%v", c.n, err, c.refuse)
 		}
 	}
 }

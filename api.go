@@ -103,10 +103,13 @@ type Options struct {
 	// NewDocument delivers each as it is raised. nil (the default) exports nothing.
 	Structure StructureSink
 
-	// Context bounds the compile in wall-clock time. When it is done, expansion
-	// stops at the next poll — every 4096 tokens read back from macro bodies, so
-	// within microseconds — and the compile returns an error that wraps
-	// ctx.Err(): errors.Is(err, context.DeadlineExceeded) holds.
+	// Context bounds macro expansion in wall-clock time. When it is done,
+	// expansion stops at the next poll — every 4096 tokens read back from macro
+	// bodies — and the compile returns an error that wraps ctx.Err():
+	// errors.Is(err, context.DeadlineExceeded) holds. It is polled during
+	// expansion only: line breaking, font and image loading and rendering run to
+	// their end once begun, and a stop is not a runaway (Diagnostics.Runaway
+	// stays false).
 	//
 	// ⛔ It stops a LENIENT compile too. The expansion ceilings bound WORK, and a
 	// lenient render that trips one still renders what it built; a deadline is

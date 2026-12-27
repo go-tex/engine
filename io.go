@@ -178,6 +178,11 @@ func (e *Engine) pushInputLevel(text string) { e.pushInputLevelKind(text, e.inPk
 func (e *Engine) pushPackageLevel(text string) { e.pushInputLevelKind(text, true) }
 
 func (e *Engine) pushInputLevelKind(text string, pkg bool) {
+	// +1: the document is a file TeX counts, and here it is the base, not a level.
+	if len(e.levels)+1 >= maxInOpen {
+		e.tripInputLevels()
+		return
+	}
 	e.levels = append(e.levels, mouthLevel{
 		base: e.base, bpos: e.bpos, lineStarts: e.lineStarts, lists: e.lists,
 		progBpos: e.progBpos, srcPos: e.srcPos, srcLine: e.curSrcLine, srcCol: e.curSrcCol,
