@@ -617,7 +617,12 @@ const MiniLaTeXKernel = `
     \expandafter\@ifnextbracket\expandafter\gotex@lbibitem\expandafter\gotex@bibitem
   \else\expandafter\@ifnextbracket\expandafter\@bibitemopt\expandafter\@bibitemnoopt\fi}
 \def\gotex@lbibitem[#1]#2{\item[\@biblabel{#1}\hfill]\def\@currentlabel{#1}\label{#2}\ignorespaces}
-\def\gotex@bibitem#1{\item\label{#1}\ignorespaces}
+% A list without \usecounter (openjournal.cls) steps no counter at \item, and
+% \label would record the last section number. The kernel writes
+% \the\value{\@listctr} there, which is no number either; natbib, which such a
+% class uses, numbers bare entries 1, 2, 3, and so does this. The advance is
+% local, so the list's group restarts it for the next bibliography.
+\def\gotex@bibitem#1{\item\if@nmbrlist\else\advance\c@bibitem by1\relax\edef\@currentlabel{\thebibitem}\fi\label{#1}\ignorespaces}
 \def\@bibitemopt[#1]#2{\par\noindent\advance\c@bibitem by1\relax\edef\@currentlabel{\thebibitem}\label{#2}\llap{\@biblabel{\thebibitem}\enspace}}
 \def\@bibitemnoopt#1{\par\noindent\advance\c@bibitem by1\relax\edef\@currentlabel{\thebibitem}\label{#1}\llap{\@biblabel{\thebibitem}\enspace}}
 % xstring's \IfSubStr[<n>]{<string>}{<substring>}{<true>}{<false>} — four mandatory
