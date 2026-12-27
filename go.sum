@@ -21,8 +21,8 @@ github.com/go-pdfkit/extract v0.12.0 h1:miZwqq3mpz1yWKI7T8mLmsMPXP86NtcDR/mH43gt
 github.com/go-pdfkit/extract v0.12.0/go.mod h1:IaCaXJzZwwTjt79eMCJVzYiGim6lnroCsfY13KvbO8A=
 github.com/go-pdfkit/pdffont v0.5.0 h1:aw2GIbCM+wtIlZE7R7vUf1dmE+f3jEti6kpeFspmRwI=
 github.com/go-pdfkit/pdffont v0.5.0/go.mod h1:+L06ARQ11LfPzSeP0MurCN+IhMInUpLPA/vYC5jsBfw=
-github.com/go-pdfkit/pdfkit v0.28.0 h1:uiTUYkez8lNV5y0pxYEIKJqzJbCxBrflW2Fv2i0RgVk=
-github.com/go-pdfkit/pdfkit v0.28.0/go.mod h1:rwawVt53wjlsZxPB9JrkxLXW3QYP/fcJJ/eD0FWUzzo=
+github.com/go-pdfkit/pdfkit v0.28.1 h1:soigWQN7bGpNu1LYQFYwr/Smwiaf3N0bReM9hqM8d3c=
+github.com/go-pdfkit/pdfkit v0.28.1/go.mod h1:Z9SP1Y6A2C4Ru0GviJyh80G7r1+53jrfSudrcO4uMwI=
 github.com/go-pdfkit/reader v0.23.0 h1:lqBsQ4UUhUKXdF9FBCnTgTrnNGKVY1Ai8lKl5g5WRWE=
 github.com/go-pdfkit/reader v0.23.0/go.mod h1:aNiWBqKC1okVwZejagS3vgE18gc3hTw2c5VCi1LN/Sw=
 github.com/go-pdfkit/render v0.69.1 h1:t341L3Lz/2H1/yt2uZ3QUrEejdp7BVrLCa3ogc7cHSw=
