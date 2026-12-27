@@ -472,8 +472,9 @@ func (e *Engine) doDblFloat(captype string) {
 	// was a figure* in a two-column region.
 	posToks, _ := e.scanOptBracketToksNoExpand()
 	place := placementBits(posToks)
-	if !e.twoColumn || !twoColumnOptIn() {
-		// Not spanning here: either one-column, or a LIVE standard-class two-column
+	if e.inBox() || !e.twoColumn || !twoColumnOptIn() {
+		// Not spanning here: in a box, where a band has no page to span and was lost
+		// with the box's list; or one-column; or a LIVE standard-class two-column
 		// document (article/report/book [twocolumn]) with the band still gated. Set the
 		// unstarred float via \@float — \@dblfloat's historical behaviour — opening the
 		// float group here; the environment's \end (\end@dblfloat = \end@float, or
@@ -515,12 +516,33 @@ func (e *Engine) doDblFloat(captype string) {
 	e.contribute(spanNode{box: band, floatPageOnly: floatPageOnly(place)})
 }
 
+// inBox reports that the list being built is a box's own: a minipage, \vbox, \hbox,
+// footnote, running head or \twocolumn[...] span. e.mvl is then that box's list, or
+// the box is filling a list of its own beside it, so nothing that reads or writes
+// the PAGE's state (e.colRegions, whose boundaries are positions in the main list)
+// may run: it recorded the box's positions as the page's and a later switch sliced
+// past the end of the list (arXiv 2606.03479, 2607.22534).
+func (e *Engine) inBox() bool {
+	return e.buildingFootnote || e.internalVertical > 0 || e.restrictedH
+}
+
 // startTwoColumn implements the \twocolumn command: like real LaTeX it \clearpage's
 // (here, a region boundary starts a fresh page) and switches to two columns. An optional
 // [span] is typeset full-width and placed across the top of the region's first page
 // (\@topnewpage), shortening that page's columns.
+//
+// Inside a box there is no page to break, and the [span] is set where the command
+// stands. That is what the nested case needs: LaTeX's \maketitle tests \col@number,
+// which \@topnewpage sets to one inside its span, and runs \@maketitle in place.
 func (e *Engine) startTwoColumn() {
 	spanToks, hasSpan := e.scanOptBracketToks()
+	if e.inBox() {
+		if hasSpan {
+			toks := append([]tok{csTok("par"), csTok("begingroup")}, spanToks...)
+			e.push(append(toks, csTok("par"), csTok("endgroup")))
+		}
+		return
+	}
 	var span *boxNode
 	if hasSpan && len(spanToks) > 0 {
 		span = e.typesetSpanFullWidth(spanToks)
@@ -531,6 +553,9 @@ func (e *Engine) startTwoColumn() {
 // startOneColumn implements the \onecolumn command: \clearpage (region boundary) and
 // switch back to a single full-width column, restoring the measure two-column saved.
 func (e *Engine) startOneColumn() {
+	if e.inBox() {
+		return
+	}
 	if len(e.colRegions) == 0 && e.mvlHasNodesBesidesPageCounter() {
 		e.colRegions = append(e.colRegions, colRegion{at: 0, cols: 2, colW: e.hsize})
 	}
@@ -816,6 +841,9 @@ func (e *Engine) assembleTwoColumnPage(bands []*boxNode, left, right []node, col
 // keeps its own region and the body starts below it as before — the span mechanism
 // places a band on one page and cannot break it.
 func (e *Engine) startRevtexBody() {
+	if e.inBox() {
+		return // the list is the box's: taking it as the span would empty the box
+	}
 	if len(e.colRegions) > 0 || !e.mvlHasNodesBesidesPageCounter() {
 		e.switchToTwoColumn(nil) // nothing typeset yet, or regions already begun
 		return

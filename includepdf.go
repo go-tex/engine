@@ -81,10 +81,9 @@ func (e *Engine) doIncludepdf() {
 
 // leaveColumnsForPages drops out of a two-column region for the length of an
 // inclusion and returns the function that goes back to it. Outside a two-column
-// region it does nothing and returns a no-op, so a one-column document is
-// untouched.
+// region, or inside a box, it does nothing and returns a no-op.
 func (e *Engine) leaveColumnsForPages() func() {
-	if !e.inTwoColumnRegion() {
+	if e.inBox() || !e.inTwoColumnRegion() {
 		return func() {}
 	}
 	was := e.twoColumn
