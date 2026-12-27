@@ -355,7 +355,8 @@ type Engine struct {
 	footinsInit      bool // the class kernel installed \skip\footins (see footinsGlue)
 	buildingFootnote bool
 	levels           []mouthLevel // the input levels below this one (see pushInputLevel)
-	noBase           bool         // when true, getNext does not fall through to the base string
+	noBase           bool         // when true, getNext does not fall through to the base string at fenceAt or below
+	fenceAt          int          // the input depth (len(levels)) noBase was raised at; see fenceBase
 	lookaheadExpands bool         // expandList runs \@ifstar / \@ifnextchar (a robust command's own body, robust.go)
 	// boxLists is the stack of lists being built by buildBoxList, innermost last.
 	// Only \lastskip reads it: TeX's "current list" is the box's when one is open.
@@ -1001,7 +1002,7 @@ func (e *Engine) getNextRaw() (tok, bool) {
 			}
 			return t, true
 		}
-		if e.noBase {
+		if e.baseFenced() {
 			return tok{}, false
 		}
 		if t, ok := e.scan(); ok {
@@ -3090,8 +3091,7 @@ func (e *Engine) churnCheckpoint() bool {
 // image.go, format.go) can bring tokens back after the stop; the next poll
 // stops again, and the error is then recorded only once.
 func (e *Engine) stopForContext(cause error) {
-	e.lists = nil
-	e.noBase = true
+	e.haltInput()
 	if errors.Is(e.err, cause) {
 		return
 	}
@@ -3146,8 +3146,7 @@ func (e *Engine) tripRunaway() {
 		e.printInputStack()
 	}
 	e.runaway = true
-	e.lists = nil
-	e.noBase = true
+	e.haltInput()
 	if !e.tolerant() {
 		e.fail(e.runawayReason())
 	}
@@ -3195,8 +3194,7 @@ func (e *Engine) runawayReason() string {
 // The reference does the same thing: TeX raises "capacity exceeded" and halts.
 func (e *Engine) tripCapacity() {
 	e.runaway = true
-	e.lists = nil
-	e.noBase = true
+	e.haltInput()
 	e.fail(fmt.Sprintf("capacity exceeded: one paragraph grew past %d nodes "+
 		"(a macro that expands exponentially, or a runaway that produces text)", maxParNodes))
 }
@@ -3218,8 +3216,7 @@ const maxInOpen = 15
 // is still there to overflow again.
 func (e *Engine) tripInputLevels() {
 	e.runaway = true
-	e.lists = nil
-	e.noBase = true
+	e.haltInput()
 	e.fail(fmt.Sprintf("capacity exceeded: text input levels=%d "+
 		"(a file that reads itself in, directly or through others)", maxInOpen))
 }
@@ -3229,8 +3226,7 @@ func (e *Engine) tripInputLevels() {
 // what overflowed is still there to overflow again.
 func (e *Engine) tripTokenCapacity() {
 	e.runaway = true
-	e.lists = nil
-	e.noBase = true
+	e.haltInput()
 	e.fail(fmt.Sprintf("capacity exceeded: one replacement text grew past %d tokens "+
 		"(a macro that expands exponentially inside \\edef, \\message or \\write)", maxTokenList))
 }
@@ -3241,8 +3237,7 @@ func (e *Engine) tripTokenCapacity() {
 // and here that is the \csname loop itself, which would keep asking.
 func (e *Engine) tripNameCapacity() {
 	e.runaway = true
-	e.lists = nil
-	e.noBase = true
+	e.haltInput()
 	e.fail(fmt.Sprintf("capacity exceeded: the document asked for more than %d control sequences "+
 		"(a loop defining one per turn, as \\expandafter\\def\\csname …\\endcsname does)", maxControlSequences))
 }

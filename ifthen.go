@@ -131,9 +131,9 @@ func (e *Engine) evalIfthenNumeric(ts []tok) bool {
 	// The test list is the ONLY input while it is read, and the base string is
 	// fenced off (noBase) — the same shape as evalDimenTokens (image.go), so a
 	// malformed test cannot run on into the document.
-	savedLists, savedNoBase := e.lists, e.noBase
+	savedLists := e.lists
 	e.lists = [][]tok{append([]tok(nil), ts...)}
-	e.noBase = true
+	savedFence := e.fenceBase()
 	a := e.scanInt()
 	e.skipOptSpace()
 	rel, ok := e.getNext()
@@ -141,7 +141,8 @@ func (e *Engine) evalIfthenNumeric(ts []tok) bool {
 	if ok && !rel.cs_ {
 		b = e.scanInt()
 	}
-	e.lists, e.noBase = savedLists, savedNoBase
+	e.lists = savedLists
+	e.unfenceBase(savedFence)
 	if !ok || rel.cs_ {
 		return e.ifthenUnknown(e.toksToString(ts))
 	}
