@@ -368,9 +368,44 @@ func splitAuthors(field string) []string {
 	return out
 }
 
-// splitAndSep splits on a whitespace-delimited "and" token (BibTeX's separator).
+// bibWords splits s on white space at brace depth 0: what braces hold is part
+// of one word, as for BibTeX.
+func bibWords(s string) []string {
+	depth := 0
+	return strings.FieldsFunc(s, func(r rune) bool {
+		switch r {
+		case '{':
+			depth++
+		case '}':
+			depth = max(depth-1, 0)
+		}
+		return depth == 0 && isBibSpace(r)
+	})
+}
+
+// bibComma is the index of the first comma of s at brace depth 0, or -1. A
+// comma inside braces does not separate the parts of a name.
+func bibComma(s string) int {
+	depth := 0
+	for i := 0; i < len(s); i++ {
+		switch s[i] {
+		case '{':
+			depth++
+		case '}':
+			depth = max(depth-1, 0)
+		case ',':
+			if depth == 0 {
+				return i
+			}
+		}
+	}
+	return -1
+}
+
+// splitAndSep splits on a whitespace-delimited "and" token (BibTeX's separator)
+// outside braces.
 func splitAndSep(field string) []string {
-	words := strings.Fields(field)
+	words := bibWords(field)
 	var parts []string
 	var cur []string
 	for _, w := range words {
@@ -388,7 +423,7 @@ func splitAndSep(field string) []string {
 // formatName reorders a single "Last, First" name to "First Last"; a name without
 // a comma is returned unchanged.
 func formatName(name string) string {
-	if i := strings.IndexByte(name, ','); i >= 0 {
+	if i := bibComma(name); i >= 0 {
 		last := strings.TrimSpace(name[:i])
 		first := strings.TrimSpace(name[i+1:])
 		if first == "" {
@@ -407,10 +442,10 @@ func surname(authorField string) string {
 		return ""
 	}
 	n := names[0]
-	if i := strings.IndexByte(n, ','); i >= 0 {
+	if i := bibComma(n); i >= 0 {
 		return strings.TrimSpace(n[:i])
 	}
-	fields := strings.Fields(n) // names[0] is a trimmed non-empty run ⇒ at least one field
+	fields := bibWords(n) // names[0] is a trimmed non-empty run ⇒ at least one field
 	return fields[len(fields)-1]
 }
 
@@ -804,9 +839,13 @@ func (e *Engine) selectEntries(entries []bibEntry) []bibEntry {
 // sortEntriesPlain orders entries alphabetically by first-author surname, then by
 // year, then by key — the "plain" bst ordering.
 func sortEntriesPlain(entries []bibEntry) {
+	// Braces do not sort: BibTeX's purify$ drops them.
+	sortName := func(e bibEntry) string {
+		s := strings.ToLower(surname(e.field("author")))
+		return strings.NewReplacer("{", "", "}", "").Replace(s)
+	}
 	sort.SliceStable(entries, func(i, j int) bool {
-		si := strings.ToLower(surname(entries[i].field("author")))
-		sj := strings.ToLower(surname(entries[j].field("author")))
+		si, sj := sortName(entries[i]), sortName(entries[j])
 		if si != sj {
 			return si < sj
 		}
