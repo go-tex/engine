@@ -365,7 +365,17 @@ func (e *Engine) typesetSpanFullWidth(toks []tok) *boxNode {
 	savedH, savedApplied := e.hsize, e.twoColApplied
 	e.hsize = fullW
 	e.twoColApplied = true // don't let applyTwoColumnMeasure halve mid-span
-	span := e.typesetGroupToVbox(toks)
+	// \@topnewpage sets the material in a box of its own,
+	// \vbox{\hsize\textwidth \@parboxrestore ...} (latex.ltx:18765-18806): a
+	// declaration made in it ends with it, and it starts at \parindent 0pt.
+	// The box's braces are a group opened and closed here, not by tokens around
+	// the argument: \center leaves a group open in this engine, and an argument
+	// can swallow what follows it. Without a format there is no \@parboxrestore.
+	if e.eq["gotex@parboxreset"] != nil {
+		toks = append([]tok{csTok("gotex@parboxreset")}, toks...)
+	}
+	var span *boxNode
+	e.inBoxGroup(func() { span = e.typesetGroupToVbox(toks) })
 	e.hsize, e.twoColApplied = savedH, savedApplied
 	span.width = fullW
 	// \@topnewpage (latex.ltx:15126-15132) ends the box with \vskip -\dbltextfloatsep, so
@@ -498,15 +508,6 @@ func (e *Engine) doDblFloat(captype string) {
 	body := e.collectEnvBody(captype + "*")
 	toks := make([]tok, 0, len(body)+3)
 	toks = append(toks, csTok(captype))
-	// A figure*/table* body is set at the full text width. Its first paragraph — the
-	// row of \includegraphics that a multi-panel figure opens with — carries \parindent,
-	// and at the full width two side-by-side 0.48\textwidth panels plus that indent
-	// overflow the line by a hair, so the second panel wraps and a 2x2 grid cascades into
-	// three or four rows, inflating the band to most of a page. Real LaTeX packs these
-	// compactly (a full-width figure*'s panels sit side by side); \@parboxrestore-style
-	// resets zero the indent inside float boxes. Zero it here so the grid packs as it does
-	// under TeXLive, keeping the band its true height.
-	toks = append(toks, csTok("parindent"), chTok('0', catOther), chTok('p', catLetter), chTok('t', catLetter))
 	toks = append(toks, body...)
 	toks = append(toks, csTok("end"+captype))
 	band := e.typesetSpanFullWidth(toks)
@@ -545,6 +546,12 @@ func (e *Engine) startTwoColumn() {
 	}
 	var span *boxNode
 	if hasSpan && len(spanToks) > 0 {
+		// There, and not in a double float, \col@number is \@ne
+		// (latex.ltx:18774), which \maketitle tests so as not to open a
+		// second band.
+		if e.eq["col@number"] != nil {
+			spanToks = append([]tok{csTok("col@number"), csTok("@ne")}, spanToks...)
+		}
 		span = e.typesetSpanFullWidth(spanToks)
 	}
 	e.switchToTwoColumn(span)

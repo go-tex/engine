@@ -253,6 +253,7 @@ type Engine struct {
 	// save stack for grouping: each entry restores one eqtb/register/catcode.
 	save        []saveItem
 	groups      []groupFrame               // one frame per open group, innermost last
+	groupFence  int                        // groups up to this depth are not closed by a } or \endgroup (inBoxGroup)
 	readStreams [maxReadStreams]readStream // \openin streams
 	allocRead   int                        // next \newread stream number
 	allocWrite  int                        // next \newwrite stream number
@@ -1606,7 +1607,7 @@ func (e *Engine) curGroupKind() (groupKind, bool) {
 // does not mistake a deleted brace for the end of its body.
 func (e *Engine) closeBrace() bool {
 	k, open := e.curGroupKind()
-	if !open {
+	if !open || len(e.groups) <= e.groupFence {
 		// Real TeX says "! Too many }'s." here. This engine stays silent: several
 		// of its own recovery paths (a \rotatebox whose angle fails to parse, a
 		// delimited argument refusing a brace) drop a stray } into the stomach on
@@ -1636,7 +1637,7 @@ func (e *Engine) closeBrace() bool {
 // waiting for, then re-reads the \endgroup, so both levels unwind.
 func (e *Engine) closeSemiSimple() {
 	k, open := e.curGroupKind()
-	if !open {
+	if !open || len(e.groups) <= e.groupFence {
 		// Real TeX says "! Extra \endgroup." — silent here for the same reason as
 		// the stray } above.
 		return
