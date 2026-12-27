@@ -1794,8 +1794,7 @@ func (e *Engine) expandList(ts []tok) []tok {
 	// formulas carry class internals: 78% of its glyphs left the page without this.
 	base := len(e.lists)
 	e.push(append(append([]tok(nil), ts...), sentinel))
-	saved := e.noBase
-	e.noBase = true
+	saved := e.fenceBase()
 	e.expandDepth++
 	var out []tok
 	for {
@@ -1825,7 +1824,7 @@ func (e *Engine) expandList(ts []tok) []tok {
 		}
 	}
 	e.expandDepth--
-	e.noBase = saved
+	e.unfenceBase(saved)
 	return out
 }
 
