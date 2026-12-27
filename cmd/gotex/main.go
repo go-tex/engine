@@ -132,7 +132,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 	case errors.Is(err, engine.ErrNoPages):
 		// pdfTeX's answer to a document that typesets nothing: say so, write
 		// no file, and succeed.
-		fmt.Fprintln(stdout, "gotex: no pages of output")
+		// On stderr and with the name: an older file may sit at that path.
+		fmt.Fprintf(stderr, "gotex: no pages of output; %s not written\n", outName)
 	case err != nil:
 		fmt.Fprintf(stderr, "gotex: %v\n", err)
 		return 1

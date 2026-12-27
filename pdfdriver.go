@@ -121,6 +121,10 @@ func (e *Engine) RenderPDF(w io.Writer, margin float64) error {
 	}
 	err = doc.Write(w)
 	if err != nil && len(e.Pages()) == 0 {
+		// An error raised while looking for pages is why there are none.
+		if aerr := e.assemblyErr(); aerr != nil {
+			return aerr
+		}
 		return ErrNoPages
 	}
 	return err
