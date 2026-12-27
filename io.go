@@ -5,6 +5,7 @@ package engine
 
 import (
 	"io/fs"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -178,6 +179,11 @@ func (e *Engine) pushInputLevel(text string) { e.pushInputLevelKind(text, e.inPk
 func (e *Engine) pushPackageLevel(text string) { e.pushInputLevelKind(text, true) }
 
 func (e *Engine) pushInputLevelKind(text string, pkg bool) {
+	// +1: the document is a file TeX counts, and here it is the base, not a level.
+	if len(e.levels)+1 >= maxInOpen {
+		e.tripInputLevels()
+		return
+	}
 	e.levels = append(e.levels, mouthLevel{
 		base: e.base, bpos: e.bpos, lineStarts: e.lineStarts, lists: e.lists,
 		progBpos: e.progBpos, srcPos: e.srcPos, srcLine: e.curSrcLine, srcCol: e.curSrcCol,
@@ -205,6 +211,51 @@ func (e *Engine) popInputLevel() bool {
 	e.srcPos, e.curSrcLine, e.curSrcCol = l.srcPos, l.srcLine, l.srcCol
 	e.inPkg = l.inPkg
 	return true
+}
+
+// baseFence is a saved noBase fence, for a scanner to put back when it is done.
+type baseFence struct {
+	on bool
+	at int
+}
+
+// fenceBase makes the pending token lists the only input of the CURRENT level:
+// the mouth does not fall through to this level's character buffer, nor to any
+// level below it. A file read in while the fence stands is a level ABOVE it, and is
+// read to its end like any other file — the fence is about where the scanner
+// started, not about what the tokens it reads go on to open.
+//
+// A boolean alone cannot say that, and that was a defect: a tabular cell is built
+// behind the fence, so \scalebox{0.55}{\input{pictures/A3}} pushed the picture's
+// level, found the fence at once and ended the cell without reading a character of
+// it, the rest of the cell (its closing brace included) parked under the unread
+// file. Every such cell left one more level behind; the pictures were read only
+// once the table was over, after it and in reverse order, and a figure of fifteen
+// of them exhausted TeX's fifteen open files (2507.22466).
+func (e *Engine) fenceBase() baseFence {
+	old := baseFence{on: e.noBase, at: e.fenceAt}
+	e.noBase, e.fenceAt = true, len(e.levels)
+	return old
+}
+
+// unfenceBase puts back a fence saved by fenceBase.
+func (e *Engine) unfenceBase(f baseFence) { e.noBase, e.fenceAt = f.on, f.at }
+
+// baseFenced reports whether getNextRaw must stop at the current depth: the
+// base is fenced and no level was opened above the fence. A file the fenced
+// code \inputs itself sits above it and is read.
+func (e *Engine) baseFenced() bool {
+	if e.noBase {
+		return len(e.levels) <= e.fenceAt
+	}
+	return false
+}
+
+// haltInput is how every stop ends the input: nothing pending, and a fence no
+// level is above, so not even a file read in afterwards is read.
+func (e *Engine) haltInput() {
+	e.lists = nil
+	e.noBase, e.fenceAt = true, math.MaxInt
 }
 
 // spliceInputFile reads a file in as a new input level, followed by a marker that
