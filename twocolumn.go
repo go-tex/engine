@@ -369,8 +369,14 @@ func (e *Engine) typesetSpanFullWidth(toks []tok) *boxNode {
 	// \vbox{\hsize\textwidth \@parboxrestore ...} (latex.ltx:18765-18806): a
 	// declaration made in it ends with it, and it starts at \parindent 0pt. There
 	// \col@number is \@ne, which \maketitle tests so as not to open a second band.
-	boxed := append([]tok{csTok("begingroup"), csTok("gotex@parboxreset"), csTok("col@number"), csTok("@ne")}, toks...)
-	span := e.typesetGroupToVbox(append(boxed, csTok("par"), csTok("endgroup")))
+	// The box's braces are a group opened and closed here, not by tokens around
+	// the argument: \center leaves a group open in this engine, and an argument
+	// can swallow what follows it. Without a format there is no \@parboxrestore.
+	if e.eq["gotex@parboxreset"] != nil {
+		toks = append([]tok{csTok("gotex@parboxreset"), csTok("col@number"), csTok("@ne")}, toks...)
+	}
+	var span *boxNode
+	e.inBoxGroup(func() { span = e.typesetGroupToVbox(toks) })
 	e.hsize, e.twoColApplied = savedH, savedApplied
 	span.width = fullW
 	// \@topnewpage (latex.ltx:15126-15132) ends the box with \vskip -\dbltextfloatsep, so
