@@ -89,6 +89,10 @@ func (e *Engine) restoreSaved(s saveItem) {
 		e.parShape = s.oldshp
 	case saveLineWidth:
 		e.lineWidth = s.oldd
+	case saveColumnsep:
+		e.columnsep = s.oldd
+	case saveColumnseprule:
+		e.columnseprule = s.oldd
 	case saveColorName:
 		if s.oldd == 0 {
 			delete(e.colors, s.name)
@@ -158,6 +162,10 @@ func (e *Engine) currentSaved(s saveItem) (saveItem, bool) {
 		c.oldshp = e.parShape
 	case saveLineWidth:
 		c.oldd = e.lineWidth
+	case saveColumnsep:
+		c.oldd = e.columnsep
+	case saveColumnseprule:
+		c.oldd = e.columnseprule
 	case saveColorName:
 		if v, ok := e.colors[s.name]; ok {
 			c.oldd, c.oldi = 1, int(v)

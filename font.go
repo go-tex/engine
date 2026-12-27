@@ -856,6 +856,40 @@ func (e *Engine) doClassNormalsize() {
 	}
 }
 
+// doSetFSize implements \gotex@setfsize{size}: \f@size as latex.ltx:11033-11034
+// (\set@fontsize) leaves it, the size in points as a bare number whatever unit the
+// class wrote — 10bp is 10.03749 — so IEEEtran.cls:1043's \f@size pt reads it. It
+// is one unexpandable primitive, not the \@defaultunits\@tempdimb…\strip@pt
+// sequence latex.ltx runs, because that sequence is expandable here and a size
+// command inside a \markboth or an \edef (LaTeX's are robust) would have its
+// size deleted by \remove@to@nnil. A size that is not a dimension is kept as
+// written, as before.
+//
+// The value is read by the engine's own <dimen> scanner (scanDimen, with "pt"
+// appended as \@defaultunits does), so it is tex.web §448-458 exactly: the
+// fraction is rounded to sp first (round_decimals), then a physical unit goes
+// through xn_over_d, and a size past \maxdimen is capped there.
+func (e *Engine) doSetFSize() {
+	raw := e.expandList(e.grabUndelimited())
+	body := raw
+	arg := trimSpaces(e.toksToString(raw))
+	if _, ok := parsePtArg(arg); ok && startsLikeDimen(arg) {
+		toks := append(append([]tok(nil), raw...), stringToToks("pt")...)
+		sp := e.evalDimenTokens(toks)
+		s := strings.TrimSuffix(formatPt(sp), "pt")
+		body = stringToToks(strings.TrimSuffix(s, ".0"))
+	}
+	e.define("f@size", &meaning{kind: mMacro, body: body}, false)
+}
+
+// startsLikeDimen reports whether s begins as a TeX <dimen> does: an optional
+// sign, then a digit or a decimal point. It keeps "NaN" and "Inf", which
+// strconv reads as numbers, out of the size.
+func startsLikeDimen(s string) bool {
+	s = strings.TrimLeft(s, "+-")
+	return s != "" && (s[0] >= '0' && s[0] <= '9' || s[0] == '.' || s[0] == ',')
+}
+
 // scanPtArg reads one brace group, expands it and reads a point value from it.
 // The class tables state a size as one of the kernel's number macros (\@xivpt →
 // 14.4), so the argument has to be expanded before it can be read.
