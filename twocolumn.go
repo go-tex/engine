@@ -824,7 +824,11 @@ func (e *Engine) assembleTwoColumnPage(bands []*boxNode, left, right []node, col
 
 	saved := e.hsize
 	e.hsize = fullW
-	page := e.assemblePage(content, pageNum)
+	// A band is not page-builder material, so no \topskip goes above it:
+	// \@combinedblfloats unvboxes it straight into the output box
+	// (latex.ltx:19126-19133). \@topnewpage's \vskip-\dbltextfloatsep leaves a
+	// short band less than \topskip high, which was being made up to \topskip.
+	page := e.assemblePageTopskip(content, pageNum, len(bands) == 0)
 	e.hsize = saved
 	return page
 }
