@@ -105,4 +105,11 @@ func TestWhatOpensALineAfterAnEmptyItem(t *testing.T) {
 			t.Errorf("%s: AAA at (%.2f, %.2f), want (%.2f, %.2f)", el, x, y, wx, wy)
 		}
 	}
+	// An accent before a command opens nothing by itself: the command can be one
+	// this engine lacks (\robustify\= in a package), and the paragraph it would
+	// open is an empty line on the page.
+	_, y := at("\\=\\relax\\par AAA\\par")
+	if _, wy := at("AAA\\par"); y != wy {
+		t.Errorf("\\=\\relax\\par: AAA at y=%.2f, want %.2f", y, wy)
+	}
 }
