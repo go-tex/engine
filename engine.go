@@ -207,6 +207,9 @@ type Engine struct {
 	twoColApplied bool           // guard: the column measure has been applied to e.hsize once
 	oneColHsize   int            // full-width (one-column) measure, saved when two-column halves e.hsize (sp)
 	colRegions    []colRegion    // ordered \onecolumn/\twocolumn regions over the main vertical list (twocolumn.go)
+	// barriers are the \FloatBarrier marks over the main vertical list, in list order. They
+	// are kept beside it, not on it (see markBarrier).
+	barriers []barrierAt
 	// landscape* belong to the lscape/pdflscape environment (landscape.go).
 	landscapeSpans []landscapeSpan // main-list ranges typeset inside \begin{landscape}
 	landscapeDepth int             // open \begin{landscape}, nested ones included

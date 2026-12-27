@@ -774,6 +774,11 @@ func (e *Engine) doUsepackageLoad() {
 			continue
 		}
 		if data, _, ok := e.findTeXFile(name, []string{".sty"}); ok {
+			if name == "placeins" {
+				// loadTeXFile splices the file's text, which runs AFTER anything pushed
+				// here, so the rebinding of \FloatBarrier goes at the END of the text.
+				data = withPlaceinsBind(data)
+			}
 			e.loadTeXFile(data, name, ".sty", append(append([]string{}, opts...), e.takePassed(name)...))
 			continue
 		}

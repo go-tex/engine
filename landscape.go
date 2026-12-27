@@ -102,6 +102,7 @@ func (e *Engine) rotateTextBlock(b *boxNode) *boxNode {
 func (e *Engine) pagesByLandscape() []*boxNode {
 	full := e.mvl
 	fullRegs := e.colRegions
+	fullBars := e.barriers
 	savedV := e.vsize
 	var pages []*boxNode
 	run := func(from, to int, span *landscapeSpan) {
@@ -110,6 +111,7 @@ func (e *Engine) pagesByLandscape() []*boxNode {
 		}
 		e.mvl = full[from:to]
 		e.colRegions = rebaseRegions(fullRegs, from, to)
+		e.barriers = rebaseBarriers(fullBars, from, to)
 		e.pageBase = len(pages)
 		if span != nil {
 			e.vsize, e.landscapeRot, e.landscapeOn = span.vsize, true, span.pdf
@@ -128,8 +130,22 @@ func (e *Engine) pagesByLandscape() []*boxNode {
 		at = s.to
 	}
 	run(at, len(full), nil)
-	e.mvl, e.colRegions, e.pageBase = full, fullRegs, 0
+	e.mvl, e.colRegions, e.barriers, e.pageBase = full, fullRegs, fullBars, 0
 	return pages
+}
+
+// rebaseBarriers keeps the \FloatBarrier marks of the range [from, to) and moves them to
+// its start. A mark sits BEFORE the node at its index, so one on the boundary closes the
+// range that ends there; one at the head of the document belongs to the first range.
+func rebaseBarriers(bars []barrierAt, from, to int) []barrierAt {
+	var out []barrierAt
+	for _, b := range bars {
+		if (b.at > from || from == 0) && b.at <= to {
+			b.at -= from
+			out = append(out, b)
+		}
+	}
+	return out
 }
 
 // rebaseRegions keeps the column regions that start inside [from, to) and moves them to

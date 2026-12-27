@@ -11,7 +11,7 @@ require (
 	github.com/go-pdfkit/reader v0.23.0
 	github.com/go-tex/math v0.68.0
 	github.com/go-tex/pdfrender v0.3.3
-	github.com/go-tex/texmf v0.9.0
+	github.com/go-tex/texmf v0.10.0
 	github.com/go-tex/tfm v0.1.1
 	github.com/go-typeset/hyphenation v1.0.1
 	github.com/go-typeset/linebreak v1.13.0
