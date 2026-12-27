@@ -455,8 +455,7 @@ func (e *Engine) liveCell(t colTemplate) (list []node, term tok, ok bool) {
 // buildCellHList builds a cell's horizontal list from its full token sequence
 // (template before + entry + after) in isolation.
 func (e *Engine) buildCellHList(toks []tok) []node {
-	saved := e.noBase
-	e.noBase = true
+	saved := e.fenceBase()
 	seq := make([]tok, 0, len(toks)+1)
 	seq = append(seq, toks...)
 	seq = append(seq, chTok('}', catEnd)) // sentinel to terminate buildBoxList
@@ -470,7 +469,7 @@ func (e *Engine) buildCellHList(toks []tok) []node {
 	e.beginGroupKind(boxGroup)
 	list := e.buildBoxList()
 	e.endGroup()
-	e.noBase = saved
+	e.unfenceBase(saved)
 	return list
 }
 

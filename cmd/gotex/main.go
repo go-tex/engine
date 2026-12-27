@@ -149,8 +149,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		// margin is only useful BEFORE a document crosses it — gating it on the
 		// flag that reports losses would print it only once the loss happened.
 		// GOTEX_TRACE is the switch that already means "explain the guard".
-		fmt.Fprintf(stderr, "gotex: %d expansion step(s), longest run reading no new input: %d\n",
-			diag.ExpansionSteps, diag.NoProgressPeak)
+		fmt.Fprintf(stderr, "gotex: %d expansion step(s), longest run reading no new input: %d, longest token churn: %d\n",
+			diag.ExpansionSteps, diag.NoProgressPeak, diag.ChurnPeak)
 	}
 	if *reportSkipped {
 		reportDiagnostics(stderr, diag)
