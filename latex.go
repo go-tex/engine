@@ -399,7 +399,10 @@ const MiniLaTeXKernel = `
   \addvspace\@topsep\addvspace{-\parskip}\fi\fi}
 \def\gotex@nbitem{\@tempskipa\@outerparskip\advance\@tempskipa-\parskip
   \addvspace\@tempskipa}
-\def\gotex@donoparitem{\if@minipage\else\@tempskipa\lastskip\vskip-\lastskip
+% The pending label stays at the outer margin when the new list's \leftmargin
+% moves the line it will start (\@donoparitem, l.11538-11540).
+\def\gotex@donoparitem{\if@gotexhead\global\setbox\@labels\hbox{\hskip-\leftmargin\unhbox\@labels\hskip\leftmargin}\fi
+  \if@minipage\else\@tempskipa\lastskip\vskip-\lastskip
   \advance\@tempskipa\@outerparskip\advance\@tempskipa-\parskip\vskip\@tempskipa\fi}
 % itemize and enumerate are \list{..}{..} in latex.ltx (\enumerate, \itemize after
 % l.14390), and \list (l.14223-14244) runs \@list<level> (latex.ltx's size10.clo:47-87, which sets
@@ -467,6 +470,10 @@ const MiniLaTeXKernel = `
 \def\gotex@itemmark{\penalty10001\relax\ignorespaces}
 \def\@gotexlabeltrue{\let\if@gotexlabel\iftrue}
 \def\@gotexlabelfalse{\let\if@gotexlabel\iffalse}
+% \if@gotexshared: the line a pending label needs is already on the list.
+\def\@gotexsharedtrue{\let\if@gotexshared\iftrue}
+\def\@gotexsharedfalse{\let\if@gotexshared\iffalse}
+\let\if@gotexshared\iffalse
 \@gotexlabelfalse
 % \@itemopt reads the optional [label] of an \item in itemize/enumerate and uses
 % it verbatim in place of the default bullet/number. \@descitem does the same for
@@ -531,8 +538,19 @@ const MiniLaTeXKernel = `
 \def\gotex@seelabel{%
   \@gotexlabelfalse\ifhmode\ifnum\lastpenalty=10001 \@gotexlabeltrue\fi\fi
   \if@inlabel\@gotexlabeltrue\fi}
+% A \@listitem still on the line (10001) ends a line that the \par sets, so a
+% theorem inside adds none. A trivlist item with nothing after it is a pending
+% label too (\gotex@whenbare). A theorem head still pending is \if@inlabel,
+% which \everypar clears when the paragraph starts.
+\def\gotex@seeshared{\ifhmode\unskip\unskip
+    \ifnum\lastpenalty=10001 \global\@gotexsharedtrue
+    \else\global\@gotexsharedfalse\fi
+    \gotex@whenbare\@gotexlabeltrue
+    \gotex@whenstarted\gotex@startedline
+  \else\if@inlabel\else\global\@gotexsharedfalse\fi\fi}
 \def\gotex@listtopsp#1{\if@noskipsec \leavevmode \fi \@topsepadd\topsep
   \gotex@seelabel
+  \gotex@seeshared
   \ifvmode\advance\@topsepadd\partopsep\else\par\fi
   \if@gotexlabel\@noparitemtrue\@noparlisttrue\else\@noparitemfalse\@noparlistfalse\fi
   \@topsep\@topsepadd\advance\@topsep#1\relax\@outerparskip\parskip}
@@ -1085,15 +1103,31 @@ const MiniLaTeXKernel = `
 % "Heading N", then \@ifnextbracket picks the with-note or plain continuation —
 % both switch to italic for the body (amsthm's "plain" style). \@endtheorem ends
 % the paragraph, closes the environment group (reverting \it) and adds space.
-\def\@begintheorem#1#2{\noindent{\bf #1\ #2}\@ifnextbracket{\@opargbegintheorem}{\@stdbegintheorem}}
+\def\@begintheorem#1#2{\def\gotex@head{{\bf #1\ #2}}\@ifnextbracket{\@opargbegintheorem}{\@stdbegintheorem}}
 % \newtheorem*'s unnumbered head: the same heading with no number, so no space
 % before the period ("Theorem." rather than "Theorem .").
-\def\@beginthmnonum#1{\noindent{\bf #1}\@ifnextbracket{\@opargbegintheorem}{\@stdbegintheorem}}
-\def\@stdbegintheorem{{\bf .}\ \it }
+\def\@beginthmnonum#1{\def\gotex@head{{\bf #1}}\@ifnextbracket{\@opargbegintheorem}{\@stdbegintheorem}}
+\def\@stdbegintheorem{\gotex@deferhead{\gotex@head{\bf .}\ }\it\ignorespaces}
+% THE HEAD WAITS FOR THE PARAGRAPH (amsthm.sty, \deferred@thm@head; the
+% kernel's is an \item label): it goes into \@labels and \everypar sets it when
+% a paragraph starts, clearing \if@inlabel.
+\def\gotex@deferhead#1{\if@endpe\@restorepar\@endpefalse\fi\global\@inlabeltrue
+  \@gotexheadtrue\@gotexholdlabelfalse
+  \everypar{\gotex@thmeverypar}\aftergroup\gotex@rearmhead
+  \global\setbox\@labels\hbox{\unhbox\@labels#1}}
+% A group closed around a head still waiting (LaTeX rejects that input, this
+% engine goes on) takes the local \everypar with it: the head would pile up with
+% later ones and push the next list's label off the page. Arm it again outside.
+\def\gotex@rearmhead{\if@gotexhead\if@inlabel
+  \everypar{\gotex@thmeverypar}\aftergroup\gotex@rearmhead\fi\fi}
+\def\gotex@thmeverypar{\@minipagefalse\@noparitemfalse\@gotexheadfalse
+  \if@inlabel\global\@inlabelfalse{\setbox\z@\lastbox}\unhbox\@labels\fi
+  \if@nobreak\@nobreakfalse\clubpenalty\@M
+  \else\clubpenalty\@clubpenalty\everypar{}\fi}
 % An EMPTY note is no note: \@oparg supplies [] when the document gave none, so
 % this arm now runs for every theorem and must not set an empty pair of
 % parentheses.
-\def\@opargbegintheorem[#1]{\def\gotex@thmnote{#1}\ifx\gotex@thmnote\@empty\@stdbegintheorem\else{\bf\ (#1).}\ \it \fi}
+\def\@opargbegintheorem[#1]{\def\gotex@thmnote{#1}\ifx\gotex@thmnote\@empty\@stdbegintheorem\else\gotex@deferhead{\gotex@head{\bf\ (#1).}\ }\expandafter\it\expandafter\ignorespaces\fi}
 % amsgen's \@oparg: call #1 with the bracket group the document supplies, or with
 % [#2] when it supplies none. \newtheorem's generated macro routes its call to
 % \@begintheorem through this, exactly as amsthm does (amsthm.sty:143), because a
@@ -1107,8 +1141,8 @@ const MiniLaTeXKernel = `
 % \item lays \@beginparpenalty before the space, except after a heading
 % (\@nbitem) and in an item's own paragraph (\@donoparitem).
 \def\gotex@thmopen{\gotex@listtopsp\z@
-  \if@nobreak\gotex@nbitem\else
-    \if@noparitem\else\addpenalty\@beginparpenalty\fi\addvspace\@topsep\fi}
+  \if@noparitem\@noparitemfalse\gotex@donoparitem\else
+    \if@nobreak\gotex@nbitem\else\addpenalty\@beginparpenalty\addvspace\@topsep\fi\fi}
 \def\gotex@thmopenremark{\gotex@thmopen}
 % amsthm (amsthm.sty, \@thm and \deferred@thm@head) overwrites both of the
 % trivlist's skips: \@topsep \thm@preskip and \@topsepadd \thm@postskip, which
@@ -1116,27 +1150,46 @@ const MiniLaTeXKernel = `
 % and no outer \parskip: \addvspace\@topsep\addvspace{-\parskip}, and the head's
 % paragraph brings \parskip back. Installed by \usepackage{amsthm} when there is
 % no amsthm.sty to run.
-% The head lays \@beginparpenalty before that space. In an item's own paragraph,
-% whose label stays on the head's line here, the list has already laid it and
-% \@trivlist's \@noparlist keeps \endtrivlist from closing with another.
+% A label still pending (\begin{center}\begin{thm}, \item\begin{thm}) gets a line
+% of its own first, \indent\par, with the list's space before it and the
+% theorem's after it (\deferred@thm@head, amsclass.dtx), unless it is already on
+% the list (\if@gotexshared). The head lays \@beginparpenalty before that space,
+% in a list item too: only \if@nobreak withholds it.
 \def\gotex@amsthm@open{\if@noskipsec \leavevmode \fi
   \gotex@seelabel
+  \ifhmode\unskip\unskip\gotex@whenbare\gotex@takebare\gotex@whenstarted\gotex@startedline\fi
   \if@gotexlabel\@noparlisttrue\else\@noparlistfalse\fi
-  \ifhmode\unskip\unskip\par\fi
+  \ifhmode\par\fi
+  \if@inlabel \gotex@pendingline \fi
   \@outerparskip\parskip
   \if@nobreak\gotex@nbitem\else
-    \if@noparlist\else\addpenalty\@beginparpenalty\fi
+    \addpenalty\@beginparpenalty
     \addvspace\@topsepadd\addvspace{-\parskip}\fi}
+% A bare trivlist item is a pending label: its line, unless it is already on the
+% list, is LaTeX's \indent\par, which the penalty keeps from being dropped.
+\def\gotex@takebare{\@gotexlabeltrue\if@gotexshared\else\penalty\z@\fi}
+% A trivlist item whose paragraph the text started has its line, empty or not.
+\def\gotex@startedline{\penalty\z@}
+% The line of a \list item still pending: none when it is already on the list and
+% the label to come is empty.
+\def\gotex@pendingline{\if@gotexshared
+    \ifdim\wd\@labels=\z@ \global\@inlabelfalse\everypar{}\else\indent\par\fi
+  \else\indent\par\fi}
+% amsthm.sty defines \@endtheorem, over a class's own.
 \def\gotex@amsthmstubs{%
+  \let\@endtheorem\gotex@endtheorem
   \def\gotex@thmopen{\@topsepadd\topsep\gotex@amsthm@open}%
   \def\gotex@thmopenremark{\@topsepadd\topsep\divide\@topsepadd\tw@\gotex@amsthm@open}%
-  \def\@endtheorem{\par\endgroup
-    \if@noparlist\else\addpenalty\@endparpenalty\fi\addvspace\@topsepadd}}
+  \def\gotex@thmclose##1{\if@noparlist\else\addpenalty{##1}\addvspace\@topsepadd\fi}}
 % latex.ltx's \@endtheorem is \endtrivlist, whose \@endparenv lays
 % \@endparpenalty and leaves the next line flush; amsthm.sty's adds \@endpefalse,
 % so the stubs above take \@endpetrue away.
-\def\@endtheorem{\par\endgroup
-  \if@noparlist\else\addpenalty\@endparpenalty\fi\addvspace\@topsepadd\@endpetrue}
+% \@endparpenalty is read BEFORE \endgroup: LaTeX's \endtrivlist opens no group of
+% its own, so a \samepage inside the theorem still holds at its end.
+\def\gotex@endtheorem{\gotex@flushhead\par
+  \edef\gotex@next{\endgroup\noexpand\gotex@thmclose{\the\@endparpenalty}}\gotex@next}
+\let\@endtheorem\gotex@endtheorem
+\def\gotex@thmclose#1{\if@noparlist\else\addpenalty{#1}\fi\addvspace\@topsepadd\@endpetrue}
 % proof: an italic "Proof." head (overridable via \begin{proof}[Proof of …]), a
 % roman body, and a QED box flushed to the right margin at \end{proof}.
 \def\qedsymbol{\rule{6pt}{6pt}}
@@ -1509,8 +1562,8 @@ const MiniLaTeXKernel = `
 % the reference prints "Thm. 2", and \Cref of an actual definition printed
 % "Theorem 1" for "Definition 1" — both labels had taken the same type.
 \def\gotex@thmtype{theorem}
-\def\@begintheorem#1#2{\edef\@currentreftype{\gotex@thmtype}\def\@currentlabelname{}\noindent{\bf #1\ #2}\@ifnextbracket{\@opargbegintheorem}{\@stdbegintheorem}}
-\def\@beginthmnonum#1{\edef\@currentreftype{\gotex@thmtype}\def\@currentlabelname{}\noindent{\bf #1}\@ifnextbracket{\@opargbegintheorem}{\@stdbegintheorem}}
+\def\@begintheorem#1#2{\edef\@currentreftype{\gotex@thmtype}\def\@currentlabelname{}\def\gotex@head{{\bf #1\ #2}}\@ifnextbracket{\@opargbegintheorem}{\@stdbegintheorem}}
+\def\@beginthmnonum#1{\edef\@currentreftype{\gotex@thmtype}\def\@currentlabelname{}\def\gotex@head{{\bf #1}}\@ifnextbracket{\@opargbegintheorem}{\@stdbegintheorem}}
 % ── siunitx unit-name macros ────────────────────────────────────────────────
 % Standalone expansions for the unit/prefix/power macros. \si, \unit, \SI, \qty
 % and \ang read their arguments raw (no expansion) and resolve names in Go, so

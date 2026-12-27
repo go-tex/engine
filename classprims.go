@@ -36,6 +36,23 @@ func (e *Engine) loadClassPrims() {
 	// \leavevmode: switch to horizontal mode (start a paragraph) if in vertical mode,
 	// so a following \hbox/\rule/box attaches to a line.
 	e.prim("leavevmode", func(e *Engine) { e.leaveVMode() })
+	e.prim("gotex@markitem", func(e *Engine) {
+		e.itemMark, e.itemMarked = contentLen(e.parList), true
+	})
+	// The item's own \  is not the text starting a paragraph.
+	e.prim("gotex@itemset", func(e *Engine) { e.itemStarted = false })
+	// \gotex@whenbare<cs> runs <cs> after a trivlist item that nothing has
+	// followed, \gotex@whenstarted<cs> after one that only an explicit paragraph
+	// start has (\noindent, \leavevmode, a space or glue): see emptyItem.
+	when := func(name string, started bool) {
+		e.prim(name, func(e *Engine) {
+			if t, ok := e.getNext(); ok && e.emptyItem() && e.itemStarted == started {
+				e.push([]tok{t})
+			}
+		})
+	}
+	when("gotex@whenbare", false)
+	when("gotex@whenstarted", true)
 	// \everypar{toks} / \everypar=<toks|\toksreg>: the paragraph-start token list,
 	// fired by beginParagraph. The value may be a braced group or another toks
 	// register (amsart uses \everypar\dth@everypar), so read it like any toks
@@ -480,8 +497,10 @@ const LaTeX2eClassLead = `
 %
 % \gotex@setminipage is \@setminipage (latex.ltx:13026-13029).
 \def\gotex@parboxreset{\parindent\z@\parskip\z@skip\leftskip\z@skip
-  \rightskip\z@skip\parfillskip 0pt plus 1fil\relax\everypar{}\linewidth\hsize}
-\def\gotex@setminipage{\@minipagetrue\everypar{\@minipagefalse\everypar{}}}
+  \rightskip\z@skip\parfillskip 0pt plus 1fil\relax\everypar{}\linewidth\hsize
+  \let\if@gotexholdlabel\iftrue}
+\def\gotex@setminipage{\@minipagetrue\everypar{\@minipagefalse\everypar{}}
+  \let\if@gotexholdlabel\iftrue}
 % wrapfig.sty:40-84, as macros: \wrapfigure is an ordinary begin macro and
 % \endwrapfigure its end, so \begin{wrapfigure} and a \newenvironment holding
 % \wrapfigure … \endwrapfigure behave alike. The material is set ONCE, in the box
@@ -628,6 +647,7 @@ const LaTeX2eClassLead = `
 \def\gotex@listitem[#1]{%
   \if@noskipsec \leavevmode \fi % \@item opens so (ltlists.dtx:940): a pending run-in heading is set first
   \if@noparitem\else\if@inlabel \indent\par \fi\fi% a pending label with no text yet: give it its line
+  \if@listfirst\else\global\@gotexsharedfalse\fi% a later item has its own line to come
   \ifhmode \unskip\unskip\par \fi
   % The space, as \@item spaces it (ltlists.dtx:950-961) now that \list sets
   % \parskip\parsep: the paragraph's own \parskip brings the \parsep, so the first
@@ -636,10 +656,12 @@ const LaTeX2eClassLead = `
   % merged by maximum.
   \@iteminterspace
   \global\@inlabeltrue
+  \@gotexholdlabeltrue
   \everypar{%
     \@minipagefalse % ltlists.dtx:964-965
     \if@inlabel
       \global\@inlabelfalse
+      \@gotexholdlabelfalse
       {\setbox\z@\lastbox \ifvoid\z@ \kern-\itemindent \fi}%
       \box\@labels
       \penalty\z@
@@ -708,7 +730,8 @@ const LaTeX2eClassLead = `
 % \@endpetrue is \@endparenv's last word (ltlists.dtx), after the space: it is
 % what makes \end run \@doendpe, so the next line is flush unless a blank line
 % intervenes. \gotex@endparenv is the one copy every list end calls.
-\def\gotex@endparenv{\if@noparlist\else\addpenalty\@endparpenalty\addvspace\@topsepadd\@endpetrue\fi}
+\def\gotex@endparenv{\gotex@endparenvwith\@endparpenalty}
+\def\gotex@endparenvwith#1{\if@noparlist\else\addpenalty{#1}\addvspace\@topsepadd\@endpetrue\fi}
 % ⛔ \par BEFORE \endgroup (ltlists.dtx's \endtrivlist ends the last paragraph while
 % still inside the list). Everything \list sets is scoped to the group \@trivlist
 % opened here, and with \endgroup first the shape was gone before the last paragraph
@@ -716,8 +739,23 @@ const LaTeX2eClassLead = `
 % measure while the same quote with one was indented (#646).
 % ⛔ \@topsepadd is carried out of that group: LaTeX's \@trivlist opens none, so what
 % the list's body assigns (amsthm.sty's \@thm: \@topsepadd\thm@postskip, after
-% \trivlist) is what \@endparenv reads.
-\def\endtrivlist{\par\edef\gotex@next{\endgroup\@topsepadd=\the\@topsepadd\relax}\gotex@next\gotex@endparenv}
+% \trivlist) is what \@endparenv reads. \@endparpenalty is read inside the group
+% and handed over: \samepage inside the list sets it locally.
+\def\endtrivlist{\gotex@flushhead\par\edef\gotex@next{\endgroup\@topsepadd=\the\@topsepadd\relax
+  \noexpand\gotex@endparenvwith{\the\@endparpenalty}}\gotex@next}
+% A theorem head no paragraph has taken gets its line (\endtrivlist,
+% l.11501-11504). Only a head: an empty \item is left as it was.
+\def\gotex@flushhead{\if@gotexhead\if@inlabel\leavevmode\global\@inlabelfalse\fi
+  \@gotexheadfalse\fi}
+% Macros, so that skipped conditional text does not count an \iffalse.
+\def\@gotexheadtrue{\global\let\if@gotexhead\iftrue}
+\def\@gotexheadfalse{\global\let\if@gotexhead\iffalse}
+\@gotexheadfalse
+% Whether a pending label is not to be set before a display here: it is a list's
+% \item (\gotex@listitem), or it waits outside the box being set.
+\def\@gotexholdlabeltrue{\global\let\if@gotexholdlabel\iftrue}
+\def\@gotexholdlabelfalse{\global\let\if@gotexholdlabel\iffalse}
+\@gotexholdlabelfalse
 \def\@itemlabel{\textbullet}
 \def\item{\@ifnextchar[{\@gotexitem}{\@gotexitem[\@itemlabel]}}
 % \@iteminterspace puts \itemsep between items and nothing before the first (the
@@ -728,7 +766,9 @@ const LaTeX2eClassLead = `
 % The minipage switch is cleared by the ITEM, not by \@trivlist: ltlists.dtx's
 % \@trivlist (596-627) does not touch it, \@item's \everypar does (964-965). So an
 % \addvspace between the list's opening and its first \item is still suppressed.
-\def\@gotexitem[#1]{\par\@iteminterspace\noindent\@minipagefalse#1\ }
+% \gotex@markitem notes where the label starts, so a list or a theorem can tell
+% that nothing has followed an empty one, without a node in the list.
+\def\@gotexitem[#1]{\par\if@listfirst\else\global\@gotexsharedfalse\fi\@iteminterspace\noindent\@minipagefalse\gotex@markitem#1\ \gotex@itemset}
 `
 
 // leaveVMode is \leavevmode: in vertical mode it starts a paragraph, so the box
@@ -752,6 +792,7 @@ const LaTeX2eClassLead = `
 // x=148.71 and we put it at 133.77, the 15pt of \parindent exactly. A document that
 // wants the box flush says \noindent, and that path was never the broken one.
 func (e *Engine) leaveVMode() {
+	e.itemStarted = true
 	if !e.inPar {
 		e.beginParagraph(true)
 	}

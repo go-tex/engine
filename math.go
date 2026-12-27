@@ -1485,7 +1485,9 @@ func (e *Engine) substituteMathBody(body []tok, args []string) string {
 func (e *Engine) flattenMathBody(body string) string {
 	ts := tokenizeTeX(body)
 	for i, t := range ts {
-		if t.cs_ && (t.cs == "begin" || t.cs == "end" || e.isCharStandIn(t.cs) ||
+		// \par too: after a list it is LaTeX's \def\par{\@par}, whose \let an
+		// expansion does not run, so it expands to itself for ever.
+		if t.cs_ && (t.cs == "begin" || t.cs == "end" || t.cs == "par" || e.isCharStandIn(t.cs) ||
 			mathFontSwitch[t.cs] || mathAlphabet[t.cs] || mathSpace[t.cs]) {
 			ts[i].noexp = true
 		}
@@ -1686,6 +1688,9 @@ func (e *Engine) doMath() {
 func (e *Engine) doDelimitedMath(closeName string, display bool) {
 	open := e.srcMark()
 	src := e.collectMathUntilCS(closeName)
+	if display {
+		e.openBracketDisplayLine()
+	}
 	e.placeMath(e.stampSrcRange(e.mathOrDiagram(src, display), open), display)
 }
 

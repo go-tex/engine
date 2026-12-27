@@ -19,9 +19,63 @@ var ignoreDepth = ptToSP(-1000)
 // calls line_break(display_widow_penalty), so its last line before the display is
 // charged \displaywidowpenalty, not \widowpenalty (§890 final_widow_penalty).
 func (e *Engine) endParagraphAtDisplay() {
+	// TeX's $$ met in vertical mode starts a paragraph first, so \everypar sets the
+	// label that waits for one (\if@inlabel) before the display, not after it.
+	if !e.inPar && e.labelPending() {
+		e.beginParagraph(true)
+	}
 	e.atDisplay = true
 	defer func() { e.atDisplay = false }()
 	e.endParagraph()
+}
+
+// labelPending says that a label waits for \everypar to set it (\if@inlabel):
+// latex.go's \gotex@deferhead, or a class's own \deferred@thm@head (amsart.cls).
+// Left pending past a display, it reaches the next theorem, which then drops the
+// skips around it.
+//
+// \if@gotexholdlabel leaves it waiting: for a list's own \item label, as setting
+// it first, as LaTeX does, costs the next item its indentation here; and inside a
+// minipage, parbox or float, whose \everypar does not set a label from outside.
+func (e *Engine) labelPending() bool {
+	m := e.eq["if@inlabel"]
+	if m == nil || m.kind != mPrim || m.name != "iftrue" {
+		return false
+	}
+	hold := e.eq["if@gotexholdlabel"]
+	return hold == nil || hold.name != "iftrue"
+}
+
+// emptyItem says that nothing but glue has followed the point where a trivlist's
+// \item noted the start of its label (\gotex@markitem): an empty label with no
+// text yet. Until something starts the paragraph (itemStarted), LaTeX holds
+// that as \if@inlabel; after, its line exists.
+func (e *Engine) emptyItem() bool {
+	return e.inPar && e.itemMarked && contentLen(e.parList) == e.itemMark
+}
+
+// contentLen is the length of the list without its trailing glue.
+func contentLen(list []node) int {
+	n := len(list)
+	for n > 0 {
+		if _, ok := list[n-1].(glueNode); !ok {
+			break
+		}
+		n--
+	}
+	return n
+}
+
+// openBracketDisplayLine is what latex.ltx's \[ does in vertical mode, before its
+// $$: \nointerlineskip\makebox[.6\linewidth]{}. Done where a label waits, so the
+// label gets that line and the display takes the long skips after it.
+func (e *Engine) openBracketDisplayLine() {
+	if e.inPar || !e.labelPending() {
+		return
+	}
+	e.prevDepth = ignoreDepth
+	e.beginParagraph(true)
+	e.parList = append(e.parList, &boxNode{kind: hbox, width: e.lineWidthValue() * 3 / 5})
 }
 
 // endParagraph finishes the current paragraph: it appends \parfillskip and a
