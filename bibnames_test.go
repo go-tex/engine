@@ -198,6 +198,28 @@ func TestPlainSortIgnoresBraces(t *testing.T) {
 	}
 }
 
+// One author, several years. The expected order is plain.bst's sort key
+// (FUNCTION {presort}): names, four spaces, year, four spaces, title. The file
+// lists the entries, and their keys and titles sort, against the years. The two
+// 2010 entries have titles in key order, so that plain.bst's title tie-break
+// and the key tie-break here give the same list.
+func TestPlainSortOrdersYearBeforeKey(t *testing.T) {
+	t.Chdir(t.TempDir())
+	base := "refs"
+	bib := "@misc{b, author = {Smith, John}, title = {Banana}, year = {2010}}\n" +
+		"@misc{a, author = {Smith, John}, title = {Apple}, year = {2010}}\n" +
+		"@misc{m, author = {Smith, John}, title = {Mango}, year = {2001}}\n" +
+		"@misc{z, author = {Smith, John}, title = {Zebra}, year = {1990}}\n"
+	if err := os.WriteFile(base+".bib", []byte(bib), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	e := runTwoPass(t, `\noindent \nocite{*}\cite{z} \cite{m} \cite{a} \cite{b}\bibliographystyle{plain}\bibliography{`+base+`}`)
+	got := [4]string{e.labels["z"], e.labels["m"], e.labels["a"], e.labels["b"]}
+	if want := [4]string{"1", "2", "3", "4"}; got != want {
+		t.Errorf("printed numbers of z, m, a, b = %q, want %q", got, want)
+	}
+}
+
 // An unbalanced group from a split name closed the list and restarted its
 // numbering.
 func TestBracedAuthorKeepsBalance(t *testing.T) {
