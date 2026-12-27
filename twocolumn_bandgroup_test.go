@@ -71,4 +71,16 @@ func TestTwocolumnBandIsAGroup(t *testing.T) {
 	if math.Abs(x-want) > 0.02 {
 		t.Errorf("the band's paragraph starts at x %.2f, want %.2f: no \\parindent in the band", x, want)
 	}
+
+	// \parskip is zero in the band too, whatever the document's is.
+	step := func(before string) float64 {
+		t.Helper()
+		svg := at2(before + `\twocolumn[BAND\par TWO\par]`)
+		_, first := place(svg, "BAND")
+		_, second := place(svg, "TWO")
+		return second - first
+	}
+	if got, want := step(`\setlength\parskip{30pt}`), step(""); math.Abs(got-want) > 0.02 {
+		t.Errorf("the band's paragraphs are %.2f apart under \\parskip 30pt, want %.2f: no \\parskip in the band", got, want)
+	}
 }
