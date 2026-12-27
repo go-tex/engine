@@ -79,6 +79,9 @@ func TestVspaceWhereTeXIsInVerticalMode(t *testing.T) {
 		{`\begin{center}AAA\\ %sBBB\end{center}CCC`, "BBB", "AAA"},
 		{`{\centering AAA\\%sBBB\par}CCC`, "BBB", "AAA"},
 		{`{\raggedright AAA\\ %sBBB\par}CCC`, "BBB", "AAA"},
+		// In justified text \\ only breaks the line: the paragraph goes on, and
+		// the space is under the line BBB is set on.
+		{`AAA\\ %sBBB\par CCC`, "CCC", "BBB"},
 	} {
 		doc := func(v string) string {
 			return "\\documentclass{article}\\begin{document}ZZZ\\par " + fmt.Sprintf(c.src, v) + "\\end{document}"
