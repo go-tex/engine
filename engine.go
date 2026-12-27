@@ -12,9 +12,12 @@
 package engine
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"io"
 	"maps"
+	"math"
 	"os"
 	"slices"
 	"sort"
@@ -612,6 +615,18 @@ type Engine struct {
 	noProgPeak      int    // the longest such run this compile, for Diagnostics
 	tripCeiling     string // which ceiling stopped the compile: "" until one does
 	tightLimit      int    // no-progress ceiling (New sets tightLoopSteps; tests may adjust)
+	// The token-churn guard (see churnCheckpoint). The step counters above tally
+	// EXPANSIONS, and a loop can do unbounded work between two of them: one turn of
+	// \def\a{\csname <2000 letters>\endcsname\a}\a reads 2000 tokens for 2 steps,
+	// so the no-progress ceiling takes a thousand times longer to fire than it was
+	// sized for. These count TOKENS instead, at the one place every token read from
+	// a pending list passes through (getNextRaw). int64 so a long render on a 32-bit
+	// target cannot wrap them.
+	popped    int64           // tokens taken from the pending lists this Run
+	churnBase int64           // popped when the mouth last read a token from its character buffer
+	churnPeak int64           // the longest run of list tokens with no buffer token between, for Diagnostics
+	nextCheck int64           // popped value at which getNextRaw next calls churnCheckpoint
+	ctx       context.Context // Options.Context; nil = no deadline
 }
 
 const (
@@ -933,7 +948,8 @@ func (e *Engine) Run(src string) (string, error) {
 	e.noProgSteps = 0 // (e.bpos is monotonic within a Run, so this is a clean baseline)
 	e.levels = nil    // fresh document: no file is open
 	e.afterGroup = nil
-	e.pendingScanned = 0 // the budget is per run, not per engine
+	e.pendingScanned = 0                         // the budget is per run, not per engine
+	e.popped, e.churnBase, e.nextCheck = 0, 0, 0 // nextCheck 0: the first list token checks the context
 	e.buildLineStarts()
 	e.mainLoop()
 	return e.out.String(), e.err
@@ -977,12 +993,24 @@ func (e *Engine) getNextRaw() (tok, bool) {
 			} else { //                              len(e.lists) reflects real nesting
 				e.lists[len(e.lists)-1] = rest
 			}
+			// One add and one compare on the hot path: churnCheckpoint folds both
+			// the churn ceiling and the context poll into the next value to watch.
+			e.popped++
+			if e.popped >= e.nextCheck && e.churnCheckpoint() {
+				return tok{}, false
+			}
 			return t, true
 		}
 		if e.noBase {
 			return tok{}, false
 		}
 		if t, ok := e.scan(); ok {
+			// A token from the character buffer is forward progress: the buffer is
+			// finite, so a loop cannot keep reading it. Close the churn run here.
+			if c := e.popped - e.churnBase; c > e.churnPeak {
+				e.churnPeak = c
+			}
+			e.churnBase = e.popped
 			return t, true
 		}
 		if !e.popInputLevel() {
@@ -2783,6 +2811,13 @@ type Diagnostics struct {
 	// document crosses it.
 	ExpansionSteps int
 	NoProgressPeak int
+	// ChurnPeak is the longest run of tokens read back from pending token lists
+	// (macro bodies, tokens put back) with no token read from a source buffer
+	// between them. It is the margin to the third ceiling, which counts tokens
+	// where the two above count expansions: a loop whose every turn reads a long
+	// replacement text — a \csname of two thousand letters — takes few steps and
+	// would otherwise run a thousand times longer than the step ceilings allow.
+	ChurnPeak int64
 	// KerningIsAFloor says a face was used whose kerning this engine CANNOT FULLY
 	// READ, so every kern figure in this compile is a floor and not a measurement.
 	//
@@ -2941,6 +2976,7 @@ func (e *Engine) Diagnostics() Diagnostics {
 
 		ExpansionSteps:  e.steps,
 		NoProgressPeak:  max(e.noProgPeak, e.noProgSteps),
+		ChurnPeak:       max(e.churnPeak, e.popped-e.churnBase),
 		KerningIsAFloor: e.kerningIsAFloor,
 
 		RegistersExhausted:  regExhausted,
@@ -2991,6 +3027,74 @@ func (e *Engine) stepOverrun() bool {
 		return true
 	}
 	return false
+}
+
+// churnPerStep sizes the token-churn ceiling from the no-progress one: a run of
+// tokens read from pending lists with no token read from a character buffer
+// trips at tightLimit × churnPerStep. Deriving it keeps the two ceilings in
+// step, so a caller that raises NoProgressLimit (NoProgressLimitHeavy) raises
+// this one by the same factor, and a test that lowers tightLimit lowers it.
+//
+// The count is of WORK, not of distinct tokens: a token put back with e.back and
+// read again is counted again, and so is every token of a list a scanner backs
+// out. The factor below was set from peaks measured with that same counting.
+const churnPerStep = 50
+
+// contextPollTokens is how many list tokens pass between two polls of
+// Options.Context. ctx.Err() is a mutex and a load, far too dear per token; one
+// poll per 4096 keeps a cancelled compile's latency in microseconds.
+const contextPollTokens = 4096
+
+// churnCheckpoint is called when e.popped reaches e.nextCheck. It trips the
+// churn ceiling, or stops the compile when Options.Context is done, and
+// otherwise sets the next value of e.popped to call it at. Returning true means
+// the input has been discarded and getNextRaw must report the end.
+//
+// The value is a single number so the hot path stays one compare. It may come
+// round EARLY — a buffer token moves churnBase forward without moving
+// nextCheck — and then it only recomputes; it can never come round late,
+// because nothing moves churnBase backward.
+func (e *Engine) churnCheckpoint() bool {
+	limit := int64(math.MaxInt64)
+	if t := int64(e.tightLimit); t > 0 && t <= math.MaxInt64/churnPerStep {
+		limit = t * churnPerStep
+	}
+	if e.popped-e.churnBase > limit {
+		e.tripCeiling = "token churn"
+		e.tripRunaway()
+		return true
+	}
+	next := int64(math.MaxInt64)
+	if e.churnBase <= math.MaxInt64-limit-1 {
+		next = e.churnBase + limit + 1
+	}
+	if e.ctx != nil {
+		if err := e.ctx.Err(); err != nil {
+			e.stopForContext(err)
+			return true
+		}
+		next = min(next, e.popped+contextPollTokens)
+	}
+	e.nextCheck = next
+	return false
+}
+
+// stopForContext ends the compile because Options.Context is done.
+//
+// ⛔ IT STOPS EVEN IN LENIENT MODE, like tripCapacity and unlike tripRunaway:
+// the caller who set a deadline asked for the compile to END, and a lenient
+// render that carried on would be the one thing the deadline exists to prevent.
+// The error wraps the context's own, so errors.Is(err, context.DeadlineExceeded)
+// holds; an error already recorded is kept beside it rather than lost.
+func (e *Engine) stopForContext(cause error) {
+	e.lists = nil
+	e.noBase = true
+	err := fmt.Errorf("texengine: compile stopped at line %d: %w", e.curSrcLine, cause)
+	if e.err == nil {
+		e.err = err
+	} else {
+		e.err = errors.Join(e.err, err)
+	}
 }
 
 // printTrace prints a trace with runs collapsed: a loop repeats one macro
@@ -3064,11 +3168,12 @@ func (e *Engine) tripRunaway() {
 // which is also what a loop looks like. The engine cannot tell them apart, so it
 // says what it saw and names the knob that does tell them apart.
 func (e *Engine) runawayReason() string {
-	return fmt.Sprintf("runaway expansion: stopped after %d expansion steps, %d of them since the input last advanced "+
+	return fmt.Sprintf("runaway expansion: stopped after %d expansion steps, %d of them since the input last advanced, "+
+		"and %d tokens replayed since a source token was last read "+
 		"(ceiling reached: %s). Either a non-terminating expansion, or a document that needs more than the budget it was "+
 		"given — one large tikzDevice picture does this. Raising Options.StepLimit and Options.NoProgressLimit "+
 		"(StepLimitHeavy, NoProgressLimitHeavy) tells the two apart: a loop stops at the same place however high they go",
-		e.steps, e.noProgSteps, e.tripCeiling)
+		e.steps, e.noProgSteps, e.popped-e.churnBase, e.tripCeiling)
 }
 
 // tripCapacity ends the run because one paragraph grew past maxParNodes.
