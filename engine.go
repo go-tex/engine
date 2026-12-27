@@ -207,6 +207,7 @@ type Engine struct {
 	twoColApplied bool           // guard: the column measure has been applied to e.hsize once
 	oneColHsize   int            // full-width (one-column) measure, saved when two-column halves e.hsize (sp)
 	colRegions    []colRegion    // ordered \onecolumn/\twocolumn regions over the main vertical list (twocolumn.go)
+	mvlCleared    int            // length of e.mvl sent to a page by the \clearpage of a column switch; \unskip cannot reach it
 	// landscape* belong to the lscape/pdflscape environment (landscape.go).
 	landscapeSpans []landscapeSpan // main-list ranges typeset inside \begin{landscape}
 	landscapeDepth int             // open \begin{landscape}, nested ones included
