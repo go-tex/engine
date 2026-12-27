@@ -47,9 +47,8 @@ package engine
 //     exactly like \input. Passing .bib content inline is out of scope.
 
 import (
-	"cmp"
 	"fmt"
-	"slices"
+	"sort"
 	"strings"
 	"unicode"
 )
@@ -908,10 +907,15 @@ func sortEntriesPlain(entries []bibEntry) {
 	for i, e := range entries {
 		byName[i] = keyed{braces.Replace(strings.ToLower(surname(e.field("author")))), e}
 	}
-	slices.SortStableFunc(byName, func(a, b keyed) int {
-		return cmp.Or(cmp.Compare(a.name, b.name),
-			cmp.Compare(a.field("year"), b.field("year")),
-			cmp.Compare(a.key, b.key))
+	sort.SliceStable(byName, func(i, j int) bool {
+		si, sj := byName[i].name, byName[j].name
+		if si != sj {
+			return si < sj
+		}
+		if yi, yj := byName[i].field("year"), byName[j].field("year"); yi != yj {
+			return yi < yj
+		}
+		return byName[i].key < byName[j].key
 	})
 	for i := range byName {
 		entries[i] = byName[i].bibEntry
