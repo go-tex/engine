@@ -4,6 +4,8 @@
 package engine
 
 import (
+	"maps"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -145,8 +147,8 @@ func (e *Engine) jobFile(ext string) string {
 // file when the job ends (tex.web:24983, "for k:=0 to 15 do if write_open[k] then
 // a_close(write_file[k])"), and beamer never closes \tf@nav itself.
 func (e *Engine) fileAtEnd(name string) (string, bool) {
-	for n, open := range e.outName {
-		if open == name {
+	for _, n := range slices.Sorted(maps.Keys(e.outName)) {
+		if e.outName[n] == name {
 			return e.outStream[n].String(), true
 		}
 	}

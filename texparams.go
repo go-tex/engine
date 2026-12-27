@@ -3,6 +3,11 @@
 
 package engine
 
+import (
+	"maps"
+	"slices"
+)
+
 // This file gives the engine TeX's named parameters — \tracinglostchars,
 // \hbadness, \spaceskip, \maxdepth and the rest of that long list. They are not
 // features anyone asks for by name, but a real package sets them constantly
@@ -88,7 +93,10 @@ func (e *Engine) loadTeXParams() {
 	// -1, not 0: register 0 belongs to somebody, and a zero default would make
 	// every assignment to it look like a dropped hanging indent.
 	e.hangIndentReg = -1
-	for name, def := range texIntParams {
+	// In name order: a source can reach these registers by number (\count11), so
+	// which parameter is which must not change from one run to the next.
+	for _, name := range slices.Sorted(maps.Keys(texIntParams)) {
+		def := texIntParams[name]
 		if e.eq[name] != nil || e.allocCnt >= registerPoolSize {
 			continue
 		}
