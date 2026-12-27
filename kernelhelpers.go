@@ -554,7 +554,8 @@ const LaTeX2eKernelHelpers = `
   % reads it — it is carried across by carryCrossRefs, beside the label tables.
   \immediate\closeout\@auxout
   \gotex@rereadaux
-  \par\gotex@shipbands\gotex@begindvi\label{LastPage}\vfill\penalty-10000 }
+  \par\gotex@shipbands\gotex@begindvi\label{LastPage}\vfill\penalty-10000
+  \gotex@undefrefs}
 % ── the .aux read a second time, at the end ─────────────────────────────────
 % latex.ltx:10879-10886 closes the .aux and reads it straight back, in a group,
 % with \@newl@bel bound to \@testdef (which only notes that a label changed). That
