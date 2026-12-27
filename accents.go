@@ -49,7 +49,10 @@ func (e *Engine) doAccent(accent string) {
 		// swallowed — the eptcs \publicationstatus "C\^{a}mpeanu" truncation.
 		group := e.readGroupToks()
 		if len(group) == 0 {
-			return // \^{}: an empty argument accents nothing.
+			// \^{}: an empty argument accents nothing, but \accent still
+			// starts the paragraph.
+			e.leaveVMode()
+			return
 		}
 		t = group[0]
 		if len(group) > 1 {

@@ -2443,6 +2443,9 @@ func lastChar(list []node) (rune, bool) {
 func (e *Engine) beginParagraph(indent bool) {
 	e.inPar = true
 	e.itemTextAt = 0
+	// new_graf (tex.web §1091) starts a paragraph with space_factor 1000: the
+	// period that ended the last one does not widen a space after a box here.
+	e.spaceFactor = 1000
 	// \@afterheading with \@afterindentfalse (a heading whose beforeskip was negative,
 	// which is every \section of the standard classes): the paragraph that follows is
 	// not indented, once. See \gotexnoindentnext in classprims.go.

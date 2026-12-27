@@ -728,7 +728,24 @@ const LaTeX2eClassLead = `
 % The minipage switch is cleared by the ITEM, not by \@trivlist: ltlists.dtx's
 % \@trivlist (596-627) does not touch it, \@item's \everypar does (964-965). So an
 % \addvspace between the list's opening and its first \item is still suppressed.
-\def\@gotexitem[#1]{\par\@iteminterspace\noindent\@minipagefalse#1\ \gotex@vitem}
+% ⛔ AN EMPTY LABEL LEAVES VERTICAL MODE ALONE. \begin{center} is
+% \trivlist\item\relax, and LaTeX's \@item starts no paragraph: the spaces that
+% follow are dropped, and the first text starts the line. \noindent and "\ " here
+% set one to two interword spaces in front of it, which moved a centred line and
+% wrapped two images that fill one. \everypar takes the indentation off the one
+% paragraph, as \@item's does with \lastbox (ltlists.dtx:940-1017). The global
+% flag is for a paragraph opened inside a group, where \everypar{} is local.
+% Inside \list, \@gotexitem is \gotex@listitem, so no label is ever pending here.
+\newif\ifgotex@emptyitem
+\def\@gotexitem[#1]{\par\@iteminterspace\@minipagefalse
+  \expandafter\def\expandafter\gotex@itemtmp\expandafter{#1}%
+  \ifx\gotex@itemtmp\@empty\expandafter\@firstoftwo\else\expandafter\@secondoftwo\fi
+  {\gotex@openemptyitem}{\noindent#1\ \gotex@vitem}}
+\def\gotex@openemptyitem{\global\gotex@emptyitemtrue
+  \everypar{\ifgotex@emptyitem\global\gotex@emptyitemfalse{\setbox\z@\lastbox}\fi
+    \if@nobreak \@nobreakfalse \clubpenalty\@M
+    \else \clubpenalty\@clubpenalty \everypar{}\fi}%
+  \ignorespaces}
 `
 
 // leaveVMode is \leavevmode: in vertical mode it starts a paragraph, so the box

@@ -33,7 +33,7 @@ package engine
 // the end of loadStomach so the commands share the box-building machinery.
 func (e *Engine) loadBoxCmds() {
 	e.prim("makebox", func(e *Engine) { e.leaveVMode(); e.place(e.doMakebox()) })
-	e.prim("raisebox", func(e *Engine) { e.place(e.doRaisebox()) })
+	e.prim("raisebox", func(e *Engine) { e.leaveVMode(); e.place(e.doRaisebox()) })
 	e.prim("newsavebox", func(e *Engine) { e.doNewsavebox() })
 	e.prim("sbox", func(e *Engine) { e.doSbox() })
 	e.prim("savebox", func(e *Engine) { e.doSavebox() })

@@ -2025,14 +2025,16 @@ func (e *Engine) loadMore() {
 	e.prim("gotex@tightframe", func(e *Engine) { e.place(e.doTightFrame()) })
 	e.prim("framebox", func(e *Engine) { e.leaveVMode(); e.place(e.doFramebox()) })
 	// Text decorations: a rule under (\underline), through (\sout) or over the text.
-	e.prim("underline", func(e *Engine) { e.place(e.makeDeco('u')) })
-	e.prim("sout", func(e *Engine) { e.place(e.makeDeco('s')) })
-	e.prim("textoverline", func(e *Engine) { e.place(e.makeDeco('o')) })
+	// Like \rule above, these and the box commands below are \leavevmode in LaTeX
+	// (\underline is math): in vertical mode they start the paragraph.
+	e.prim("underline", func(e *Engine) { e.leaveVMode(); e.place(e.makeDeco('u')) })
+	e.prim("sout", func(e *Engine) { e.leaveVMode(); e.place(e.makeDeco('s')) })
+	e.prim("textoverline", func(e *Engine) { e.leaveVMode(); e.place(e.makeDeco('o')) })
 	// Phantom and smash boxes: reserve or suppress a box's dimensions.
-	e.prim("phantom", func(e *Engine) { e.place(e.makePhantom(phantomFull)) })
-	e.prim("hphantom", func(e *Engine) { e.place(e.makePhantom(phantomH)) })
-	e.prim("vphantom", func(e *Engine) { e.place(e.makePhantom(phantomV)) })
-	e.prim("smash", func(e *Engine) { e.place(e.makeSmash()) })
+	e.prim("phantom", func(e *Engine) { e.leaveVMode(); e.place(e.makePhantom(phantomFull)) })
+	e.prim("hphantom", func(e *Engine) { e.leaveVMode(); e.place(e.makePhantom(phantomH)) })
+	e.prim("vphantom", func(e *Engine) { e.leaveVMode(); e.place(e.makePhantom(phantomV)) })
+	e.prim("smash", func(e *Engine) { e.leaveVMode(); e.place(e.makeSmash()) })
 	// Page style and numbering (see pagenum.go): a centred foot number per page.
 	// \mark contributes a node; \topmark/\firstmark/\botmark are NOT registered
 	// here, because they are not commands that do something — they are values the
@@ -2085,10 +2087,10 @@ func (e *Engine) loadMore() {
 	e.prim("gotex@setmeasure", func(e *Engine) { e.setMeasureFromTextWidth() }) // latex.ltx:6682
 	// graphicx box transformations: scale, mirror, resize and rotate the content,
 	// which the SVG/PDF drivers realise with native affine transforms.
-	e.prim("scalebox", func(e *Engine) { e.place(e.doScalebox()) })
-	e.prim("reflectbox", func(e *Engine) { e.place(e.doReflectbox()) })
-	e.prim("resizebox", func(e *Engine) { e.place(e.doResizebox()) })
-	e.prim("rotatebox", func(e *Engine) { e.place(e.doRotatebox()) })
+	e.prim("scalebox", func(e *Engine) { e.leaveVMode(); e.place(e.doScalebox()) })
+	e.prim("reflectbox", func(e *Engine) { e.leaveVMode(); e.place(e.doReflectbox()) })
+	e.prim("resizebox", func(e *Engine) { e.leaveVMode(); e.place(e.doResizebox()) })
+	e.prim("rotatebox", func(e *Engine) { e.leaveVMode(); e.place(e.doRotatebox()) })
 	e.prim("color", func(e *Engine) { e.doColor() })
 	e.prim("textcolor", func(e *Engine) { e.doTextcolor() })
 	e.prim("definecolor", func(e *Engine) { e.doDefineColor() })
@@ -2096,8 +2098,8 @@ func (e *Engine) loadMore() {
 	e.prim("pagecolor", func(e *Engine) { e.doPagecolor() })
 	e.prim("nopagecolor", func(e *Engine) { e.hasPageColor = false })
 	e.prim("normalcolor", func(e *Engine) { e.doNormalcolor() })
-	e.prim("colorbox", func(e *Engine) { e.place(e.doColorbox()) })
-	e.prim("fcolorbox", func(e *Engine) { e.place(e.doFcolorbox()) })
+	e.prim("colorbox", func(e *Engine) { e.leaveVMode(); e.place(e.doColorbox()) })
+	e.prim("fcolorbox", func(e *Engine) { e.leaveVMode(); e.place(e.doFcolorbox()) })
 	e.prim("label", func(e *Engine) { e.doLabel() })
 	e.prim("ref", func(e *Engine) { e.doRef() })
 	e.prim("pageref", func(e *Engine) { e.doPageref() })
@@ -2792,6 +2794,7 @@ func (e *Engine) loadStomach() {
 		star := e.scanOptStar()
 		g := e.readBraceGlue()
 		if star {
+			e.leaveVMode() // the rule is a \vrule: it starts the paragraph
 			e.place(ruleNode{heightRun: true, depthRun: true})
 			e.place(penaltyNode{penalty: 10000}) // \nobreak
 		}
@@ -2885,7 +2888,8 @@ func (e *Engine) loadStomach() {
 	})
 	e.prim("@ifstar", func(e *Engine) { e.doIfstar() })
 	e.prim("hrule", func(e *Engine) { e.contribute(e.scanRule(true)) })
-	e.prim("vrule", func(e *Engine) { e.place(e.scanRule(false)) })
+	// tex.web §1090: \vrule in vertical mode starts a paragraph.
+	e.prim("vrule", func(e *Engine) { e.leaveVMode(); e.place(e.scanRule(false)) })
 	// \discretionary{<pre-break>}{<post-break>}{<no-break>} (tex.web §1117): a break
 	// OPPORTUNITY. TeX sets the third list when no break is taken there, the first at
 	// the end of the line when one is, and the second at the start of the next.
@@ -2901,6 +2905,7 @@ func (e *Engine) loadStomach() {
 	// Liang break carries.
 	e.prim("gotex@discretionaryend", func(e *Engine) {}) // see "discretionary"
 	e.prim("discretionary", func(e *Engine) {
+		e.leaveVMode() // tex.web §1090
 		pre := e.grabUndelimited()
 		e.grabUndelimited() // post-break: see above
 		nobreak := e.grabUndelimited()
