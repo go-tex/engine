@@ -40,3 +40,21 @@ Again \cite{d}.
 		}
 	}
 }
+
+// The count is global, as \refstepcounter's is: an entry whose braces pair up
+// across a \bibitem (2608.11300's .bbl, a braced author name split at its
+// comma) must not give two entries one number.
+func TestBareBibitemNumberSurvivesAGroup(t *testing.T) {
+	got := citeNumberText(t, `\renewenvironment{thebibliography}[1]{\list{}{}}{\endlist}
+\begin{document}
+Cites \cite{a}\cite{b}\cite{c}.
+\begin{thebibliography}{9}
+\bibitem{a} {Alpha.
+\bibitem{b} Beta.}
+\bibitem{c} Gamma.
+\end{thebibliography}
+`)
+	if want := "Cites[1][2][3]."; !strings.Contains(got, want) {
+		t.Errorf("missing %q in %q", want, got)
+	}
+}

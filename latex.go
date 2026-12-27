@@ -621,8 +621,9 @@ const MiniLaTeXKernel = `
 % \label would record the last section number. The kernel writes
 % \the\value{\@listctr} there, which is no number either; natbib, which such a
 % class uses, numbers bare entries 1, 2, 3, and so does this. The advance is
-% local, so the list's group restarts it for the next bibliography.
-\def\gotex@bibitem#1{\item\if@nmbrlist\else\advance\c@bibitem by1\relax\edef\@currentlabel{\thebibitem}\fi\label{#1}\ignorespaces}
+% global, as \refstepcounter's is, so a group left open inside an entry cannot
+% take a number back; \list restarts the count at its outermost level.
+\def\gotex@bibitem#1{\item\if@nmbrlist\else\global\advance\c@bibitem by1\relax\edef\@currentlabel{\thebibitem}\fi\label{#1}\ignorespaces}
 \def\@bibitemopt[#1]#2{\par\noindent\advance\c@bibitem by1\relax\edef\@currentlabel{\thebibitem}\label{#2}\llap{\@biblabel{\thebibitem}\enspace}}
 \def\@bibitemnoopt#1{\par\noindent\advance\c@bibitem by1\relax\edef\@currentlabel{\thebibitem}\label{#1}\llap{\@biblabel{\thebibitem}\enspace}}
 % xstring's \IfSubStr[<n>]{<string>}{<substring>}{<true>}{<false>} — four mandatory
