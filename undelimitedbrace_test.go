@@ -33,9 +33,13 @@ func TestExtraBraceEndsUndelimitedCall(t *testing.T) {
 		t.Errorf("the recovery was not reported: %v", d.ExtraBrace)
 	}
 	// The \par is real: in a paragraph it ends it.
-	got, _ = braceRun(t, `{one \@firstoftwo{X}} two`)
-	if want, _ := braceRun(t, `{one \par} two`); got != want {
+	got, _ = braceRun(t, `\twocolumn[{one \@firstoftwo{X}} two\par]`)
+	if want, _ := braceRun(t, `\twocolumn[{one \par} two\par]`); got != want {
 		t.Error("the abandoned call did not end the paragraph before closing the group")
+	}
+	// Outside the band the call keeps the brace, as before.
+	if _, d := braceRun(t, `{one \@firstoftwo{X}} two`); len(d.ExtraBrace) != 0 {
+		t.Errorf("a call outside the band was abandoned: %v", d.ExtraBrace)
 	}
 }
 

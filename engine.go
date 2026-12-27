@@ -1957,6 +1957,10 @@ func (e *Engine) matchParams(params []tok) [][]tok {
 // \par in front of it and abandons the call, \long or not. Taken as the argument,
 // it left the group it closes open: in \hbox{\@firstoftwo{X}} the box then read
 // past its own end, and inside \twocolumn[...] the document went with it.
+//
+// Only there (groupFence is set by the band alone): the engine's own macros
+// still meet a } where the LaTeX ones they stand for do not (\@imakepicbox,
+// \gotex@ifsubstr...), so elsewhere the call keeps the brace as before.
 func (e *Engine) extraBraceEndsCall() bool {
 	e.skipOptSpace()
 	t, ok := e.getNext()
@@ -1964,7 +1968,7 @@ func (e *Engine) extraBraceEndsCall() bool {
 		return false
 	}
 	e.back(t)
-	if t.cat != catEnd || t.cs_ {
+	if e.groupFence == 0 || t.cat != catEnd || t.cs_ {
 		return false
 	}
 	e.back(tok{cs_: true, cs: "par"})
