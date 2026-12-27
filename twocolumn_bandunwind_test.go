@@ -16,7 +16,7 @@ import (
 // tries to close: LaTeX's \center opens no group of its own, so nothing set in
 // \vbox{... #1 ...} outlives the box. The measure after a band is the column's.
 func TestTwocolumnBandLeavesNothingOpen(t *testing.T) {
-	probe := `\noindent W\the\linewidth G\the\currentgrouplevel\par`
+	probe := `\noindent W\the\linewidth I\the\parindent G\the\currentgrouplevel\par`
 	text := func(t *testing.T, body string) string {
 		t.Helper()
 		src := "\\documentclass[twocolumn]{article}\\begin{document}\n" + body + "\n\\end{document}\n"
@@ -32,7 +32,7 @@ func TestTwocolumnBandLeavesNothingOpen(t *testing.T) {
 			return
 		}(), ""), "")
 	}
-	found := regexp.MustCompile(`W[0-9.]+ptG[0-9]+`)
+	found := regexp.MustCompile(`W[0-9.]+ptI[0-9.]+ptG[0-9]+`)
 	read := func(t *testing.T, body string) string {
 		t.Helper()
 		s := text(t, body)

@@ -367,13 +367,12 @@ func (e *Engine) typesetSpanFullWidth(toks []tok) *boxNode {
 	e.twoColApplied = true // don't let applyTwoColumnMeasure halve mid-span
 	// \@topnewpage sets the material in a box of its own,
 	// \vbox{\hsize\textwidth \@parboxrestore ...} (latex.ltx:18765-18806): a
-	// declaration made in it ends with it, and it starts at \parindent 0pt. There
-	// \col@number is \@ne, which \maketitle tests so as not to open a second band.
+	// declaration made in it ends with it, and it starts at \parindent 0pt.
 	// The box's braces are a group opened and closed here, not by tokens around
 	// the argument: \center leaves a group open in this engine, and an argument
 	// can swallow what follows it. Without a format there is no \@parboxrestore.
 	if e.eq["gotex@parboxreset"] != nil {
-		toks = append([]tok{csTok("gotex@parboxreset"), csTok("col@number"), csTok("@ne")}, toks...)
+		toks = append([]tok{csTok("gotex@parboxreset")}, toks...)
 	}
 	var span *boxNode
 	e.inBoxGroup(func() { span = e.typesetGroupToVbox(toks) })
@@ -547,6 +546,12 @@ func (e *Engine) startTwoColumn() {
 	}
 	var span *boxNode
 	if hasSpan && len(spanToks) > 0 {
+		// There, and not in a double float, \col@number is \@ne
+		// (latex.ltx:18774), which \maketitle tests so as not to open a
+		// second band.
+		if e.eq["col@number"] != nil {
+			spanToks = append([]tok{csTok("col@number"), csTok("@ne")}, spanToks...)
+		}
 		span = e.typesetSpanFullWidth(spanToks)
 	}
 	e.switchToTwoColumn(span)
