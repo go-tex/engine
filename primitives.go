@@ -3134,9 +3134,16 @@ func (e *Engine) currentList() *[]node {
 // replace list. Our discNode carries its pre-break text as a string rather than
 // as following nodes (see stomach.go), so no node in our lists can be owned by a
 // discretionary and that guard has nothing to test here.
+//
+// What a column switch has sent to a page is out of reach too (e.mvlCleared):
+// TeX has nothing left there to remove, and the next region starts after it.
 func (e *Engine) deleteLast(want func(node) bool) {
 	list := e.currentList()
-	if n := len(*list); n > 0 && want((*list)[n-1]) {
+	floor := 0
+	if list == &e.mvl && !e.inBox() {
+		floor = e.mvlCleared
+	}
+	if n := len(*list); n > floor && want((*list)[n-1]) {
 		*list = (*list)[:n-1]
 	}
 }

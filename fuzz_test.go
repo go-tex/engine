@@ -126,6 +126,9 @@ func FuzzCompile(f *testing.F) {
 		"\\documentclass{article}\\begin{document}$x^2+y_1$\\end{document}",
 		"\\documentclass{article}\\begin{document}\\begin{itemize}\\item a\\end{itemize}\\end{document}",
 		"\\documentclass{article}\\begin{document}\\label{x}\\ref{x}\\end{document}",
+		// \unskip after a column switch: what is on a page cannot be removed.
+		"\\documentclass{article}\\begin{document}x\\par\\vskip3pt\\twocolumn\\unskip\\unskip\\twocolumn\\end{document}",
+		"\\documentclass{article}\\begin{document}x\\par\\penalty3\\onecolumn\\unpenalty\\kern3pt\\unkern\\unkern\\twocolumn\\end{document}",
 		// Column switches inside a box: a box list has no page columns.
 		"\\documentclass[twocolumn]{article}\\title{T}\\begin{document}\\twocolumn[{\\maketitle}]B\\end{document}",
 		"\\documentclass{article}\\begin{document}\\begin{minipage}{9cm}A\\onecolumn C\\end{minipage}\\end{document}",

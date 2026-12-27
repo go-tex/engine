@@ -397,6 +397,7 @@ func columnsFillFloor(baselineskip int) int { return 5 * baselineskip / 2 }
 // It captures the halved column measure in the region so pagination uses the right
 // width even after a later \onecolumn restores e.hsize.
 func (e *Engine) switchToTwoColumn(span *boxNode) {
+	e.mvlCleared = len(e.mvl)
 	if len(e.colRegions) == 0 && e.mvlHasNodesBesidesPageCounter() {
 		// The material so far (revtex frontmatter, a \maketitle block) is one-column
 		// at the full width.
@@ -556,6 +557,7 @@ func (e *Engine) startOneColumn() {
 	if e.inBox() {
 		return
 	}
+	e.mvlCleared = len(e.mvl)
 	if len(e.colRegions) == 0 && e.mvlHasNodesBesidesPageCounter() {
 		e.colRegions = append(e.colRegions, colRegion{at: 0, cols: 2, colW: e.hsize})
 	}
