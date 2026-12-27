@@ -35,6 +35,9 @@ var combiningMark = map[string]rune{
 // (raw) following base letter and typesets the precomposed character, falling back
 // to the base letter when no precomposed form exists.
 func (e *Engine) doAccent(accent string) {
+	// \accent in vertical mode starts a paragraph before anything else is read,
+	// whatever the argument turns out to be (tex.web §1090, vmode+accent).
+	e.leaveVMode()
 	e.skipOptSpace()
 	t, ok := e.getNext()
 	if !ok {
@@ -49,10 +52,7 @@ func (e *Engine) doAccent(accent string) {
 		// swallowed — the eptcs \publicationstatus "C\^{a}mpeanu" truncation.
 		group := e.readGroupToks()
 		if len(group) == 0 {
-			// \^{}: an empty argument accents nothing, but \accent still
-			// starts the paragraph.
-			e.leaveVMode()
-			return
+			return // \^{}: an empty argument accents nothing.
 		}
 		t = group[0]
 		if len(group) > 1 {
