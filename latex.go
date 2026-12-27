@@ -182,12 +182,14 @@ const MiniLaTeXKernel = `
 % their references compile; keeping the strict form for them cost a whole title block.
 % The class's own definition is installed in packages.go. Before concluding that a
 % corpus paper is at fault here, check what its CLASS says.
-\long\def\@titleopt[#1]#2{\def\@shorttitle{#1}\def\@title{#2}}
-\long\def\@titlemand#1{\def\@title{#1}}
+% latex.ltx:15587-15589 stores all three with \gdef: given inside a group, a
+% box included, they still reach \maketitle.
+\long\def\@titleopt[#1]#2{\gdef\@shorttitle{#1}\gdef\@title{#2}}
+\long\def\@titlemand#1{\gdef\@title{#1}}
 \def\author{\@ifnextchar[{\@authoropt}{\@authormand}}
-\def\@authoropt[#1]#2{\def\@shortauthor{#1}\def\@author{#2}}
-\def\@authormand#1{\def\@author{#1}}
-\def\date#1{\def\@date{#1}}
+\def\@authoropt[#1]#2{\gdef\@shortauthor{#1}\gdef\@author{#2}}
+\def\@authormand#1{\gdef\@author{#1}}
+\def\date#1{\gdef\@date{#1}}
 \def\@title{}
 \def\@author{}
 \def\@date{}
