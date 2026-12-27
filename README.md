@@ -195,6 +195,32 @@ ceiling on **every** compile, including one that succeeds, since a margin is onl
 useful before it is crossed. Raising the absolute ceiling does not slow a loop
 down: the no-progress ceiling still catches one first, which
 `TestALoopIsStillCaughtByTheNoProgressCeilingAtShippedLimits` holds.
+
+A **third** ceiling counts **token churn**: tokens the mouth replays from token
+lists without scanning a new source token. A loop that rebuilds a long name
+through `\csname` spends few expansion steps but replays the whole name on each
+turn, so it slipped under the step counters; it now stops at
+`50 × ` the no-progress ceiling (100M tokens by default, 1G with
+`NoProgressLimitHeavy`), reported as `ceiling reached: token churn`. The factor
+was measured, not guessed: over 1464 arXiv papers the longest churn of a
+document that compiled was **614 710** by default and **90 693 890** with
+`GOTEX_PGF=1` (a pgf-heavy paper, 4.5 × its no-progress ceiling), so the shipped
+ceiling sits 11 × above it. `GOTEX_TRACE=1` prints the longest churn beside the
+two other counters, and `Diagnostics.ChurnPeak` carries it.
+
+No counter is a clock. A caller that needs a wall-clock bound passes
+`Options.Context`: the engine polls it every 4096 tokens read back from macro
+bodies and stops expansion — in lenient mode too, where the `Compile` functions
+then return the error and no pages — with the context's error joined to any
+earlier one. It is polled during expansion only: line breaking, font and image
+loading and rendering are not interrupted. Some loops (an `\edef` that grows its
+own replacement text, for instance) stay under every counter for tens of
+seconds; only a context bounds them.
+
+A file that `\input`s itself costs no expansion step and resets the no-progress
+counter at each level, so no counter sees it. As in TeX Live
+(`max_in_open = 15`, the document counted), opening a 16th file at once stops the run with
+`capacity exceeded: text input levels=15`, in lenient mode too.
 Distribution-heavy packages the engine emulates natively or better as stubs
 (`geometry`, `tikz`, `hyperref`, `graphicx`, encodings, …) are not loaded from
 disk.
