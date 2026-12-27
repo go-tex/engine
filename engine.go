@@ -177,6 +177,7 @@ type Engine struct {
 	parList          []node // the current paragraph's horizontal list
 	everypar         []tok  // \everypar hook, fired at each paragraph start
 	inEverypar       bool   // guard: do not re-fire \everypar while it is running
+	itemTextAt       int    // 1 + len(parList) after an \item label; 0 when none (itemNotStarted)
 	hsize            int    // line width for breaking (sp)
 	vsize            int    // page height for the page builder (sp)
 	baselineskip     int    // baseline-to-baseline glue (sp)
@@ -2413,6 +2414,7 @@ func lastChar(list []node) (rune, bool) {
 // (an empty hbox of that width) as TeX does for an indented paragraph.
 func (e *Engine) beginParagraph(indent bool) {
 	e.inPar = true
+	e.itemTextAt = 0
 	// \@afterheading with \@afterindentfalse (a heading whose beforeskip was negative,
 	// which is every \section of the standard classes): the paragraph that follows is
 	// not indented, once. See \gotexnoindentnext in classprims.go.

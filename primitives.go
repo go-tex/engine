@@ -2847,6 +2847,12 @@ func (e *Engine) loadStomach() {
 	//
 	// The reference's own node list names the node we were not emitting:
 	// `\glue(\baselineskip) 4.95` between the \vskip and the \hbox.
+	// \gotex@vitem: an \item label ends here (see itemNotStarted).
+	e.prim("gotex@vitem", func(e *Engine) {
+		if e.inPar {
+			e.itemTextAt = len(e.parList) + 1
+		}
+	})
 	e.prim("vspace", func(e *Engine) {
 		star := e.scanOptStar()
 		g := e.readBraceGlue()

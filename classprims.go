@@ -728,7 +728,7 @@ const LaTeX2eClassLead = `
 % The minipage switch is cleared by the ITEM, not by \@trivlist: ltlists.dtx's
 % \@trivlist (596-627) does not touch it, \@item's \everypar does (964-965). So an
 % \addvspace between the list's opening and its first \item is still suppressed.
-\def\@gotexitem[#1]{\par\@iteminterspace\noindent\@minipagefalse#1\ }
+\def\@gotexitem[#1]{\par\@iteminterspace\noindent\@minipagefalse#1\ \gotex@vitem}
 `
 
 // leaveVMode is \leavevmode: in vertical mode it starts a paragraph, so the box

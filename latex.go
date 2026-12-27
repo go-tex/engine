@@ -464,7 +464,7 @@ const MiniLaTeXKernel = `
 % These items typeset their label at once, so \if@inlabel never says it is pending.
 % The mark says it: a list opening while it is still the last thing on the line
 % (\item\begin{center}) is LaTeX's \@noparitem case, with no space of its own.
-\def\gotex@itemmark{\penalty10001\relax\ignorespaces}
+\def\gotex@itemmark{\penalty10001\gotex@vitem\relax\ignorespaces}
 \def\@gotexlabeltrue{\let\if@gotexlabel\iftrue}
 \def\@gotexlabelfalse{\let\if@gotexlabel\iffalse}
 \@gotexlabelfalse

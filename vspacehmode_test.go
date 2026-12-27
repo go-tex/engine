@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"fmt"
 	"regexp"
 	"strconv"
 	"testing"
@@ -44,6 +45,51 @@ func TestVspaceInAParagraphDoesNotEndIt(t *testing.T) {
 		added := (y["CCC"] - y["BBB"]) - (by["CCC"] - by["BBB"])
 		if added < 9.9 || added > 10.1 {
 			t.Errorf("%q: %.2fpt more above the next line, want 10", src, added)
+		}
+	}
+}
+
+// Where LaTeX is still (or again) in vertical mode, the space goes ABOVE: an
+// \item with nothing after its label, and a line ended by \\ in centred text.
+// tectonic moves AAA (the item) or BBB (the centred line) down by 10pt.
+func TestVspaceWhereTeXIsInVerticalMode(t *testing.T) {
+	tspan := regexp.MustCompile(`<tspan x="([0-9.]+)" y="([0-9.]+)"[^>]*>([^<]*)`)
+	words := func(body string) map[string]float64 {
+		pages, err := CompileToSVGPages([]byte(body), Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ys := map[string]float64{}
+		for _, m := range tspan.FindAllStringSubmatch(pages[0], -1) {
+			ys[m[3]], _ = strconv.ParseFloat(m[2], 64)
+		}
+		for _, w := range []string{"ZZZ", "AAA", "BBB", "CCC"} {
+			if _, ok := ys[w]; !ok {
+				t.Fatalf("%q: no %s on the page: %v", body, w, ys)
+			}
+		}
+		return ys
+	}
+	for _, c := range []struct{ src, moved, still string }{
+		{`\begin{itemize}\item %sAAA\item BBB\end{itemize}CCC`, "AAA", "ZZZ"},
+		{`\begin{enumerate}\item %sAAA\item BBB\end{enumerate}CCC`, "AAA", "ZZZ"},
+		{`\begin{itemize}\item[x] %sAAA\item BBB\end{itemize}CCC`, "AAA", "ZZZ"},
+		{`\begin{description}\item[x] %sAAA\item BBB\end{description}CCC`, "AAA", "ZZZ"},
+		{`\begin{center}%sAAA\par BBB\end{center}CCC`, "AAA", "ZZZ"},
+		{`\begin{center}AAA\\ %sBBB\end{center}CCC`, "BBB", "AAA"},
+		{`{\centering AAA\\%sBBB\par}CCC`, "BBB", "AAA"},
+		{`{\raggedright AAA\\ %sBBB\par}CCC`, "BBB", "AAA"},
+	} {
+		doc := func(v string) string {
+			return "\\documentclass{article}\\begin{document}ZZZ\\par " + fmt.Sprintf(c.src, v) + "\\end{document}"
+		}
+		base := words(doc(""))
+		for _, v := range []string{`\vspace{10pt}`, `\vspace*{10pt}`} {
+			got := words(doc(v))
+			added := (got[c.moved] - got[c.still]) - (base[c.moved] - base[c.still])
+			if added < 9.9 || added > 10.1 {
+				t.Errorf("%q with %s: %s moved %.2fpt further from %s, want 10", c.src, v, c.moved, added, c.still)
+			}
 		}
 	}
 }
