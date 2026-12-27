@@ -356,6 +356,11 @@ func (d *pdfDraw) hlist(b *boxNode, x, baseline float64) {
 // many specials that open and close shared graphics scopes, so they are
 // interpreted as one stream, not one by one.
 func (d *pdfDraw) special(s specialNode, x, baseline float64) {
+	if s.dest != "" {
+		k := bigPointsPerTeXPoint // page space: see internalLink
+		d.p.AddNamedDest(s.dest, x*k, d.y(baseline)*k)
+		return
+	}
 	lit, ok := specialLiteral(s.text, x, baseline)
 	if !ok {
 		return
