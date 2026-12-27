@@ -582,7 +582,7 @@ const LaTeX2eClassLead = `
 \def\list#1#2{%
   \def\gotex@listclose{\endlist}% what closes it: a \list-opened list inside a kernel one
   \ifnum \@listdepth >5\relax \@toodeep \else \global\advance\@listdepth\@ne \fi
-  \ifnum \@listdepth=\@ne \global\c@bibitem\z@ \fi % \gotex@bibitem's count, latex.go
+  \ifnum \@listdepth=\@ne \global\gotex@bibcount\z@ \fi % \gotex@bibitem's count, latex.go
   \rightmargin\z@ \listparindent\z@ \itemindent\z@
   \csname @list\romannumeral\the\@listdepth\endcsname
   \def\@itemlabel{#1}%

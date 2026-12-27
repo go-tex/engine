@@ -58,3 +58,82 @@ Cites \cite{a}\cite{b}\cite{c}.
 		t.Errorf("missing %q in %q", want, got)
 	}
 }
+
+// unnumberedBib is a thebibliography as openjournal.cls has it.
+const unnumberedBib = `\renewenvironment{thebibliography}[1]{\list{}{}}{\endlist}
+`
+
+// wantText compiles src under class and looks for each want in the page text.
+func wantText(t *testing.T, class, src string, want ...string) {
+	t.Helper()
+	e, err := compile([]byte(`\documentclass{`+class+`}\makeatletter `+src+`\end{document}`), Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := strings.ReplaceAll(pageText(e), " ", "")
+	for _, w := range want {
+		if !strings.Contains(got, w) {
+			t.Errorf("missing %q in %q", w, got)
+		}
+	}
+}
+
+// natbib steps its counter for a labelled entry too, so the entry after one is
+// the third (natbib.sty's \@lbibitem).
+func TestALabelledEntryIsCountedInAnUnnumberedList(t *testing.T) {
+	wantText(t, "article", unnumberedBib+`\begin{document}
+Cites \cite{a}\cite{b}\cite{c}.
+\begin{thebibliography}{9}
+\bibitem{a} Alpha.
+\bibitem[Foo]{b} Beta.
+\bibitem{c} Gamma.
+\end{thebibliography}
+`, "Cites[1][Foo][3].")
+}
+
+// A list inside an entry of the class-less bibliography leaves its count, which
+// is \c@bibitem, alone.
+func TestAListInAKernelBibliographyKeepsItsCount(t *testing.T) {
+	wantText(t, "minimal", `\newenvironment{note}{\list{}{}\item\relax}{\endlist}
+\begin{document}
+Cites \cite{a}\cite{b}\cite{c}.
+\begin{thebibliography}{9}
+\bibitem{a} Alpha. \begin{note}N\end{note}
+\bibitem{b} Beta.
+\bibitem{c} Gamma.
+\end{thebibliography}
+`, "Cites[1][2][3].")
+}
+
+// A document's own bibitem counter is \c@bibitem, and \list resets no such
+// counter (ltlists.dtx:552-566).
+func TestAListKeepsADocumentsBibitemCounter(t *testing.T) {
+	wantText(t, "article", `\newcounter{bibitem}
+\def\step{\stepcounter{bibitem}(\arabic{bibitem})}
+\begin{document}
+\step\begin{quote}Q\end{quote}\step\begin{quote}R\end{quote}\step
+`, "(1)Q(2)R(3)")
+}
+
+func TestBibitemOutsideAListAfterAnUnnumberedBibliography(t *testing.T) {
+	wantText(t, "article", unnumberedBib+`\begin{document}
+\begin{thebibliography}{9}
+\bibitem{a} Alpha.
+\bibitem{b} Beta.
+\end{thebibliography}
+\begin{enumerate}\item x \bibitem{z} Zed.\end{enumerate}
+Then \cite{z}.
+`, "Then[1].")
+}
+
+// Only the outermost \list restarts the count: one inside an entry must not.
+func TestAListInAnUnnumberedEntryKeepsTheCount(t *testing.T) {
+	wantText(t, "article", unnumberedBib+`\begin{document}
+Cites \cite{a}\cite{b}\cite{c}.
+\begin{thebibliography}{9}
+\bibitem{a} Alpha. \begin{quote}Q\end{quote}
+\bibitem{b} Beta. \begin{quote}R\end{quote}
+\bibitem{c} Gamma.
+\end{thebibliography}
+`, "Cites[1][2][3].")
+}
