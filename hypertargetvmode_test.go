@@ -83,7 +83,8 @@ func TestEmptyHypertargetInVerticalModeKeepsItsDestination(t *testing.T) {
 	e := New()
 	e.LoadLaTeX()
 	e.Run(`\font\rm={` + fp + `} at 12pt \rm \hsize=300pt \baselineskip=15pt `)
-	if _, err := e.Run("Jump to \\hyperlink{sec}{it}.\\par\n\\hypertarget{sec}{}\nHEAD\\par"); err != nil {
+	// No \hyperlink: the name can then only reach the file from the destination.
+	if _, err := e.Run("PARA\\par\n\\hypertarget{sec}{}\nHEAD\\par"); err != nil {
 		t.Fatal(err)
 	}
 	var buf bytes.Buffer
