@@ -66,6 +66,19 @@ func TestEmptyHypertargetInVerticalModeTakesNoRoom(t *testing.T) {
 	}
 }
 
+// hpdftex.def's \new@pdflink wraps the \pdfdest in \Hy@SaveLastskip and
+// \Hy@RestoreLastskip, so \lastskip reads the same after the target as before
+// it: the list's closing skip and the heading's still merge to the larger.
+func TestEmptyHypertargetKeepsLastskip(t *testing.T) {
+	const pre = "\\documentclass{article}\\begin{document}PARA\n\n\\begin{itemize}\\item one\\end{itemize}\n"
+	const post = "\\section{HEAD}\n\\end{document}\n"
+	want := lastWordBaseline(t, pre+post, "HEAD")
+	got := lastWordBaseline(t, pre+"\\hypertarget{x}{}\n"+post, "HEAD")
+	if got != want {
+		t.Errorf("after a list: baseline %v with the empty target, %v without", got, want)
+	}
+}
+
 // The destination survives being placed as a whatsit: an id in SVG, a named
 // destination in PDF.
 func TestEmptyHypertargetInVerticalModeKeepsItsDestination(t *testing.T) {
