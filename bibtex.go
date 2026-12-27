@@ -491,8 +491,7 @@ func formatEntry(b bibEntry) string {
 			parts = append(parts, s)
 		}
 	}
-	// The join below ends each part: "et al." and "Jr." must not get a second dot.
-	add(strings.TrimSuffix(formatAuthors(b.field("author")), "."))
+	add(formatAuthors(b.field("author")))
 	add(b.field("title"))
 	switch b.typ {
 	case "book":
@@ -519,14 +518,20 @@ func formatEntry(b bibEntry) string {
 	if b.field("note") != "" {
 		add(b.field("note"))
 	}
-	out := strings.Join(parts, ". ")
-	if out == "" {
-		return ""
+	for i, p := range parts {
+		parts[i] = addPeriod(p)
 	}
-	if !strings.HasSuffix(out, ".") {
-		out += "."
+	return strings.Join(parts, " ")
+}
+
+// addPeriod ends s as BibTeX's add.period$ does: a period is added unless the
+// last character before any closing braces is already '.', '?' or '!'.
+func addPeriod(s string) string {
+	bare := strings.TrimRight(s, "}")
+	if strings.HasSuffix(bare, ".") || strings.HasSuffix(bare, "?") || strings.HasSuffix(bare, "!") {
+		return s
 	}
-	return out
+	return s + "."
 }
 
 // joinNonEmpty joins the non-empty pieces with sep.

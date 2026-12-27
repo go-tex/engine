@@ -37,10 +37,34 @@ func TestAuthorsEndWithOnePeriod(t *testing.T) {
 	for author, want := range map[string]string{
 		"Smith, John and others": "John Smith et~al. T.",
 		"Ford, Jr., Henry":       "Henry Ford, Jr. T.",
+		// add.period$ looks past the closing braces for '.', '?' or '!'.
+		"{Alpha, A.}":        "{Alpha, A.} T.",
+		"{{Acme Inc.}}":      "{{Acme Inc.}} T.",
+		"Beta, Bob and {C.}": "Bob Beta and {C.} T.",
+		"{Who, Me?}":         "{Who, Me?} T.",
+		"{Yahoo!}":           "{Yahoo!} T.",
+		"{Acme} Ltd":         "{Acme} Ltd. T.",
 	} {
 		b := bibEntry{typ: "misc", fields: map[string]string{"author": author, "title": "T"}}
 		if got := formatEntry(b); got != want {
 			t.Errorf("formatEntry(%q) = %q, want %q", author, got, want)
+		}
+	}
+}
+
+// The rule is the same after every part, as plain.bst calls add.period$ at
+// each block.
+func TestEveryPartEndsAsAddPeriodLeavesIt(t *testing.T) {
+	for title, want := range map[string]string{
+		"Really?":         "Ed Echo. Really? H.",
+		"Stop!":           "Ed Echo. Stop! H.",
+		"{Braced title.}": "Ed Echo. {Braced title.} H.",
+		"Plain":           "Ed Echo. Plain. H.",
+		`\emph{Why?}`:     `Ed Echo. \emph{Why?} H.`,
+	} {
+		b := bibEntry{typ: "misc", fields: map[string]string{"author": "Echo, Ed", "title": title, "howpublished": "H"}}
+		if got := formatEntry(b); got != want {
+			t.Errorf("formatEntry(%q) = %q, want %q", title, got, want)
 		}
 	}
 }
