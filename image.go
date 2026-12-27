@@ -746,11 +746,12 @@ func (e *Engine) evalDimenTokens(toks []tok) int {
 	if len(toks) == 0 {
 		return 0
 	}
-	savedLists, savedNoBase := e.lists, e.noBase
+	savedLists := e.lists
 	e.lists = [][]tok{append([]tok(nil), toks...)}
-	e.noBase = true
+	savedFence := e.fenceBase()
 	v := e.scanDimen()
-	e.lists, e.noBase = savedLists, savedNoBase
+	e.lists = savedLists
+	e.unfenceBase(savedFence)
 	return v
 }
 
