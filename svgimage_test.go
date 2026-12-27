@@ -64,6 +64,7 @@ func TestIncludegraphicsSVG(t *testing.T) {
 // the viewBox.
 func TestIncludegraphicsSVGFileViewBox(t *testing.T) {
 	dir := t.TempDir()
+	t.Setenv("TEXINPUTS", dir)
 	// Forward slashes: this path is embedded into TeX source
 	// (\includegraphics{...}), where a backslash (the Windows separator) is the
 	// escape char. TeX and Go's os.ReadFile both accept "/" on every platform.
@@ -346,6 +347,7 @@ func TestDrawSVGImageDegenerate(t *testing.T) {
 // The full PDF driver draws an included SVG as vectors (integration path through
 // pdfDraw.drawImage). Needs an embeddable system font.
 func TestRenderPDFWithSVGImage(t *testing.T) {
+	t.Setenv("GOTEX_READ_ANY", "1") // the figure lives outside the search roots
 	fp := "/System/Library/Fonts/Supplemental/Georgia.ttf"
 	if _, err := os.Stat(fp); err != nil {
 		t.Skip("no system font")

@@ -23,9 +23,10 @@ import (
 //	\bibliography{/tmp/probe/real}             its fields reached the page
 //	\includegraphics{/etc/hosts}               the file was OPENED
 //
-// tectonic halts on the first of those and writes no PDF at all: TeX Live ships
-// openin_any=p, which refuses a read outside the document tree. This is that
-// policy (go-tex/engine#551).
+// tectonic halts on the first of those and writes no PDF at all. The policy here
+// is modelled on kpathsea's paranoid setting and is the engine's own choice
+// (go-tex/engine#551): TeX Live's texmf.cnf states that as of 2026 openin_any no
+// longer has any effect, so current TeX Live does not restrict reading.
 //
 // WHAT COUNTS AS INSIDE is not a new notion — it is the search path the engine
 // already looks in, texInputDirs(): the working directory (the document's, since
@@ -44,22 +45,22 @@ import (
 // it the root check already refuses the path; the extra rule would be a
 // restriction with nothing measured behind it.
 //
-// ⛔⛔ THE GATE COVERS ONLY THE READS THAT SPLICE CONTENT INTO THE DOCUMENT:
-// \input / \include (io.go), \usepackage and \documentclass (packages.go), and
-// \bibliography (bibtex.go). Those three put the file's text on the page, which
-// is the disclosure.
+// ⛔⛔ THE GATE COVERS WHAT PUTS A NAMED FILE INTO THE OUTPUT: \input / \include
+// (io.go), \usepackage and \documentclass (packages.go), \bibliography
+// (bibtex.go), \includepdf (includepdf.go) and \includegraphics (image.go). The
+// last one EMBEDS the file it decodes, so any image the process can open would
+// travel out in the PDF. Its \graphicspath, extension search and placeholder
+// size are under the same rule, so that none of them tells a document what lies
+// outside the roots.
 //
-// \font and \includegraphics are deliberately NOT gated. Each DECODES its file —
-// as OpenType, as an image — so a file that is neither produces an error and no
-// content, which is what the measurement showed: \includegraphics{/etc/hosts}
-// reported "unreadable or unsupported format" and put nothing on the page.
-// Gating them has a real cost and no measured benefit: the engine loads SYSTEM
-// fonts by absolute path (/System/Library/Fonts/…), and a first version of this
-// file broke \href's font and four figure tests for nothing.
+// \font is NOT gated. It decodes its file as OpenType, and the engine loads
+// SYSTEM fonts by absolute path (/System/Library/Fonts/…): a first version of
+// this file that gated it broke \href's font. A document can therefore still
+// name any font file the process can read, and learn from the error whether a
+// path exists.
 //
-// What they still leak is a path's EXISTENCE, through the shape of the error.
-// That is a weak oracle and it is the price of letting a document name a font
-// outside the tree, which is a thing real documents do.
+// Symbolic links inside a root are followed wherever they point
+// (go-tex/engine#1002).
 //
 // ⛔ A refusal is NOT reported through a channel of its own. It arrives at every
 // caller as a path error, which each one already handles — "input file not
@@ -98,10 +99,10 @@ func readAllowed(path string) bool {
 }
 
 // readDocFile reads a file a DOCUMENT named, refusing one outside the search
-// roots. It is the single gate for the five content-splicing read sites, so that
-// adding a sixth is a one-line decision at the call rather than a policy copied
-// by hand. It is NOT a gate on the package's every read: \font and
-// \includegraphics call os.ReadFile directly, on purpose, for the reason above.
+// roots. It is the single gate for those reads, so that adding one is a one-line
+// decision at the call rather than a policy copied by hand. It is NOT a gate on
+// the package's every read: \font calls os.ReadFile directly, on purpose, for
+// the reason above.
 //
 // The error is a path error, the same shape a missing file gives: a document has
 // no business learning whether a path it may not read exists.
