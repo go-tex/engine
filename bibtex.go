@@ -443,14 +443,13 @@ func formatName(name string) string {
 		if j := bibComma(first); j >= 0 {
 			jr, first = strings.TrimSpace(first[:j]), strings.TrimSpace(first[j+1:])
 		}
-		out := last
-		if first != "" {
-			out = first + " " + last
-		}
 		if jr != "" {
-			out += ", " + jr
+			last += ", " + jr
 		}
-		return out
+		if first == "" {
+			return last
+		}
+		return first + " " + last
 	}
 	return strings.TrimSpace(name)
 }

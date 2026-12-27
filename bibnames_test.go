@@ -48,8 +48,12 @@ func TestAuthorsEndWithOnePeriod(t *testing.T) {
 // A comma with nothing on one side of it adds no separator of its own.
 func TestNameWithEmptyParts(t *testing.T) {
 	for in, want := range map[string]string{
-		"Last, Jr,":    "Last, Jr",
-		"Last,, First": "First Last",
+		"Last, Jr,":        "Last, Jr",
+		"Last,, First":     "First Last",
+		"Ford, Jr., Henry": "Henry Ford, Jr.",
+		"Ford, Jr.,":       "Ford, Jr.",
+		"Last, First":      "First Last",
+		"Last,":            "Last",
 	} {
 		if got := formatName(in); got != want {
 			t.Errorf("formatName(%q) = %q, want %q", in, got, want)
