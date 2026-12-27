@@ -1005,12 +1005,6 @@ func (e *Engine) getNextRaw() (tok, bool) {
 			return tok{}, false
 		}
 		if t, ok := e.scan(); ok {
-			// A token from the character buffer is forward progress: the buffer is
-			// finite, so a loop cannot keep reading it. Close the churn run here.
-			if c := e.popped - e.churnBase; c > e.churnPeak {
-				e.churnPeak = c
-			}
-			e.churnBase = e.popped
 			return t, true
 		}
 		if !e.popInputLevel() {
@@ -1045,6 +1039,11 @@ const backSlabSize = 64
 
 // scan reads the next token from the base string using current catcodes.
 func (e *Engine) scan() (tok, bool) {
+	// The mouth turning to its character buffer closes the churn run: the buffer
+	// is finite, so a loop cannot keep coming back to it. Branchless on purpose —
+	// this runs once per source token.
+	e.churnPeak = max(e.churnPeak, e.popped-e.churnBase)
+	e.churnBase = e.popped
 	for e.bpos < len(e.base) {
 		start := e.bpos
 		r, after, have := e.mouthChar(e.bpos)
@@ -3051,7 +3050,7 @@ const contextPollTokens = 4096
 // the input has been discarded and getNextRaw must report the end.
 //
 // The value is a single number so the hot path stays one compare. It may come
-// round EARLY — a buffer token moves churnBase forward without moving
+// round EARLY — a turn to the buffer (scan) moves churnBase forward without moving
 // nextCheck — and then it only recomputes; it can never come round late,
 // because nothing moves churnBase backward.
 func (e *Engine) churnCheckpoint() bool {
