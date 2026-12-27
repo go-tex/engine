@@ -448,6 +448,8 @@ func (e *Engine) typesetGroupToVbox(toks []tok) *boxNode {
 	savedMvl, savedPar, savedIn, savedPD := e.mvl, e.parList, e.inPar, e.prevDepth
 	savedBuilding, savedFont, savedRestricted := e.buildingFootnote, e.curFont, e.restrictedH
 	e.mvl, e.parList, e.inPar, e.prevDepth = nil, nil, false, ignoreDepth
+	savedItem := e.itemTextAt // a position in savedPar
+	defer func() { e.itemTextAt = savedItem }()
 	e.buildingFootnote = true
 	e.restrictedH = false // a vertical list of its own, even when called from inside a box
 	defer func() { e.restrictedH = savedRestricted }()

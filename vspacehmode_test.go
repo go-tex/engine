@@ -63,11 +63,6 @@ func TestVspaceWhereTeXIsInVerticalMode(t *testing.T) {
 		for _, m := range tspan.FindAllStringSubmatch(pages[0], -1) {
 			ys[m[3]], _ = strconv.ParseFloat(m[2], 64)
 		}
-		for _, w := range []string{"ZZZ", "AAA", "BBB", "CCC"} {
-			if _, ok := ys[w]; !ok {
-				t.Fatalf("%q: no %s on the page: %v", body, w, ys)
-			}
-		}
 		return ys
 	}
 	for _, c := range []struct{ src, moved, still string }{
@@ -82,6 +77,13 @@ func TestVspaceWhereTeXIsInVerticalMode(t *testing.T) {
 		// In justified text \\ only breaks the line: the paragraph goes on, and
 		// the space is under the line BBB is set on.
 		{`AAA\\ %sBBB\par CCC`, "CCC", "BBB"},
+		// A box that set a paragraph of its own between the label and \vspace
+		// does not make the item forget its label,
+		{`\begin{itemize}\item \footnotetext{n}%sAAA\item BBB\end{itemize}CCC`, "AAA", "ZZZ"},
+		{`\begin{itemize}\item \setbox0\vbox{x}%sAAA\item BBB\end{itemize}CCC`, "AAA", "ZZZ"},
+		// The mark does not outlive its paragraph: here the next one holds, at
+		// the same place, a space and nothing else.
+		{`\begin{itemize}\item AAA\par\noindent\hbox{Q}\hbox{BBB} %sDDD\par CCC\end{itemize}`, "CCC", "BBB"},
 	} {
 		doc := func(v string) string {
 			return "\\documentclass{article}\\begin{document}ZZZ\\par " + fmt.Sprintf(c.src, v) + "\\end{document}"
@@ -89,10 +91,21 @@ func TestVspaceWhereTeXIsInVerticalMode(t *testing.T) {
 		base := words(doc(""))
 		for _, v := range []string{`\vspace{10pt}`, `\vspace*{10pt}`} {
 			got := words(doc(v))
+			for _, w := range []string{c.moved, c.still} {
+				if _, ok := got[w]; !ok || base[w] == 0 {
+					t.Fatalf("%q with %s: no %s on the page: %v", c.src, v, w, got)
+				}
+			}
 			added := (got[c.moved] - got[c.still]) - (base[c.moved] - base[c.still])
 			if added < 9.9 || added > 10.1 {
 				t.Errorf("%q with %s: %s moved %.2fpt further from %s, want 10", c.src, v, c.moved, added, c.still)
 			}
 		}
+	}
+	// A paragraph that holds \\'s own three nodes and nothing else is ended too:
+	// tectonic sets BBB one \baselineskip and the 10pt under ZZZ.
+	got := words(`\documentclass{article}\begin{document}ZZZ\par {\centering\noindent\\\vspace{10pt}BBB\par}\end{document}`)
+	if d := got["BBB"] - got["ZZZ"]; d < 21.9 || d > 22.1 {
+		t.Errorf("BBB is %.2fpt under ZZZ, want 22", d)
 	}
 }
