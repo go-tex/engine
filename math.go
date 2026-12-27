@@ -955,6 +955,8 @@ var mathNoise = map[string]struct {
 	// \newcommand{\foo}[1]{\mbox{#1}} → \leavevmode\hbox{…}, and the layer printed the
 	// name as text. In maths mode it is a no-op (tex.web §1090 acts in vertical mode only).
 	"leavevmode": {0, ``},
+	// A paragraph break has no meaning in a formula. See flattenMathBody.
+	"par": {0, ``},
 	// \tag{n} is the equation's NUMBER, not part of the formula. The equation
 	// environment reads it (equation.go) but \[ … \tag{1}\] does not go through that
 	// path, so the tag reached the maths layer and dropped the whole display: one
@@ -1485,7 +1487,9 @@ func (e *Engine) substituteMathBody(body []tok, args []string) string {
 func (e *Engine) flattenMathBody(body string) string {
 	ts := tokenizeTeX(body)
 	for i, t := range ts {
-		if t.cs_ && (t.cs == "begin" || t.cs == "end" || e.isCharStandIn(t.cs) ||
+		// \par too: after a list it is LaTeX's \def\par{\@par}, whose \let an
+		// expansion does not run, so it expands to itself for ever.
+		if t.cs_ && (t.cs == "begin" || t.cs == "end" || t.cs == "par" || e.isCharStandIn(t.cs) ||
 			mathFontSwitch[t.cs] || mathAlphabet[t.cs] || mathSpace[t.cs]) {
 			ts[i].noexp = true
 		}

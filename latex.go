@@ -1111,7 +1111,7 @@ const MiniLaTeXKernel = `
 % THE HEAD WAITS FOR THE PARAGRAPH (amsthm.sty, \deferred@thm@head; the
 % kernel's is an \item label): it goes into \@labels and \everypar sets it when
 % a paragraph starts, clearing \if@inlabel.
-\def\gotex@deferhead#1{\@restorepar\@endpefalse\global\@inlabeltrue
+\def\gotex@deferhead#1{\if@endpe\@restorepar\@endpefalse\fi\global\@inlabeltrue
   \@gotexheadtrue
   \everypar{\gotex@thmeverypar}%
   \global\setbox\@labels\hbox{\unhbox\@labels#1}}

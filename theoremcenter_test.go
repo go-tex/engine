@@ -299,3 +299,22 @@ func TestUserPenaltiesAboveInfinityAreKept(t *testing.T) {
 		{"10003", par("10003"), 30.5},
 	})
 }
+
+// A \par that a macro brings into a formula or an \edef is not expanded for
+// ever: after a list it is \def\par{\@par}, and an expansion does not run the
+// \let that ends it. Each of these stopped as "runaway expansion".
+func TestAParFromAMacroDoesNotRunAway(t *testing.T) {
+	const preamble = `\usepackage{amsmath}\def\zz{\par}\newtheorem{thm}{T}`
+	for name, body := range map[string]string{
+		"theorem-equation":   `\begin{thm}e\begin{equation*}W\zz\end{equation*}\end{thm}`,
+		"theorem-bracket":    `\begin{thm}e\[W\zz\]\end{thm}`,
+		"after-list-bracket": `\begin{itemize}\item a\end{itemize}\[W\zz\]`,
+		"theorem-edef":       `\begin{thm}e \edef\x{\zz}\end{thm}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := New()
+			e.SetFont(spMock{})
+			vboxHeightIn(t, e, preamble, body)
+		})
+	}
+}
