@@ -2,7 +2,6 @@ package engine
 
 import (
 	"os"
-	"path/filepath"
 	"testing"
 )
 
@@ -128,9 +127,10 @@ func TestPlainSortIgnoresBraces(t *testing.T) {
 // An unbalanced group from a split name closed the list and restarted its
 // numbering.
 func TestBracedAuthorKeepsBalance(t *testing.T) {
-	dir := t.TempDir()
-	t.Chdir(dir)
-	base := filepath.Join(dir, "refs")
+	// A bare name, as a document writes it: a Windows temporary path holds
+	// backslashes and "~", which TeX reads as its own.
+	t.Chdir(t.TempDir())
+	base := "refs"
 	bib := "@misc{a, author = {{Qualcomm Technologies, Inc.}}, title = {Codec}, year = {2025}}\n" +
 		"@misc{b, author = {Smith, John}, title = {Books}, year = {2026}}\n"
 	if err := os.WriteFile(base+".bib", []byte(bib), 0o644); err != nil {
