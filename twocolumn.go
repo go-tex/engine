@@ -675,7 +675,11 @@ func (e *Engine) paginateTwoColFlow(list []node, bands []pendingBand, colW, page
 		e.vsize = savedVsize
 		return left, right, next
 	}
-	for start := 0; ; {
+	// The first column of a region starts at its first box, as every later column
+	// does (`to` above) and every one-column page does. TeX's page builder deletes
+	// glue, kerns and penalties while the page holds no box (tex.web §1000, "If the
+	// current page is empty and node p is to be deleted").
+	for start := skipDiscardable(list, 0); ; {
 		// Bands whose anchor lies at or before this page top were reached on an earlier
 		// page (deferred because its top was full); they wait in pending.
 		for bi < len(bands) && bands[bi].flowIndex <= start {
@@ -792,7 +796,11 @@ func (e *Engine) assembleTwoColumnPage(bands []*boxNode, left, right []node, col
 	rsets, right := takePageCounterSets(right)
 	e.carrySets = append(e.carrySets, append(lsets, rsets...)...)
 	mk := func(slice []node) *boxNode {
-		b := vpackSP(slice, packNatural, 0)
+		// Each column is a page to TeX's builder, so each takes its own \topskip
+		// (tex.web §1001), which findPageBreak has already charged it for. The
+		// \topskip of the page around them measures the columns' whole height
+		// and so adds nothing once a column is taller than it.
+		b := vpackSP(e.withTopskip(slice), packNatural, 0)
 		b.width = colW
 		return b
 	}
