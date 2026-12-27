@@ -159,6 +159,12 @@ func displayLeftEdge(b *boxNode) int {
 // so it is spelled out here rather than left to a zero value.
 func (e *Engine) lastLinePreDisplaySize() int {
 	const maxDimen = 1073741823
+	// A display straight after a display is that same head=tail: TeX is still in the
+	// interrupted paragraph and its list is empty, while the last box here is the
+	// previous formula.
+	if e.afterDisplay() {
+		return -maxDimen
+	}
 	for i := len(e.mvl) - 1; i >= 0; i-- {
 		if b, ok := e.mvl[i].(*boxNode); ok && b != nil {
 			quad := 0

@@ -45,6 +45,7 @@ func (e *Engine) doEquationBody() {
 		e.recordRefMeta(k) // keep the typed-reference metadata (\autoref/\cref)
 	}
 
+	e.openDisplayInVMode(false)
 	e.endParagraphAtDisplay()
 	fil := glueNode{spec: glueSpec{stretch: unity, stretchOrder: 1}}
 	row := []node{fil, m, fil}
@@ -75,6 +76,8 @@ func (e *Engine) doEquationStar(name string) {
 			e.recordRefMeta(k)
 		}
 	}
+	// \displaymath is \[; equation* is amsmath's, a plain $$.
+	e.openDisplayInVMode(name == "displaymath")
 	e.endParagraphAtDisplay()
 	fil := glueNode{spec: glueSpec{stretch: unity, stretchOrder: 1}}
 	row := []node{fil, m, fil}

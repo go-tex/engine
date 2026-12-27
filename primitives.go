@@ -1943,7 +1943,7 @@ func (e *Engine) loadMore() {
 		e.grabUndelimited()
 		e.grabUndelimited()
 	})
-	e.prim("[", func(e *Engine) { e.doDelimitedMath("]", true) })  // \[ … \] display math
+	e.prim("[", func(e *Engine) { e.doDisplayBrackets() })         // \[ … \] display math
 	e.prim("(", func(e *Engine) { e.doDelimitedMath(")", false) }) // \( … \) inline math
 	e.prim("]", func(e *Engine) {})                                // consumed by \[
 	e.prim(")", func(e *Engine) {})                                // consumed by \(
