@@ -72,6 +72,14 @@ func (e *Engine) doInternalLink(target bool) {
 	}
 	list, _ := e.grabHboxList()
 	e.curColor = save
+	// An anchor with nothing to show, met between paragraphs, is a whatsit and
+	// stays in the vertical list: hyperref's \hyper@@anchor emits its \pdfdest
+	// through \Hy@raisedlink, which never says \leavevmode. Placing it inline
+	// opened a paragraph, a blank line before whatever followed.
+	if target && !e.inPar && len(list) == 0 {
+		e.place(specialNode{dest: name, srcLine: e.curSrcLine})
+		return
+	}
 	e.placeInline(internalLinkNode{name: name, target: target, inner: hpackSP(list, packNatural, 0)})
 }
 

@@ -462,6 +462,9 @@ func paintVListSP(sb *strings.Builder, b *boxNode, x, top float64, font fontFace
 			tl.addPhrase(c.src, x, spToPt(c.width), cy+spToPt(c.height), mathLayerSize(c))
 			cy += spToPt(c.height + c.depth)
 		case specialNode: // a driver literal between two vertical items
+			if c.dest != "" {
+				fmt.Fprintf(sb, `<g id="%s"></g>`, escapeXMLAttr(c.dest))
+			}
 			if lit, ok := specialLiteral(c.text, x, cy); ok {
 				sb.WriteString(lit)
 			}

@@ -34,7 +34,8 @@ const gotexSpecial = "gotex:"
 // no dimensions to the box that carries it.
 type specialNode struct {
 	text    string
-	srcLine int // 1-based source line (0 = unknown)
+	dest    string // a named destination set here (an empty \hypertarget between paragraphs)
+	srcLine int    // 1-based source line (0 = unknown)
 }
 
 func (specialNode) isNode() {}

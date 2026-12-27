@@ -3054,7 +3054,7 @@ func (e *Engine) shiftAndPlace(shift int, vertical bool) {
 // \addpenalty/\addvspace of a \section added their skip to it instead of taking the
 // larger — 15pt too much under the title block (2204.01369, tectonic 0.17.0).
 func (e *Engine) lastSkip() glueSpec {
-	list := withoutTrailingMarkers(*e.currentList())
+	list := withoutTrailingAnchors(*e.currentList())
 	if len(list) == 0 {
 		return glueSpec{}
 	}
@@ -3076,6 +3076,22 @@ func (e *Engine) lastPenalty() int {
 		return p.penalty
 	}
 	return 0
+}
+
+// withoutTrailingAnchors also looks through named destinations, for \lastskip:
+// hyperref's \new@pdflink (hpdftex.def) saves \lastskip before its \pdfdest and
+// puts it back after, \Hy@SaveLastskip and \Hy@RestoreLastskip.
+func withoutTrailingAnchors(list []node) []node {
+	for {
+		list = withoutTrailingMarkers(list)
+		if len(list) == 0 {
+			return list
+		}
+		if s, ok := list[len(list)-1].(specialNode); !ok || s.dest == "" {
+			return list
+		}
+		list = list[:len(list)-1]
+	}
 }
 
 // withoutTrailingMarkers drops the engine's own page-style markers from the end of

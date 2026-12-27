@@ -113,17 +113,10 @@ func (e *Engine) lastGlueOnPage() (glueSpec, bool) {
 }
 
 // lastGlueIndex is the index of the glue that ends the main vertical list once
-// trailing pageStyleNode markers are looked through, or -1 when it ends otherwise.
+// trailing markers and destinations are looked through (withoutTrailingAnchors),
+// or -1 when it ends otherwise.
 func (e *Engine) lastGlueIndex() int {
-	n := len(e.mvl)
-	for n > 0 {
-		if _, ok := e.mvl[n-1].(pageStyleNode); ok {
-			n--
-			continue
-		}
-		break
-	}
-	if n > 0 {
+	if n := len(withoutTrailingAnchors(e.mvl)); n > 0 {
 		if _, ok := e.mvl[n-1].(glueNode); ok {
 			return n - 1
 		}
