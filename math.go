@@ -955,8 +955,6 @@ var mathNoise = map[string]struct {
 	// \newcommand{\foo}[1]{\mbox{#1}} → \leavevmode\hbox{…}, and the layer printed the
 	// name as text. In maths mode it is a no-op (tex.web §1090 acts in vertical mode only).
 	"leavevmode": {0, ``},
-	// A paragraph break has no meaning in a formula. See flattenMathBody.
-	"par": {0, ``},
 	// \tag{n} is the equation's NUMBER, not part of the formula. The equation
 	// environment reads it (equation.go) but \[ … \tag{1}\] does not go through that
 	// path, so the tag reached the maths layer and dropped the whole display: one

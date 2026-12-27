@@ -318,3 +318,22 @@ func TestAParFromAMacroDoesNotRunAway(t *testing.T) {
 		})
 	}
 }
+
+// A list opening after a full-width box and two spaces: LaTeX's \unskip\par
+// leaves no glue on the line, so they do not make a second, empty one.
+func TestAListAfterABoxAndSpacesTakesNoBlankLine(t *testing.T) {
+	body := func(space, env, item string) string {
+		return `\noindent\vrule width\hsize height6.5pt depth1.5pt\relax` + space +
+			`\begin{` + env + `}` + item + `\R\end{` + env + `}`
+	}
+	for _, c := range []struct{ env, item string }{{"quote", ""}, {"itemize", `\item `}} {
+		height := func(space string) float64 {
+			e := New()
+			e.SetFont(spMock{})
+			return vboxHeightIn(t, e, "", body(space, c.env, c.item))
+		}
+		if got, want := height(`\space\space`), height(""); math.Abs(got-want) > 0.001 {
+			t.Errorf("%s: ht = %vpt with a space, %vpt without", c.env, got, want)
+		}
+	}
+}
