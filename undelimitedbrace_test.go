@@ -38,3 +38,10 @@ func TestExtraBraceEndsUndelimitedCall(t *testing.T) {
 		t.Error("the abandoned call did not end the paragraph before closing the group")
 	}
 }
+
+// At the end of the input there is no token to look at: the argument is empty.
+func TestUndelimitedArgumentAtEndOfInputIsEmpty(t *testing.T) {
+	if got := runExpr(t, `\def\eat#1{\message{[\detokenize{#1}]}}\eat`); got != "[]" {
+		t.Errorf("argument at the end of input = %q, want []", got)
+	}
+}
