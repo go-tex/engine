@@ -8,6 +8,7 @@
 package main
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -127,11 +128,17 @@ func run(args []string, stdout, stderr io.Writer) int {
 		}
 	}
 	pages, diag, err := writeOutput(src, outName, *format, opt)
-	if err != nil {
+	switch {
+	case errors.Is(err, engine.ErrNoPages):
+		// pdfTeX's answer to a document that typesets nothing: say so, write
+		// no file, and succeed.
+		fmt.Fprintln(stdout, "gotex: no pages of output")
+	case err != nil:
 		fmt.Fprintf(stderr, "gotex: %v\n", err)
 		return 1
+	default:
+		fmt.Fprintf(stdout, "gotex: wrote %s (%d page%s)\n", outName, pages, plural(pages))
 	}
-	fmt.Fprintf(stdout, "gotex: wrote %s (%d page%s)\n", outName, pages, plural(pages))
 	// ⛔ \showthe IS NOT BEHIND A FLAG. The user asked for it by name in the document,
 	// and tex.web:23721-23726 writes it to the log and the terminal whatever the
 	// interaction mode. Putting it behind -messages hid it from our own measurement

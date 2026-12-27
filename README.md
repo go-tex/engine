@@ -63,6 +63,11 @@ out, _ := engine.New().Run(`\def\twice#1{#1#1}\message{\twice{\twice A}}`)
 // out == "AAAA"
 ```
 
+A document that typesets nothing is not a failure: as with pdfTeX, `gotex` says
+`no pages of output`, exits 0 and writes no PDF (a file already at the
+destination is left as it is). The `CompileToPDF` functions return
+`ErrNoPages` for it.
+
 ## Real-world documents (lenient mode)
 
 A real third-party paper pulls in classes, packages, fonts, figures and `.bib`
