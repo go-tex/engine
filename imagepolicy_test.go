@@ -160,7 +160,12 @@ func TestExtensionSearchStaysInsideRoot(t *testing.T) {
 func TestImageInsideRootsIsStillEmbedded(t *testing.T) {
 	_, outside := imageTree(t)
 	abs := filepath.ToSlash(outside)
+	writeTestPNG(t, "figs/both.png")
+	writeTestPNG(t, outside+"/both.png")
 	cases := []struct{ name, texinputs, readAny, body string }{
+		// A directory the document may not read does not hide the same name in a
+		// later one that it may.
+		{"graphicspath passes over an outside directory", "", "", `\graphicspath{{../outside/}{figs/}}\includegraphics{both.png}`},
 		{"relative", "", "", `\includegraphics{pic.png}`},
 		{"includegraphics of a PDF", "", "", `\includegraphics{page.pdf}`},
 		{"includepdf", "", "", `text \includepdf{page.pdf}`},
