@@ -29,15 +29,14 @@ func (e *Engine) endParagraphAtDisplay() {
 	e.endParagraph()
 }
 
-// labelPending says that a theorem head waits for \everypar to set it
-// (\if@inlabel, latex.go's \gotex@deferhead). A pending \item label is left as
-// it was before a display.
+// labelPending says that a label waits for \everypar to set it (\if@inlabel):
+// latex.go's \gotex@deferhead, or a class's own \deferred@thm@head (amsart.cls).
+// Left pending past a display, it reaches the next theorem, which then drops the
+// skips around it.
 func (e *Engine) labelPending() bool {
-	for _, name := range []string{"if@gotexhead", "if@inlabel"} {
-		m := e.eq[name]
-		if m == nil || m.kind != mPrim || m.name != "iftrue" {
-			return false
-		}
+	m := e.eq["if@inlabel"]
+	if m == nil || m.kind != mPrim || m.name != "iftrue" {
+		return false
 	}
 	return true
 }

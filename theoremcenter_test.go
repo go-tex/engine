@@ -6,6 +6,7 @@ package engine
 import (
 	"math"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -334,6 +335,49 @@ func TestAListAfterABoxAndSpacesTakesNoBlankLine(t *testing.T) {
 		}
 		if got, want := height(`\space\space`), height(""); math.Abs(got-want) > 0.001 {
 			t.Errorf("%s: ht = %vpt with a space, %vpt without", c.env, got, want)
+		}
+	}
+}
+
+// A class may defer its own heads: amsart.cls's \deferred@thm@head sets
+// \if@inlabel and never \if@gotexhead. A display right after one gives it its
+// line, so the next theorem finds no label pending and keeps its skips.
+// tectonic's values.
+func TestClassDeferredHeadBeforeADisplay(t *testing.T) {
+	preamble := `\usepackage{amsthm}\newtheorem{thm}{T}` +
+		`\makeatletter\def\H{\par\global\@inlabeltrue` +
+		`\everypar{\global\@inlabelfalse{\setbox\z@\lastbox}\unhbox\@labels\everypar{}}` +
+		`\sbox\@labels{\vrule width0pt height8pt\relax H }}\makeatother`
+	checkTypedHeights(t, preamble, []heightCase{
+		{"bracket", `\H\[a=b\]\begin{thm}\R\end{thm}`, 80},
+		{"dollar", `\H$$a=b$$\begin{thm}\R\end{thm}`, 70.5},
+		{"equation", `\H\begin{equation}a=b\end{equation}\begin{thm}\R\end{thm}`, 70.5},
+	})
+}
+
+// LaTeX rejects a group closed around a head still waiting; this engine goes on.
+// The group takes the local \everypar with it, so the head is armed again
+// outside: the next paragraph sets it, rather than a later list's label being
+// pushed away behind it.
+func TestTheoremHeadOutlivesAClosedGroup(t *testing.T) {
+	for name, opening := range map[string]string{
+		"one": `{\begin{thm}}`,
+		"two": `{{\begin{thm}}}`,
+	} {
+		e := New()
+		e.SetFont(spMock{})
+		e.lenient = true
+		if err := e.LoadLaTeX(); err != nil {
+			t.Fatal(err)
+		}
+		log, err := e.Run(`\documentclass{article}\usepackage{amsthm}\newtheorem{thm}{T}` +
+			`\makeatletter\def\P#1{\message{#1=\if@inlabel pending\else set\fi;}}\makeatother` +
+			`\begin{document}` + opening + `\P{before}Body.\par\P{after}\end{thm}\end{document}`)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if !strings.Contains(log, "before=pending;") || !strings.Contains(log, "after=set;") {
+			t.Errorf("%s: log = %q, want the head pending, then set", name, log)
 		}
 	}
 }

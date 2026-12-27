@@ -1113,8 +1113,13 @@ const MiniLaTeXKernel = `
 % a paragraph starts, clearing \if@inlabel.
 \def\gotex@deferhead#1{\if@endpe\@restorepar\@endpefalse\fi\global\@inlabeltrue
   \@gotexheadtrue
-  \everypar{\gotex@thmeverypar}%
+  \everypar{\gotex@thmeverypar}\aftergroup\gotex@rearmhead
   \global\setbox\@labels\hbox{\unhbox\@labels#1}}
+% A group closed around a head still waiting (LaTeX rejects that input, this
+% engine goes on) takes the local \everypar with it: the head would pile up with
+% later ones and push the next list's label off the page. Arm it again outside.
+\def\gotex@rearmhead{\if@gotexhead\if@inlabel
+  \everypar{\gotex@thmeverypar}\aftergroup\gotex@rearmhead\fi\fi}
 \def\gotex@thmeverypar{\@minipagefalse\@noparitemfalse\@gotexheadfalse
   \if@inlabel\global\@inlabelfalse{\setbox\z@\lastbox}\unhbox\@labels\fi
   \if@nobreak\@nobreakfalse\clubpenalty\@M
