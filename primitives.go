@@ -2101,6 +2101,7 @@ func (e *Engine) loadMore() {
 	e.prim("label", func(e *Engine) { e.doLabel() })
 	e.prim("ref", func(e *Engine) { e.doRef() })
 	e.prim("pageref", func(e *Engine) { e.doPageref() })
+	e.prim("gotex@notepage", func(e *Engine) { e.doNotePage() })
 	e.prim("eqref", func(e *Engine) { e.doEqref() })
 	e.prim("cite", func(e *Engine) { e.doCite() })
 	e.prim("@tocentry", func(e *Engine) { e.doTOCEntry() })

@@ -1933,7 +1933,9 @@ func (e *Engine) matchParams(params []tok) [][]tok {
 			case len(delim) == 0 && braceEnd && j == len(params):
 				args = append(args, e.grabUntilBrace())
 			case len(delim) == 0:
-				args = append(args, e.grabUndelimited())
+				if !e.extraBraceEndsCall() {
+					args = append(args, e.grabUndelimited())
+				}
 			default:
 				args = append(args, e.grabDelimited(delim))
 			}
@@ -1948,6 +1950,27 @@ func (e *Engine) matchParams(params []tok) [][]tok {
 		i++
 	}
 	return args
+}
+
+// extraBraceEndsCall is tex.web §395 for an undelimited parameter: a right brace
+// where the argument should start matches nothing, so TeX puts it back, inserts
+// \par in front of it and abandons the call, \long or not. Taken as the argument,
+// it left the group it closes open: in \hbox{\@firstoftwo{X}} the box then read
+// past its own end, and inside \twocolumn[...] the document went with it.
+func (e *Engine) extraBraceEndsCall() bool {
+	e.skipOptSpace()
+	t, ok := e.getNext()
+	if !ok {
+		return false
+	}
+	e.back(t)
+	if t.cat != catEnd || t.cs_ {
+		return false
+	}
+	e.back(tok{cs_: true, cs: "par"})
+	e.argRunaway = true
+	e.noteExtraBrace()
+	return true
 }
 
 // grabOptArg reads the optional first argument of a LaTeX macro: the content of a

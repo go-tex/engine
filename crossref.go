@@ -72,6 +72,14 @@ func (e *Engine) doPageref() {
 	e.pushString("??")
 }
 
+// doNotePage is \gotex@notepage: it leaves in \gotex@notedpage what \thepage
+// would print here, for a \message to expand — the engine's \thepage is not
+// expandable.
+func (e *Engine) doNotePage() {
+	s := formatPageNumber(e.pageOrdinal(), e.pageNumStyle)
+	e.define("gotex@notedpage", &meaning{kind: mMacro, body: stringToToks(s)}, true)
+}
+
 // finalizePages resolves every marker this run recorded — table of contents,
 // index and \label — into the page it fell on, now that the document has been
 // broken into pages.
