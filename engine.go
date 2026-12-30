@@ -1960,15 +1960,19 @@ func (e *Engine) matchParams(params []tok) [][]tok {
 //
 // Only there (groupFence is set by the band alone): the engine's own macros
 // still meet a } where the LaTeX ones they stand for do not (\@imakepicbox,
-// \gotex@ifsubstr...), so elsewhere the call keeps the brace as before.
+// \gotex@ifsubstr...), so elsewhere the call keeps the brace as before, and
+// nothing is peeked at or skipped here: grabUndelimited does its own reading.
 func (e *Engine) extraBraceEndsCall() bool {
+	if e.groupFence == 0 {
+		return false
+	}
 	e.skipOptSpace()
 	t, ok := e.getNext()
 	if !ok {
 		return false
 	}
 	e.back(t)
-	if e.groupFence == 0 || t.cat != catEnd || t.cs_ {
+	if t.cat != catEnd || t.cs_ {
 		return false
 	}
 	e.back(tok{cs_: true, cs: "par"})

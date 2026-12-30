@@ -43,6 +43,20 @@ func TestExtraBraceEndsUndelimitedCall(t *testing.T) {
 	}
 }
 
+// Outside the band the look for a } does not read the input at all: a space in
+// front of the brace is still there for whoever reads next.
+func TestNoLookForAnExtraBraceOutsideTheBand(t *testing.T) {
+	e := New()
+	e.back(tok{cat: catEnd})
+	e.back(tok{cat: catSpace})
+	if e.extraBraceEndsCall() {
+		t.Error("a call outside the band was abandoned")
+	}
+	if next, ok := e.getNext(); !ok || next.cat != catSpace {
+		t.Errorf("next token = %+v, want the space, unread", next)
+	}
+}
+
 // At the end of the input there is no token to look at: the argument is empty.
 func TestUndelimitedArgumentAtEndOfInputIsEmpty(t *testing.T) {
 	if got := runExpr(t, `\def\eat#1{\message{[\detokenize{#1}]}}\eat`); got != "[]" {
