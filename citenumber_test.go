@@ -17,8 +17,10 @@ func citeNumberText(t *testing.T, src string) string {
 // A class whose thebibliography is a \list without \usecounter, as
 // openjournal.cls (its \usecounter{enumiv} is commented out). \item steps no
 // counter there, so \label recorded whatever number was stepped last: every
-// \cite printed the number of the last section. The numbers are those
-// pdflatex prints for that class from the same bare \bibitem (natbib).
+// \cite printed the number of the last section. The numbers are those LaTeX
+// prints for that class from the same bare \bibitem (natbib). A second
+// bibliography counts on: natbib zeroes its counter only inside its own
+// thebibliography, which the class has redefined.
 func TestCiteInAnUnnumberedBibliographyListGetsItsOwnNumber(t *testing.T) {
 	got := citeNumberText(t, `\renewenvironment{thebibliography}[1]{\list{}{}}{\endlist}
 \begin{document}
@@ -34,7 +36,7 @@ Cites \cite{a}\cite{b}\cite{c}.
 \end{thebibliography}
 Again \cite{d}.
 `)
-	for _, want := range []string{"Cites[1][2][3].", "Again[1]."} {
+	for _, want := range []string{"Cites[1][2][3].", "Again[4]."} {
 		if !strings.Contains(got, want) {
 			t.Errorf("missing %q in %q", want, got)
 		}
@@ -126,7 +128,7 @@ Then \cite{z}.
 `, "Then[1].")
 }
 
-// Only the outermost \list restarts the count: one inside an entry must not.
+// A list inside an entry leaves the count alone.
 func TestAListInAnUnnumberedEntryKeepsTheCount(t *testing.T) {
 	wantText(t, "article", unnumberedBib+`\begin{document}
 Cites \cite{a}\cite{b}\cite{c}.

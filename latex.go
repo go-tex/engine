@@ -625,8 +625,10 @@ const MiniLaTeXKernel = `
 % (natbib.sty's \@lbibitem, \global\advance\c@NAT@ctr\@ne), and so does this.
 % The count is private: \c@bibitem belongs to the class-less bibliography below
 % and to any \newcounter{bibitem}. The advance is global, as \refstepcounter's
-% is, so a group left open inside an entry cannot take a number back; \list
-% restarts the count at its outermost level.
+% is, so a group left open inside an entry cannot take a number back. Nothing
+% restarts it: natbib zeroes its counter only inside its own thebibliography
+% (natbib.sty:1063-1068), which such a class has redefined, so a second
+% bibliography counts on.
 \newcount\gotex@bibcount
 \def\gotex@bibstep{\if@nmbrlist\else\global\advance\gotex@bibcount by1\relax\fi}
 \def\gotex@lbibitem[#1]#2{\item[\@biblabel{#1}\hfill]\gotex@bibstep\def\@currentlabel{#1}\label{#2}\ignorespaces}
