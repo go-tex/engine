@@ -1780,10 +1780,7 @@ func (e *Engine) getXToken() (tok, bool) {
 			// A \protected macro stays a token while an \edef (or \message,
 			// \write, \special) is building its list, and expands only when it
 			// is executed. That is the whole point of the prefix.
-			// The maths layer is the exception for format.go's three spacing
-			// WORDS: it does not know their names, only what they stand for.
-			// Their punctuation siblings it knows (mathSpace).
-			if m.protected && e.expandDepth > 0 && !(e.mathFlatten && mathSpaceWord[t.cs]) {
+			if m.protected && e.expandDepth > 0 {
 				return t, true
 			}
 			if len(e.parList) > maxParNodes {

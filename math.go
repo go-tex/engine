@@ -1065,12 +1065,6 @@ var mathSpace = map[string]bool{
 	",": true, ";": true, ":": true, "!": true, "quad": true, "qquad": true,
 }
 
-// mathSpaceWord are format.go's \protected spacing words, which flattening for
-// the maths layer expands all the same.
-var mathSpaceWord = map[string]bool{
-	"thinspace": true, "enspace": true, "negthinspace": true,
-}
-
 var mathFontSwitch = map[string]bool{
 	"tiny": true, "scriptsize": true, "footnotesize": true, "small": true,
 	"normalsize": true, "large": true, "Large": true, "LARGE": true,
