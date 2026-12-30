@@ -50,7 +50,9 @@ func TestSpacingMacrosLeaveWhatFollows(t *testing.T) {
 }
 
 // \kern in vertical mode is a vertical kern, so each of them starts a paragraph
-// first, as the reference's \leavevmode@ifvmode does.
+// first, as the reference's \leavevmode@ifvmode does. This does not tell the
+// kerns from the \hskip they replaced, which started a paragraph too: it guards
+// \gotexleavevmode in the definitions.
 func TestSpacingMacrosStartAParagraph(t *testing.T) {
 	for _, name := range []string{`\,`, `\:`, `\;`, `\!`, `\thinspace`, `\negthinspace`, `\enspace`} {
 		e, err := buildEngine(Options{}, true)
@@ -83,6 +85,71 @@ func TestSpacingMacrosStaySpacesInTheTextLayer(t *testing.T) {
 		if got := !strings.Contains(pages[0], "leftright"); got != want {
 			t.Errorf("%s: the text layer separates the two words = %v, want %v", macro, got, want)
 		}
+	}
+}
+
+// Words joined by a spacing command are two words (tex.web:17578 and :17608 step
+// over font kerns only). Hyphenated as one, "mag\,arcsec" broke as "mag a-/rcsec".
+// "|" stands for an explicit kern, "-" for a hyphenation point.
+func TestExplicitKernsEndAWordForHyphenation(t *testing.T) {
+	e, err := buildEngine(Options{}, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hyphenated := func(src string) (string, int) {
+		if _, err := e.Run(`\setbox0=\hbox{x ` + src + `}`); err != nil {
+			t.Fatal(err)
+		}
+		var b strings.Builder
+		fontKerns := 0
+		for _, n := range e.hyphenateList(e.box[0].list) {
+			switch c := n.(type) {
+			case charNode:
+				b.WriteRune(c.ch)
+			case glueNode:
+				b.WriteByte(' ')
+			case discNode:
+				b.WriteByte('-')
+			case kernNode:
+				if c.font {
+					fontKerns++
+				} else {
+					b.WriteByte('|')
+				}
+			}
+		}
+		return b.String(), fontKerns
+	}
+	for src, want := range map[string]string{
+		`mag\,arcsec`:    "x mag|arcsec",
+		`Prof\,Anderson`: "x Prof|Anderson",
+		`pixel\,center`:  "x pixel|center",
+		`Dr\,Johnson`:    "x Dr|Johnson",
+		`per\!cent`:      "x per|cent",
+		// An explicit kern between the glue and the word, too.
+		`\kern1pt photography`: "x |photography",
+		// It ends the word and permits its hyphenation (tex.web:17641).
+		`photography\,x`: "x pho-tog-ra-phy|x",
+	} {
+		if got, _ := hyphenated(src); got != want {
+			t.Errorf("%s: %q, want %q", src, got, want)
+		}
+	}
+	got, fontKerns := hyphenated("Waterfall")
+	if fontKerns == 0 {
+		t.Fatal("the witness has no font kern: choose another word")
+	}
+	if !strings.Contains(got, "-") {
+		t.Errorf("a word with a font kern: %q, want it hyphenated", got)
+	}
+}
+
+// Maths drops the two names the text definitions are made of; without that
+// "$a\enspace b$" stops the document.
+func TestSpacingMacrosInMaths(t *testing.T) {
+	if _, err := CompileToSVGPages([]byte(`\documentclass{article}\begin{document}`+
+		`$a\enspace b$ $a\thinspace b$\end{document}`), Options{}); err != nil {
+		t.Fatal(err)
 	}
 }
 
