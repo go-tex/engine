@@ -1828,7 +1828,10 @@ func (e *Engine) expandList(ts []tok) []tok {
 	return out
 }
 
-func (e *Engine) pushString(s string) {
+func (e *Engine) pushString(s string) { e.push(otherToks(s)) }
+
+// otherToks is s as "other" characters and space tokens, as \string writes them.
+func otherToks(s string) []tok {
 	ts := make([]tok, 0, len(s))
 	for _, r := range s {
 		c := catOther
@@ -1837,7 +1840,7 @@ func (e *Engine) pushString(s string) {
 		}
 		ts = append(ts, chTok(r, c))
 	}
-	e.push(ts)
+	return ts
 }
 
 func roman(n int) string {

@@ -271,14 +271,19 @@ func (e *Engine) readTag() (text string, star bool) {
 }
 
 // textToHbox packs a literal string as an hbox in the current font (used for the
-// equation number).
+// equation number). The number is \theequation expanded, so a spacing command in
+// it is there by name, and is set as its kern.
 func (e *Engine) textToHbox(s string) *boxNode {
 	if e.curFont == nil {
 		return hpackSP(nil, packNatural, 0)
 	}
 	var l []node
-	for _, r := range s {
-		l = e.appendChar(l, r)
+	for _, t := range storedSpacing(otherToks(s)) {
+		if t.cs_ {
+			l = append(l, storedSpaceKern(t.cs, e.curFont.sizePt()))
+			continue
+		}
+		l = e.appendChar(l, t.ch)
 	}
 	return hpackSP(l, packNatural, 0)
 }

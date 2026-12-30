@@ -73,9 +73,12 @@ const Plain = `
 % space to a reader, which is what the glue told it: without it "1.1.\enspace A"
 % copies out as "1.1.A".
 \def\gotexleavevmode{\ifvmode\leavevmode\fi}
-\def\enspace{\gotexleavevmode\kern.5em \gotexspacekern}
-\def\thinspace{\gotexleavevmode\kern.16667em \gotexspacekern}
-\def\negthinspace{\gotexleavevmode\kern-.16667em }
+% They are \protected, as the reference's are robust: an \edef, a \label or a
+% contents title keeps the command, not the kern it stands for. Expanded there,
+% \ref printed the source of the kern on the page.
+\protected\def\enspace{\gotexleavevmode\kern.5em \gotexspacekern}
+\protected\def\thinspace{\gotexleavevmode\kern.16667em \gotexspacekern}
+\protected\def\negthinspace{\gotexleavevmode\kern-.16667em }
 % TeX's four spacing commands, named by punctuation. They are measured in math
 % units, where 18mu is 1em: \, is 3mu, \: is 4mu, \; is 5mu and \! is −3mu. The
 % engine sets them as ordinary horizontal space of the same width, which is what
@@ -84,8 +87,8 @@ const Plain = `
 % were undefined.
 \let\,\thinspace
 \let\!\negthinspace
-\def\:{\gotexleavevmode\kern.22222em \gotexspacekern}
-\def\;{\gotexleavevmode\kern.27778em \gotexspacekern}
+\protected\def\:{\gotexleavevmode\kern.22222em \gotexspacekern}
+\protected\def\;{\gotexleavevmode\kern.27778em \gotexspacekern}
 \def\raggedright{\rightskip=0pt plus 1fil\leftskip=0pt\parindent=0pt\relax}
 \def\justified{\rightskip=0pt\relax}
 % \vfill is a PRIMITIVE here (primitives.go), bound to fill_glue = 0pt plus 1fill as

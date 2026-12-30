@@ -143,7 +143,7 @@ func (e *Engine) recordRefMeta(key string) {
 // unknown key yields "??" (the link that real hyperref adds is not modelled).
 func (e *Engine) doAutoref() {
 	key := e.readBraceName()
-	e.pushString(e.autorefText(key))
+	e.pushStored(e.autorefText(key))
 }
 
 // autorefText returns the \autoref rendering for key.
@@ -178,7 +178,7 @@ func (e *Engine) autorefText(key string) string {
 func (e *Engine) doNameref() {
 	key := e.readBraceName()
 	if v, ok := e.refNames[key]; ok && v != "" {
-		e.pushString(v)
+		e.pushStored(v)
 		return
 	}
 	e.pushString("??")
@@ -197,7 +197,7 @@ func (e *Engine) doCref(capital bool) {
 			return
 		}
 	}
-	e.pushString(e.crefText(keys, capital))
+	e.pushStored(e.crefText(keys, capital))
 }
 
 // crefText renders one or more keys in cleveref style. A single key gives
@@ -549,7 +549,7 @@ func (e *Engine) crefFormatted(key string, capital bool) ([]tok, bool) {
 		if n, w := crefParamAt(tpl, i); n > 0 {
 			i += w - 1
 			if n == 1 {
-				out = append(out, stringToToks(num)...)
+				out = append(out, storedSpacing(stringToToks(num))...)
 			}
 			continue // #2 and #3 are cleveref's hyperlink wrappers: nothing here
 		}
