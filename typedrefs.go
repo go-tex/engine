@@ -178,7 +178,7 @@ func (e *Engine) autorefText(key string) string {
 func (e *Engine) doNameref() {
 	key := e.readBraceName()
 	if v, ok := e.refNames[key]; ok && v != "" {
-		e.pushStored(v)
+		e.pushString(v)
 		return
 	}
 	e.pushString("??")

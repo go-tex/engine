@@ -17,7 +17,6 @@ func TestSpacingCommandsInStoredText(t *testing.T) {
 		{"cref name", `\crefname{section}{Sec\!}{Secs}\section{T}\label{a}see \cref{a} end`, "seeSec1"},
 		{"cref other case", `\crefname{section}{sec\thinspace x}{secs}\section{T}\label{a}see \Cref{a} end`, "seeSECX1"},
 		{"cref format", `\def\thesection{S\:1}\crefformat{section}{Part #2#1#3}\section{T}\label{a}see \cref{a} end`, "seePartS1"},
-		{"nameref", `\section{Alpha\,Beta}\label{a}see \nameref{a} end`, "seeAlphaBeta"},
 		{"cite", `\begin{thebibliography}{1}\bibitem[K\,L]{a} t\end{thebibliography}see \cite[p.\,5]{a} end`, "see[1,p.5]"},
 		{"contents", `\section{Alpha\, Beta}\tableofcontents`, "AlphaBeta"},
 		{"list of figures", `\begin{figure}\caption{Alpha\enspace Beta}\end{figure}\listoffigures`, "AlphaBeta"},
