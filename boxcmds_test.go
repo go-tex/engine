@@ -135,6 +135,22 @@ func TestMakeboxAlignCenter(t *testing.T) {
 	}
 }
 
+// raisedBox is the box \raisebox built in a document that holds nothing else.
+// \raisebox starts a paragraph, so the main list holds the line, and the raised
+// box is the last box of that line, after the indentation.
+func raisedBox(t *testing.T, e *Engine) *boxNode {
+	t.Helper()
+	lines := topBoxes(e.mvl)
+	if len(lines) != 1 {
+		t.Fatalf("main list holds %d boxes, want the one line", len(lines))
+	}
+	boxes := topBoxes(lines[0].list)
+	if len(boxes) == 0 {
+		t.Fatal("the line holds no box")
+	}
+	return boxes[len(boxes)-1]
+}
+
 // \raisebox{5pt}{x} raises the content box by 5pt: shift is positive-downward, so
 // a raise stores shift = -5pt.
 func TestRaiseboxShift(t *testing.T) {
@@ -144,7 +160,7 @@ func TestRaiseboxShift(t *testing.T) {
 	if _, err := e.Run(`\raisebox{5pt}{x}`); err != nil {
 		t.Fatal(err)
 	}
-	b := topBoxes(e.mvl)[0]
+	b := raisedBox(t, e)
 	if want := -5 * unity; b.shift != want {
 		t.Errorf("raisebox shift = %d sp, want %d (raised 5pt)", b.shift, want)
 	}
@@ -158,7 +174,7 @@ func TestRaiseboxLower(t *testing.T) {
 	if _, err := e.Run(`\raisebox{-4pt}{x}`); err != nil {
 		t.Fatal(err)
 	}
-	b := topBoxes(e.mvl)[0]
+	b := raisedBox(t, e)
 	if want := 4 * unity; b.shift != want {
 		t.Errorf("lowered shift = %d sp, want %d", b.shift, want)
 	}
@@ -173,7 +189,7 @@ func TestRaiseboxHeightDepthOverride(t *testing.T) {
 	if _, err := e.Run(`\raisebox{2pt}[10pt][3pt]{x}`); err != nil {
 		t.Fatal(err)
 	}
-	b := topBoxes(e.mvl)[0]
+	b := raisedBox(t, e)
 	if want := -2 * unity; b.shift != want {
 		t.Errorf("shift = %d sp, want %d", b.shift, want)
 	}

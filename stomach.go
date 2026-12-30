@@ -531,6 +531,7 @@ func (e *Engine) makeBox(kind boxKind) *boxNode {
 func (e *Engine) buildVBoxList() []node {
 	savedMvl, savedPar, savedIn, savedPD := e.mvl, e.parList, e.inPar, e.prevDepth
 	e.mvl, e.parList, e.inPar, e.prevDepth = nil, nil, false, ignoreDepth
+	savedItem := e.itemTextAt // a position in savedPar
 	// ⛔ e.mvl IS THE VBOX'S LIST WHILE THIS RUNS, not the page's — the swap above
 	// is what makes the page machinery fill this box. So "the current list is
 	// e.mvl" does NOT mean "outer vertical mode", and anything that must tell the
@@ -578,6 +579,7 @@ func (e *Engine) buildVBoxList() []node {
 
 	list := e.mvl
 	e.mvl, e.parList, e.inPar, e.prevDepth = savedMvl, savedPar, savedIn, savedPD
+	e.itemTextAt = savedItem
 	return list
 }
 

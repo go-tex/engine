@@ -446,7 +446,7 @@ const LaTeX2eClassLead = `
 % emulated classes (revtex, IEEEtran …) that lack a starred form reach the same
 % \gotex@dblfloat through the substrate alias (amssubstrate.go). A real bundled class
 % that defines its own \@dblfloat overrides this default and keeps its own.
-\def\@float#1{\par\medskip\begingroup\centering\def\@captype{#1}\@ifnextchar[\@gobbleopt\relax}
+\def\@float#1{\par\medskip\begingroup\gotex@holdemptyitem\centering\def\@captype{#1}\@ifnextchar[\@gobbleopt\relax}
 \def\end@float{\par\endgroup\medskip}
 \def\@dblfloat#1{\gotex@dblfloat{#1}}
 \def\end@dblfloat{\end@float}
@@ -636,6 +636,8 @@ const LaTeX2eClassLead = `
   % merged by maximum.
   \@iteminterspace
   \global\@inlabeltrue
+  % This item takes a pending empty one over: its label's paragraph is the line.
+  \global\gotex@emptyitemfalse
   \everypar{%
     \@minipagefalse % ltlists.dtx:964-965
     \if@inlabel
@@ -717,7 +719,7 @@ const LaTeX2eClassLead = `
 % ⛔ \@topsepadd is carried out of that group: LaTeX's \@trivlist opens none, so what
 % the list's body assigns (amsthm.sty's \@thm: \@topsepadd\thm@postskip, after
 % \trivlist) is what \@endparenv reads.
-\def\endtrivlist{\par\edef\gotex@next{\endgroup\@topsepadd=\the\@topsepadd\relax}\gotex@next\gotex@endparenv}
+\def\endtrivlist{\gotex@emptyitemline\par\edef\gotex@next{\endgroup\@topsepadd=\the\@topsepadd\relax}\gotex@next\gotex@endparenv}
 \def\@itemlabel{\textbullet}
 \def\item{\@ifnextchar[{\@gotexitem}{\@gotexitem[\@itemlabel]}}
 % \@iteminterspace puts \itemsep between items and nothing before the first (the
@@ -728,7 +730,36 @@ const LaTeX2eClassLead = `
 % The minipage switch is cleared by the ITEM, not by \@trivlist: ltlists.dtx's
 % \@trivlist (596-627) does not touch it, \@item's \everypar does (964-965). So an
 % \addvspace between the list's opening and its first \item is still suppressed.
-\def\@gotexitem[#1]{\par\@iteminterspace\noindent\@minipagefalse#1\ }
+% ⛔ AN EMPTY LABEL LEAVES VERTICAL MODE ALONE. \begin{center} is
+% \trivlist\item\relax, and LaTeX's \@item starts no paragraph: the spaces that
+% follow are dropped, and the first text starts the line. \noindent and "\ " here
+% set one to two interword spaces in front of it, which moved a centred line and
+% wrapped two images that fill one. \everypar takes the indentation off the one
+% paragraph, as \@item's does with \lastbox (ltlists.dtx:940-1017). The global
+% flag is for a paragraph opened inside a group, where \everypar{} is local.
+% Inside \list, \@gotexitem is \gotex@listitem, so no label is ever pending here.
+\newif\ifgotex@emptyitem
+% An item nothing was typed into still has its line, at the list's end or at its
+% next \item (ltlists.dtx: \if@inlabel\leavevmode). A list opened inside it takes
+% it over, hence \if@listfirst. A float inside it is not its text. The \hbox{} of
+% \gotex@openemptyitem's \everypar stands for LaTeX's \box\@labels, without which
+% the line has nothing on it.
+\def\gotex@emptyitemline{\ifgotex@emptyitem\leavevmode\fi}
+% verbatim sets its lines itself, without a paragraph, so no \everypar tells the
+% pending item that it has text: say so before it starts.
+\let\gotex@verbatim\verbatim
+\def\verbatim{\global\gotex@emptyitemfalse\gotex@verbatim}
+\def\gotex@holdemptyitem{\ifgotex@emptyitem\global\gotex@emptyitemfalse\everypar{}%
+  \aftergroup\global\aftergroup\gotex@emptyitemtrue\fi}
+\def\@gotexitem[#1]{\if@listfirst\else\gotex@emptyitemline\fi\par\@iteminterspace\@minipagefalse
+  \expandafter\def\expandafter\gotex@itemtmp\expandafter{#1}%
+  \ifx\gotex@itemtmp\@empty\expandafter\@firstoftwo\else\expandafter\@secondoftwo\fi
+  {\gotex@openemptyitem}{\noindent#1\ \gotex@vitem}}
+\def\gotex@openemptyitem{\global\gotex@emptyitemtrue
+  \everypar{\ifgotex@emptyitem\global\gotex@emptyitemfalse{\setbox\z@\lastbox}\hbox{}\fi
+    \if@nobreak \@nobreakfalse \clubpenalty\@M
+    \else \clubpenalty\@clubpenalty \everypar{}\fi}%
+  \ignorespaces}
 `
 
 // leaveVMode is \leavevmode: in vertical mode it starts a paragraph, so the box

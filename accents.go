@@ -47,6 +47,12 @@ func (e *Engine) doAccent(accent string) {
 		// what matters: left in the stream it closes an enclosing group (a
 		// \raisebox box, a tabular cell) and the rest of the document is silently
 		// swallowed — the eptcs \publicationstatus "C\^{a}mpeanu" truncation.
+		//
+		// \accent starts the paragraph even when the argument is empty
+		// (tex.web §1090, vmode+accent). Only a braced argument says so for
+		// certain: a control sequence here can be a command this engine lacks
+		// (\robustify\=), which must not open one.
+		e.leaveVMode()
 		group := e.readGroupToks()
 		if len(group) == 0 {
 			return // \^{}: an empty argument accents nothing.

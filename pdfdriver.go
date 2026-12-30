@@ -4,6 +4,7 @@
 package engine
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"strings"
@@ -118,8 +119,20 @@ func (e *Engine) RenderPDF(w io.Writer, margin float64) error {
 			doc.AddOutlineItem(te.bookmarkTitle(), te.level, pg-1)
 		}
 	}
-	return doc.Write(w)
+	err = doc.Write(w)
+	if err != nil && len(e.Pages()) == 0 {
+		// An error raised while looking for pages is why there are none.
+		if aerr := e.assemblyErr(); aerr != nil {
+			return aerr
+		}
+		return ErrNoPages
+	}
+	return err
 }
+
+// ErrNoPages reports a document that typeset nothing. pdfTeX says "No pages of
+// output" for one and writes no PDF; it is not a failed compilation.
+var ErrNoPages = errors.New("engine: no pages of output")
 
 // pdfDraw carries the drawing state for one page.
 type pdfDraw struct {
