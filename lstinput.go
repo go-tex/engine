@@ -156,7 +156,12 @@ func (e *Engine) doLstinputlisting() {
 		e.fail("listing file not found: " + file)
 		return
 	}
-	o := e.lstOptionsFor(opts)
+	e.typesetListing(data, e.lstOptionsFor(opts))
+}
+
+// typesetListing typesets the lines of data that o selects. It is what
+// \lstinputlisting and \inputminted do once they have read their file.
+func (e *Engine) typesetListing(data []byte, o lstOptions) {
 	lines, nums := selectListingLines(splitFileLines(string(data)), o)
 	if len(lines) == 0 {
 		return
