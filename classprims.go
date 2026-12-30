@@ -703,21 +703,23 @@ const LaTeX2eClassLead = `
 % The opening space is \topsep(+\partopsep) + the OUTER \parskip
 % (ltlists.dtx: \advance\@topsep\parskip). It is only computed here: the first
 % \item lays it (\gotex@firstitemspace).
-\def\@trivlist{\gotex@listtopsp\parskip\begingroup\@listfirsttrue\def\@itemlabel{}}
+\def\@trivlist{\gotex@listtopsp\parskip\gotex@begintrivlist\@listfirsttrue\def\@itemlabel{}}
 \def\trivlist{\@trivlist}
 % \@endpetrue is \@endparenv's last word (ltlists.dtx), after the space: it is
 % what makes \end run \@doendpe, so the next line is flush unless a blank line
 % intervenes. \gotex@endparenv is the one copy every list end calls.
 \def\gotex@endparenv{\if@noparlist\else\addpenalty\@endparpenalty\addvspace\@topsepadd\@endpetrue\fi}
-% ⛔ \par BEFORE \endgroup (ltlists.dtx's \endtrivlist ends the last paragraph while
-% still inside the list). Everything \list sets is scoped to the group \@trivlist
-% opened here, and with \endgroup first the shape was gone before the last paragraph
+% ⛔ \par BEFORE \gotex@endtrivlist (ltlists.dtx's \endtrivlist ends the last
+% paragraph while still inside the list). Everything \list sets is scoped to the
+% frame \@trivlist opened here, which is not a TeX group: a \center or \flushleft
+% used as a declaration has no \endtrivlist, and the closer of the group around it
+% ends both. With the frame popped first the shape was gone before the last paragraph
 % reached the breaker: a quote whose text ends without a \par came out at the full
 % measure while the same quote with one was indented (#646).
 % ⛔ \@topsepadd is carried out of that group: LaTeX's \@trivlist opens none, so what
 % the list's body assigns (amsthm.sty's \@thm: \@topsepadd\thm@postskip, after
 % \trivlist) is what \@endparenv reads.
-\def\endtrivlist{\par\edef\gotex@next{\endgroup\@topsepadd=\the\@topsepadd\relax}\gotex@next\gotex@endparenv}
+\def\endtrivlist{\par\edef\gotex@next{\gotex@endtrivlist\@topsepadd=\the\@topsepadd\relax}\gotex@next\gotex@endparenv}
 \def\@itemlabel{\textbullet}
 \def\item{\@ifnextchar[{\@gotexitem}{\@gotexitem[\@itemlabel]}}
 % \@iteminterspace puts \itemsep between items and nothing before the first (the

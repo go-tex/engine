@@ -1577,6 +1577,11 @@ const (
 	simpleGroup     groupKind = iota // an explicit { … }
 	boxGroup                         // the { … } of \hbox{…} / \vbox{…}
 	semiSimpleGroup                  // \begingroup … \endgroup
+	// trivlistGroup is not a TeX group: latex.ltx's \trivlist opens none, and
+	// what it sets lasts as long as the group around it. This engine scopes a
+	// trivlist so that \endtrivlist can restore without one, and every closer of
+	// a real group takes the trivlists above it along.
+	trivlistGroup // \trivlist … \endtrivlist
 )
 
 // groupFrame is one level of the grouping stack: where the save stack stood when
@@ -1601,11 +1606,38 @@ func (e *Engine) curGroupKind() (groupKind, bool) {
 	return e.groups[len(e.groups)-1].kind, true
 }
 
+// endTrivlist is the end of \endtrivlist. When the group around the trivlist
+// has closed it already, or none was opened, there is nothing left to end.
+func (e *Engine) endTrivlist() {
+	if k, open := e.curGroupKind(); open && k == trivlistGroup {
+		e.popGroup()
+	}
+}
+
+// dissolveTrivlists hands what the innermost trivlists have saved to the group
+// around them, so that closing that group restores it in the same order. With
+// no group around them they stay.
+func (e *Engine) dissolveTrivlists() {
+	n := len(e.groups)
+	for n > 0 && e.groups[n-1].kind == trivlistGroup {
+		n--
+	}
+	if n == 0 {
+		return
+	}
+	for len(e.groups) > n {
+		e.groups = e.groups[:len(e.groups)-1]
+		after := e.takeAfterGroup()
+		e.afterGroup[len(e.afterGroup)-1] = append(e.afterGroup[len(e.afterGroup)-1], after...)
+	}
+}
+
 // closeBrace handles a } arriving in the stomach. It closes the group only when
 // that group was opened by a { — a simple or a box group. It reports whether it
 // closed one, so a caller that was waiting for its own closer (the box builder)
 // does not mistake a deleted brace for the end of its body.
 func (e *Engine) closeBrace() bool {
+	e.dissolveTrivlists()
 	k, open := e.curGroupKind()
 	if !open || len(e.groups) <= e.groupFence {
 		// Real TeX says "! Too many }'s." here. This engine stays silent: several
@@ -1636,6 +1668,7 @@ func (e *Engine) closeBrace() bool {
 // recoveries: rather than delete the \endgroup it INSERTS the } that group is
 // waiting for, then re-reads the \endgroup, so both levels unwind.
 func (e *Engine) closeSemiSimple() {
+	e.dissolveTrivlists()
 	k, open := e.curGroupKind()
 	if !open || len(e.groups) <= e.groupFence {
 		// Real TeX says "! Extra \endgroup." — silent here for the same reason as
@@ -1675,9 +1708,16 @@ func (e *Engine) groupError(msg string) {
 }
 
 func (e *Engine) endGroup() {
+	e.dissolveTrivlists()
 	if len(e.groups) == 0 {
 		return
 	}
+	e.popGroup()
+}
+
+// popGroup closes the innermost frame, whatever opened it; its callers have
+// found one.
+func (e *Engine) popGroup() {
 	mark := e.groups[len(e.groups)-1].mark
 	e.groups = e.groups[:len(e.groups)-1]
 	after := e.takeAfterGroup()

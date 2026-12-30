@@ -33,6 +33,9 @@ func (e *Engine) currentGroupType() int {
 	if !ok {
 		return groupTypeBottom
 	}
+	if k == trivlistGroup {
+		k = semiSimpleGroup // inside a trivlist the type reads as \begingroup's
+	}
 	switch k {
 	case boxGroup:
 		return groupTypeHbox
