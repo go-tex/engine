@@ -485,6 +485,7 @@ const LaTeX2eKernelHelpers = `
   \gdef\@refundefined{\@latex@warning@no@line{There were undefined references}}}
 \let\@refundefined\relax
 \def\@setref#1#2#3{%
+  \gotex@bindlabel{#3}%
   \ifx#1\relax
     \protect\G@refundefinedtrue
     \nfss@text{\reset@font\bfseries ??}%
