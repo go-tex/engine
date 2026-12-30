@@ -276,6 +276,13 @@ const LaTeX2eClassLead = `
 % symptom was only 1.99pt per section, and fixing either alone makes headings
 % worse than leaving both — go-tex/engine#620 has the arithmetic:
 % −1.989 + 5.978 − 4.00 ≈ 0.
+% ⛔⛔ THE TITLE IS A BRACE GROUP AFTER THE STYLE, so the style's last command may
+% take it as its argument: latex.ltx \@sect has #6{\@hangfrom{…}…#8\@@par} and
+% \@xsect's run-in form #6{\hskip #3\relax\@svsec #8}. acmart ends the
+% \subsubsection and \paragraph styles in \@adddotafter, a one-argument macro;
+% without the braces it took the first TOKEN of the heading and the rest of the
+% document was lost. \@@par and not \par: a style command that is not \long must
+% be able to take the argument.
 % ⛔⛔ NO SPACE BETWEEN #1 AND #2. It read {#1 <space> #2}, and that space is a real
 % space TOKEN: #1 is a parameter, not a control word, so nothing absorbs it.
 % Expanded in horizontal mode at the very start of the heading it became
@@ -308,7 +315,7 @@ const LaTeX2eClassLead = `
 % below: one line lost per run-in heading, +1 page on 2403.10748 against tectonic.
     \@nobreakfalse
     \global\@noskipsectrue
-    \def\@svsechd{#1#2}%
+    \def\@svsechd{#1{#2}}%
     \everypar{%
       \if@noskipsec
         \global\@noskipsecfalse
@@ -342,7 +349,7 @@ const LaTeX2eClassLead = `
 % heading runs in beside its text and the reference takes the else branch
 % instead, which sets \@nobreakfalse — there is no vertical break to forbid
 % because there is no vertical space.
-    \noindent{#1#2\par}\nobreak\vskip\@tempskipa
+    \noindent{#1{#2\@@par}}\nobreak\vskip\@tempskipa
     \@afterheading
   \fi}
 % \@sect and \@ssect: LaTeX's own sectioning continuations, which \@startsection

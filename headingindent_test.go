@@ -43,7 +43,7 @@ import (
 func TestAHeadingIsNotPrecededByAStraySpace(t *testing.T) {
 	// Both branches of \@gxhead: display headings (positive afterskip) and run-in
 	// ones (negative). The defect was in both, so the guard is on both.
-	for _, bad := range []string{`{#1 #2}`, `{#1 #2\par}`} {
+	for _, bad := range []string{`#1 {#2`, `{#1 #2`} {
 		if strings.Contains(LaTeX2eClassLead, bad) {
 			t.Errorf("\\@gxhead contains %q: the space between #1 and #2 is a space "+
 				"TOKEN — #1 is a parameter, so nothing absorbs it — and it becomes "+
@@ -54,7 +54,7 @@ func TestAHeadingIsNotPrecededByAStraySpace(t *testing.T) {
 	// ⛔ AND THE CONTROL: the style group must still be there. A fix that deleted
 	// the braces instead of the space would pass the two rows above and set every
 	// heading in body type.
-	for _, want := range []string{`{#1#2}`, `{#1#2\par}`} {
+	for _, want := range []string{`{#1{#2}}`, `{#1{#2\@@par}}`} {
 		if !strings.Contains(LaTeX2eClassLead, want) {
 			t.Errorf("\\@gxhead no longer contains %q: the style group is what puts "+
 				"the heading in its own font", want)
