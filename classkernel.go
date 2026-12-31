@@ -838,8 +838,15 @@ const LaTeX2eClassKernel = `
 % \protected@edef, not \edef: a robust command (natbib's \cite, \citep) must not
 % run inside the expansion, or the rest of the argument is lost. It stays whole,
 % so the text in its body keeps its case, as latex.ltx's does.
-\protected\def\MakeUppercase#1{\protected@edef\@MakeCase@a{#1}\gotex@textuppercase\expandafter{\@MakeCase@a}}
-\protected\def\MakeLowercase#1{\protected@edef\@MakeCase@a{#1}\gotex@textlowercase\expandafter{\@MakeCase@a}}
+% \begin and \end are robust in LaTeX (\protected\def\begin) and expandable here
+% (latex.go), so \gotex@caseedef holds them for the length of the edef: an
+% environment opened inside it lost the rest of the title, or of the document.
+\def\gotex@caseedef#1#2{\let\gotex@casebegin\begin\let\gotex@caseend\end
+  \let\gotex@caseitem\item\let\item\relax\let\begin\relax\let\end\relax
+  \protected@edef#1{#2}%
+  \let\item\gotex@caseitem\let\begin\gotex@casebegin\let\end\gotex@caseend}
+\protected\def\MakeUppercase#1{\gotex@caseedef\@MakeCase@a{#1}\gotex@textuppercase\expandafter{\@MakeCase@a}}
+\protected\def\MakeLowercase#1{\gotex@caseedef\@MakeCase@a{#1}\gotex@textlowercase\expandafter{\@MakeCase@a}}
 % ── running heads / marks ───────────────────────────────────────────────────
 % \markboth{left}{right} and \markright{right} record the running marks, which a
 % page style reads back as \leftmark / \rightmark (latex.ltx:13340-13362). They

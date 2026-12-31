@@ -548,7 +548,7 @@ const AMSClassSubstrate = `
 % \edef\@title{\the\toks@} closed a self-referential \@title: 2511.23047 spun \@title 400
 % times into the runaway guard and rendered ONE page of 22KB. Going through the primitive
 % keeps the two names independent, exactly as textcase and the kernel are.
-\def\MakeTextUppercase#1{\protected@edef\@gotexuctmp{#1}%
+\protected\def\MakeTextUppercase#1{\gotex@caseedef\@gotexuctmp{#1}%
   \expandafter\gotex@textuppercase\expandafter{\@gotexuctmp}}
 % \textup, \textmd, \textnormal: the class kernel's \DeclareTextFontCommand
 % (classkernel.go), with the shape switch and the italic correction. They were

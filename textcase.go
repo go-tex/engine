@@ -24,6 +24,8 @@ func (e *Engine) doTextCase(up bool) {
 	math := false
 	for i := 0; i < len(g); i++ {
 		switch x := g[i]; {
+		case x.cs_ && x.cs == "begin":
+			i = skipBegin(g, i+1) - 1
 		case x.cs_ && keepsCase(x.cs):
 			i = skipArguments(g, i+1) - 1
 		case x.cs_ && x.cs == "(":
@@ -51,11 +53,33 @@ func keepsCase(cs string) bool {
 		return true
 	}
 	switch cs {
-	case "gotex@rawlabel", "ensuremath",
+	case "end", "gotex@rawlabel", "ensuremath",
 		"citenum", "citeyearpar", "citefullauthor", "Citealt", "Citealp", "Citeauthor":
 		return true
 	}
 	return false
+}
+
+// skipBegin returns the index past what a case shift leaves of \begin, whose
+// arguments start at g[i]. LaTeX keeps the environment's name. An alignment
+// keeps its column specification here too: LaTeX shifts it, and then {C} or {x}
+// is an illegal preamble that it reports and still prints, while the engine
+// drops the cells of a column it does not know.
+func skipBegin(g []tok, i int) int {
+	j := skipArguments(g, i)
+	var name strings.Builder
+	for _, t := range g[i:j] {
+		if !t.cs_ && t.cat != catBegin && t.cat != catEnd && t.cat != catSpace {
+			name.WriteRune(t.ch)
+		}
+	}
+	switch name.String() {
+	case "tabular", "array", "longtable": // [pos]{columns}
+		return skipArguments(g, j)
+	case "tabular*", "tabularx", "tabulary": // {width}[pos]{columns}
+		return skipArguments(g, skipArguments(g, j))
+	}
+	return j
 }
 
 // skipArguments returns the index past the arguments that start at g[i]: an

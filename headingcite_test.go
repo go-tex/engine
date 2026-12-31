@@ -95,10 +95,11 @@ func TestMarkrightInACaseChangingArgumentKeepsTheLeftMark(t *testing.T) {
 \markboth{leftside}{rightside}
 \MakeUppercase{Before\markright{mine} After}
 
-\makeatletter Now \expandafter\@firstoftwo\@themark\ here.
+\makeatletter Now [\expandafter\@firstoftwo\@themark] [\expandafter\@secondoftwo\@themark] here.
 \end{document}
 `), " ")
-	if !strings.Contains(got, "leftside") {
-		t.Errorf("the left mark is gone: %q", got)
+	// The argument of the robust command is shifted, and it becomes the right mark.
+	if !strings.Contains(got, "[leftside] [MINE]") {
+		t.Errorf("the marks are wrong: %q", got)
 	}
 }
