@@ -53,6 +53,7 @@ func minimalPDFWithEmbeddedEPSBox(t *testing.T, w, h float64) string {
 // The page box wins. 51 -155 439 797 is 388x952 (aspect 2.45); the page box here is
 // 354x154 (aspect 0.435), so the two readings cannot be confused for one another.
 func TestAPDFCarryingAnEmbeddedEPSBoxIsMeasuredAsAPDF(t *testing.T) {
+	t.Setenv("GOTEX_READ_ANY", "1") // the file lives outside the search roots
 	p := minimalPDFWithEmbeddedEPSBox(t, 354.356, 153.952)
 	w, h := figureDeclaredSize(p)
 	if w != 354 || h != 154 {

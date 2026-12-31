@@ -74,6 +74,7 @@ func TestPDFBoxSkipsUndeflatableStreams(t *testing.T) {
 // otherwise.
 func TestFigureDeclaredSizeReadsPastTheHead(t *testing.T) {
 	dir := t.TempDir()
+	t.Setenv("TEXINPUTS", dir)
 	name := filepath.Join(dir, "far.pdf")
 	body := "%PDF-1.4\n" + strings.Repeat("% padding\n", 9000) +
 		"3 0 obj\n<< /Type /Page /MediaBox [ 0 0 300 150 ] >>\nendobj\n"

@@ -104,10 +104,9 @@ func (e *Engine) doIncludegraphics() {
 	// two-column mode the relative-width floats reserve real space (see
 	// scanGraphicsOpts) and a square over-reserves a wide figure's height, so the true
 	// aspect is what keeps a figure-heavy two-column page's count right.
-	// Noted by the NAME the document wrote, not by the path loadImage resolves to:
-	// loadImage is a free function with no engine to report through. An absolute name
-	// or one walking out with ../ is caught; a bare name that a search path resolves
-	// outside the tree is not, and that is a stated limit rather than an oversight.
+	// Noted by name, after \graphicspath has been applied, for the report of names
+	// that leave the tree. The report does not refuse anything: loadImagePage does,
+	// through the read policy (readpolicy.go).
 	name = e.inGraphicsPath(name)
 	e.noteRead(name)
 	data, format, iw, ih, dpiX, dpiY, err := loadImagePage(name, pdfAspectOptIn() || e.twoColumn, page)
@@ -319,6 +318,10 @@ func hasKnownGraphicsExt(name string) bool {
 // of failing to a placeholder. ok is false when nothing matches, leaving the
 // caller to read the name as given (and report the miss as before).
 func resolveGraphicsPath(name string) (string, bool) {
+	// Probing a path the document may not read would tell it what is there.
+	if !readAllowed(name) {
+		return "", false
+	}
 	if _, err := os.Stat(name); err == nil {
 		return name, true
 	}
@@ -375,6 +378,10 @@ func (e *Engine) inGraphicsPath(name string) string {
 
 // fileExists reports whether path is an existing regular file (not a directory).
 func fileExists(path string) bool {
+	// Appending an extension to a root's own name leaves the root.
+	if !readAllowed(path) {
+		return false
+	}
 	info, err := os.Stat(path)
 	return err == nil && !info.IsDir()
 }
@@ -396,7 +403,7 @@ func loadImagePage(name string, aspect bool, page int) (data []byte, format imgF
 			path = p
 		}
 		svgHint = strings.EqualFold(filepath.Ext(path), ".svg")
-		data, err = os.ReadFile(path)
+		data, err = readDocFile(path)
 	}
 	if err != nil {
 		return nil, 0, 0, 0, 0, 0, err
@@ -796,6 +803,10 @@ func parseDimenStr(s string) int {
 // the whole file is read for a PDF — bounded, because a figure can be tens of
 // megabytes and no page dictionary is that far in.
 func figureDeclaredSize(name string) (w, h int) {
+	// A placeholder's shape must not depend on a file the document may not read.
+	if !readAllowed(name) {
+		return 0, 0
+	}
 	f, err := os.Open(name)
 	if err != nil {
 		return 0, 0

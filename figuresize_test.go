@@ -14,6 +14,7 @@ import (
 // nearly every paper includes a figure — the height is the file's own aspect ratio
 // instead of a fixed default, and the text around it breaks where it should.
 func TestFigureDeclaredSize(t *testing.T) {
+	t.Setenv("GOTEX_READ_ANY", "1") // the files live outside the search roots
 	dir := t.TempDir()
 	for _, c := range []struct {
 		name, fichier, contenu string

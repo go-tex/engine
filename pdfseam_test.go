@@ -16,6 +16,7 @@ import (
 // placeholder (the browser build's behaviour). The engine core carries no PDF
 // dependency — only this func hook.
 func TestPDFRasterizeSeam(t *testing.T) {
+	t.Setenv("GOTEX_READ_ANY", "1") // the file lives outside the search roots
 	pdf := filepath.Join(t.TempDir(), "fig.pdf")
 	if err := os.WriteFile(pdf, []byte("%PDF-1.4\n% a figure\n"), 0o644); err != nil {
 		t.Fatal(err)

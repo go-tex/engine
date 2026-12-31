@@ -32,6 +32,7 @@ func writeTestPNG(t *testing.T, path string) {
 // even with a rasteriser wired.
 func TestResolveGraphicsPath(t *testing.T) {
 	dir := t.TempDir()
+	t.Setenv("TEXINPUTS", dir) // a search root: the read policy refuses the rest
 	writeTestPNG(t, filepath.Join(dir, "fig.png"))
 
 	if got, ok := resolveGraphicsPath(filepath.Join(dir, "fig")); !ok || filepath.Base(got) != "fig.png" {
@@ -68,6 +69,7 @@ func TestResolveGraphicsPath(t *testing.T) {
 // End to end: an extension-less reference loads the PNG through loadImage.
 func TestIncludeGraphicsExtensionSearch(t *testing.T) {
 	dir := t.TempDir()
+	t.Setenv("TEXINPUTS", dir)
 	writeTestPNG(t, filepath.Join(dir, "fig.png"))
 
 	data, format, iw, ih, _, _, err := loadImage(filepath.Join(dir, "fig"), false)

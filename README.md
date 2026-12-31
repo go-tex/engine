@@ -540,11 +540,19 @@ accident, each with a test that fails if it stops being true:
   `os.Remove`, `os.Rename`… in the engine package. (`cmd/` is deliberately out of
   scope: the CLI writes the PDF it was asked for.)
 - **A document cannot read a file outside the search roots.** `\input`,
-  `\include`, `\usepackage`, `\documentclass` and `\bibliography` resolve only
-  under the working directory and the `TEXINPUTS`/`GOTEX_TEXMF` entries — the
-  same search path the engine already looked in. This is TeX Live's
-  `openin_any=p` policy. `GOTEX_READ_ANY=1` is a named opt-out for a macro tree
-  deliberately kept outside the document.
+  `\include`, `\usepackage`, `\documentclass`, `\bibliography`, `\includepdf`
+  and `\includegraphics` (with its `\graphicspath` and extension search) resolve
+  only under the working directory and the `TEXINPUTS`/`GOTEX_TEXMF` entries.
+  `\font` is the exception, described below. The rule is the engine's own,
+  modelled on kpathsea's paranoid setting: current TeX Live does not restrict
+  reading (`openin_any` has had no effect since 2026). `GOTEX_READ_ANY=1` is a
+  named opt-out for files deliberately kept outside the document.
+
+  A program that compiles from another directory than the document's declares
+  the document's directory as a root, in `TEXINPUTS`, and writes image names
+  absolutely or through `\graphicspath{{/that/directory/}}`: a relative image
+  name is looked up from the working directory only. The environment is
+  process-wide, so the roots are shared by every compile in the process.
 - **A document cannot exhaust memory or run forever.** A macro that expands
   exponentially — ten macros, each ten copies of the next — asks for 10¹⁰
   characters while taking *few* expansion steps and keeping a *shallow* input
@@ -565,11 +573,13 @@ accident, each with a test that fails if it stops being true:
 
 What that does **not** cover, stated rather than glossed over:
 
-- `\font` and `\includegraphics` read by absolute path, because each *decodes*
-  its file and the engine loads system fonts from `/System/Library/Fonts`. A file
-  that is neither a font nor an image yields an error and no content, so nothing
-  is spliced into the page — but the *shape* of that error still tells a document
-  whether a path exists.
+- `\font` reads any path the document names, so that system fonts can be named
+  by path. A file that is not a font yields an error and no content, but a font
+  file anywhere on the machine can be used, and the *shape* of the error tells a
+  document whether a path exists.
+- Symbolic links inside a search root are followed wherever they point, so a
+  tree that arrives with links in it is not confined
+  ([#1002](https://github.com/go-tex/engine/issues/1002)).
 - The first two properties are read off the source, not enforced at runtime: they
   say the package contains no such call, which is what makes a commit that adds
   one fail the test and have to argue the case.
