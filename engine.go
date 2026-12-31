@@ -571,8 +571,9 @@ type Engine struct {
 	argRunaway bool
 	// argMissing: set by matchParams when, while math source is being flattened, an
 	// undelimited argument would start at expandList's sentinel: the list ends before
-	// the call does. expandMacro then puts back what it read and leaves the macro
-	// unexpanded.
+	// the call does. expandMacro then puts back what it read of the arguments, and
+	// its caller, which holds the macro token, leaves that token unexpanded. Each
+	// matchParams clears it first, so it speaks of the last call only.
 	argMissing    bool
 	runawayArgs   int            // macro calls abandoned by a \par in an argument (tex.web §392)
 	runawayMacros map[string]int // …and which macro each abandoned call was reading for
@@ -1807,10 +1808,11 @@ func (e *Engine) getXToken() (tok, bool) {
 			}
 			saved := e.expandingCS
 			e.expandingCS = t.cs
-			expanded := e.expandMacro(m)
+			e.expandMacro(m)
 			e.expandingCS = saved
-			if !expanded {
-				return t, true
+			if e.argMissing {
+				e.argMissing = false
+				return t, true // the call stays whole
 			}
 		case mPrim:
 			if isExpandable(m.name) {
@@ -1852,10 +1854,10 @@ func (e *Engine) peekXToken() (tok, bool) {
 }
 
 // expandMacro matches the macro's parameters against the input and pushes the
-// substituted body. It reports whether the call was dealt with: false means that
-// the math source being flattened ends before the call's arguments do, that what
-// was read of them is back in the input, and that the macro token stands for itself.
-func (e *Engine) expandMacro(m *meaning) bool {
+// substituted body. When it leaves argMissing set, the math source being flattened
+// ends before the call's arguments do: what was read of them is back in the input,
+// and the macro token, which the caller holds, stands for itself.
+func (e *Engine) expandMacro(m *meaning) {
 	// tex.web §391 reads the macro's own long-ness back at every call
 	// (long_state := eq_type(cur_cs)) and §392 refuses a \par in an argument when it
 	// is absent. The flag is set around the argument scan only.
@@ -1878,12 +1880,11 @@ func (e *Engine) expandMacro(m *meaning) bool {
 		// sentinel in the input, so dropping the macro lets the file's end and the
 		// document after it process normally.
 		e.argRunaway = false
-		return true
+		return
 	}
 	if e.argMissing {
-		e.argMissing = false
 		e.push(callText(m, args))
-		return false
+		return
 	}
 	// A macro whose body holds no parameter token expands to that body unchanged,
 	// so with no arguments to substitute the copy below would be a verbatim one.
@@ -1902,7 +1903,7 @@ func (e *Engine) expandMacro(m *meaning) bool {
 	}
 	if m.bodyPlain == 1 && len(args) == 0 {
 		e.push(m.body)
-		return true
+		return
 	}
 	// Otherwise build the replacement text. Sizing it up front turns the append
 	// growth (nil, 1, 2, 4, …) into a single allocation for the common shapes.
@@ -1919,7 +1920,6 @@ func (e *Engine) expandMacro(m *meaning) bool {
 		body = append(body, b)
 	}
 	e.push(body)
-	return true
 }
 
 // callText rebuilds the input a call of m read args from, for a call that stopped at
@@ -1964,6 +1964,7 @@ func callText(m *meaning, args [][]tok) []tok {
 // matchParams consumes the arguments for a parameter text, honoring literal
 // delimiter tokens between parameters.
 func (e *Engine) matchParams(params []tok) [][]tok {
+	e.argMissing = false
 	// A parameter text ending in "#{" (see scanDefText) puts a brace marker last:
 	// the final argument runs up to the next opening brace, which stays in the
 	// input.
@@ -1997,7 +1998,7 @@ func (e *Engine) matchParams(params []tok) [][]tok {
 						// left in the document's input.
 						e.back(arg[0])
 						if e.mathFlatten {
-							e.argMissing = true
+							e.argMissing = !e.argRunaway // a runaway drops the call instead
 							return args
 						}
 						arg = nil
