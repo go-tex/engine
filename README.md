@@ -288,7 +288,8 @@ format and image type, with its status, plus every remaining gap — lives at
   `captionpos=`, so a listing is numbered, captioned and referable; and
   `basicstyle=` through `\lstset`, `\lstdefinestyle` and `style=`, so code set
   at `\footnotesize` or `\scriptsize` takes the room it takes in the reference),
-  `minted`, `siunitx`,
+  `minted` (`\inputminted` typesets the file it names, and a command made by
+  `\newmintinline` or `\newmint` takes the code without a language), `siunitx`,
   `cleveref` (`\cref`/`\Cref` with cleveref's own default naming, its
   `capitalise` and `noabbrev` options, `\crefname`/`\Crefname` and
   `\crefformat`), `caption`'s `\captionsetup{name=}`, `longtable`, `url`,
