@@ -568,7 +568,12 @@ type Engine struct {
 	// matchParams stops grabbing and expandMacro abandons the call, pushing the
 	// consumed tokens back so the rest of the file (and the document after it)
 	// processes normally instead of being swallowed.
-	argRunaway    bool
+	argRunaway bool
+	// argMissing: set by matchParams when, while math source is being flattened, an
+	// undelimited argument would start at expandList's sentinel: the list ends before
+	// the call does. expandMacro then puts back what it read and leaves the macro
+	// unexpanded.
+	argMissing    bool
 	runawayArgs   int            // macro calls abandoned by a \par in an argument (tex.web §392)
 	runawayMacros map[string]int // …and which macro each abandoned call was reading for
 	// pkgRequested is every package name \usepackage asked for, whether or not a
@@ -1802,8 +1807,11 @@ func (e *Engine) getXToken() (tok, bool) {
 			}
 			saved := e.expandingCS
 			e.expandingCS = t.cs
-			e.expandMacro(m)
+			expanded := e.expandMacro(m)
 			e.expandingCS = saved
+			if !expanded {
+				return t, true
+			}
 		case mPrim:
 			if isExpandable(m.name) {
 				if e.lookahead > 0 && stomachInGullet[m.name] {
@@ -1844,8 +1852,10 @@ func (e *Engine) peekXToken() (tok, bool) {
 }
 
 // expandMacro matches the macro's parameters against the input and pushes the
-// substituted body.
-func (e *Engine) expandMacro(m *meaning) {
+// substituted body. It reports whether the call was dealt with: false means that
+// the math source being flattened ends before the call's arguments do, that what
+// was read of them is back in the input, and that the macro token stands for itself.
+func (e *Engine) expandMacro(m *meaning) bool {
 	// tex.web §391 reads the macro's own long-ness back at every call
 	// (long_state := eq_type(cur_cs)) and §392 refuses a \par in an argument when it
 	// is absent. The flag is set around the argument scan only.
@@ -1868,7 +1878,12 @@ func (e *Engine) expandMacro(m *meaning) {
 		// sentinel in the input, so dropping the macro lets the file's end and the
 		// document after it process normally.
 		e.argRunaway = false
-		return
+		return true
+	}
+	if e.argMissing {
+		e.argMissing = false
+		e.push(callText(m, args))
+		return false
 	}
 	// A macro whose body holds no parameter token expands to that body unchanged,
 	// so with no arguments to substitute the copy below would be a verbatim one.
@@ -1887,7 +1902,7 @@ func (e *Engine) expandMacro(m *meaning) {
 	}
 	if m.bodyPlain == 1 && len(args) == 0 {
 		e.push(m.body)
-		return
+		return true
 	}
 	// Otherwise build the replacement text. Sizing it up front turns the append
 	// growth (nil, 1, 2, 4, …) into a single allocation for the common shapes.
@@ -1904,6 +1919,46 @@ func (e *Engine) expandMacro(m *meaning) {
 		body = append(body, b)
 	}
 	e.push(body)
+	return true
+}
+
+// callText rebuilds the input a call of m read args from, for a call that stopped at
+// a missing argument: reading it again gives the same arguments. An argument that is
+// one plain token goes back as it is, any other in the braces that delimit it.
+func callText(m *meaning, args [][]tok) []tok {
+	var out []tok
+	group := func(arg []tok) {
+		out = append(out, chTok('{', catBegin))
+		out = append(out, arg...)
+		out = append(out, chTok('}', catEnd))
+	}
+	params := m.params
+	if m.optArg && len(params) > 0 && len(args) > 0 {
+		// The braces keep a "]" of the argument from ending it.
+		out = append(out, chTok('[', catOther))
+		group(args[0])
+		out = append(out, chTok(']', catOther))
+		params, args = params[1:], args[1:]
+	}
+	isParam := func(i int) bool { return params[i].cat == catParam && !params[i].cs_ }
+	for i, p := range params {
+		if !isParam(i) {
+			out = append(out, p)
+			continue
+		}
+		if len(args) == 0 {
+			break
+		}
+		arg := args[0]
+		args = args[1:]
+		delimited := i+1 < len(params) && !isParam(i+1)
+		if !delimited && len(arg) == 1 && (arg[0].cs_ || arg[0].cat != catSpace) {
+			out = append(out, arg[0])
+			continue
+		}
+		group(arg)
+	}
+	return out
 }
 
 // matchParams consumes the arguments for a parameter text, honoring literal
@@ -1934,7 +1989,20 @@ func (e *Engine) matchParams(params []tok) [][]tok {
 				args = append(args, e.grabUntilBrace())
 			case len(delim) == 0:
 				if !e.extraBraceEndsCall() {
-					args = append(args, e.grabUndelimited())
+					arg := e.grabUndelimited()
+					if len(arg) == 1 && arg[0].cs_ && arg[0].cs == sentinel.cs {
+						// expandList's end mark is not an argument. Taken as one it
+						// came back wherever the body uses the parameter, expandList
+						// stopped at the first copy, and the rest of the body was
+						// left in the document's input.
+						e.back(arg[0])
+						if e.mathFlatten {
+							e.argMissing = true
+							return args
+						}
+						arg = nil
+					}
+					args = append(args, arg)
 				}
 			default:
 				args = append(args, e.grabDelimited(delim))

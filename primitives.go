@@ -968,7 +968,9 @@ func (e *Engine) expandOnce(t tok) {
 	}
 	m := e.meaningOf(t)
 	if m != nil && m.kind == mMacro {
-		e.expandMacro(m)
+		if !e.expandMacro(m) {
+			e.back(t) // an argument is missing: the call stays whole
+		}
 		return
 	}
 	if m != nil && m.kind == mPrim && isExpandable(m.name) {
