@@ -41,9 +41,10 @@ func (e *Engine) doTextCase(up bool) {
 }
 
 // keepsCase reports whether the argument of the command named cs is left as
-// written: a key or a formula. A robust command reaches here as \cs<space>
-// (\gotex@caseexpand, classkernel.go). \label is a macro here, so the expansion
-// leaves its \gotex@rawlabel{key}.
+// written: a key or a formula. A robust command reaches here as \cs<space>,
+// which is what \protected@edef leaves of it. \label is a macro here, so the
+// expansion leaves its \gotex@rawlabel{key}; \ensuremath is one too, and is only
+// seen when the argument writes \protect before it.
 func keepsCase(cs string) bool {
 	cs = strings.TrimSuffix(cs, " ")
 	if mathRefArity[cs] {

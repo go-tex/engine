@@ -56,19 +56,49 @@ Body text.
 	}
 }
 
-// latex.ltx expands the other robust commands before it shifts: the text of a
-// \DeclareRobustCommand or \MakeRobust macro changes case like any other.
-func TestACaseShiftReachesTheTextOfARobustCommand(t *testing.T) {
+// pdflatex prints "ONE declared AND made AND ARG X" for this: a robust command
+// is not opened, so the text in its body keeps its case.
+func TestACaseShiftLeavesTheBodyOfARobustCommandAlone(t *testing.T) {
 	got := strings.Join(pageWords(t, `\documentclass{article}
-\DeclareRobustCommand\declared{Declared}
-\newcommand\made{Made}\MakeRobust\made
+\DeclareRobustCommand\declared{declared}
+\newcommand\made{made}\MakeRobust\made
+\newcommand\plain[1]{arg #1}
 \begin{document}
-\MakeUppercase{\declared\ and \made}
+\MakeUppercase{one \declared\ and \made\ and \plain{x}}
 \end{document}
 `), " ")
-	for _, want := range []string{"DECLARED", "AND", "MADE"} {
+	for _, want := range []string{"ONE", "declared", "AND", "made", "ARG", "X"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("the page has no %q: %q", want, got)
 		}
+	}
+}
+
+// A formula handed to \ensuremath keeps its letters.
+func TestACaseShiftLeavesEnsuremathAlone(t *testing.T) {
+	got := strings.Join(pageWords(t, `\documentclass{article}
+\begin{document}
+\MakeUppercase{word \protect\ensuremath{qjz} end}
+\end{document}
+`), "")
+	got = strings.ReplaceAll(got, " ", "")
+	if !strings.Contains(got, "qjz") || !strings.Contains(got, "END") {
+		t.Errorf("the formula changed case: %q", got)
+	}
+}
+
+// \markright is robust in latex.ltx: run by the expansion that precedes a case
+// shift, it emptied the left mark.
+func TestMarkrightInACaseChangingArgumentKeepsTheLeftMark(t *testing.T) {
+	got := strings.Join(pageWords(t, `\documentclass{article}\pagestyle{myheadings}
+\begin{document}
+\markboth{leftside}{rightside}
+\MakeUppercase{Before\markright{mine} After}
+
+\makeatletter Now \expandafter\@firstoftwo\@themark\ here.
+\end{document}
+`), " ")
+	if !strings.Contains(got, "leftside") {
+		t.Errorf("the left mark is gone: %q", got)
 	}
 }

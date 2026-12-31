@@ -3402,8 +3402,8 @@ func (e *Engine) gobbleEnvBody(name string, placeholder bool) bool {
 		// lands here looking for a \end followed by a braced name, finds none, and reads
 		// to the end of the document.
 		//
-		// \MakeUppercase is exactly that shape — it expands its argument with \xdef
-		// before shifting the case (classkernel.go) — so \MakeUppercase of a macro
+		// \MakeUppercase is exactly that shape — it expands its argument with
+		// \protected@edef before shifting the case (classkernel.go) — so \MakeUppercase of a macro
 		// holding an environment swallowed everything after it and left a group open
 		// (#535). \MakeLowercase did the same, which is what says the case shift is not
 		// the cause; and \protected@edef does not help, because \begin carries no
