@@ -87,6 +87,33 @@ func TestEndTrivlistClosesOnlyItsOwnTrivlist(t *testing.T) {
 	}
 }
 
+// amsart's theorems open a \trivlist and no group, and its \@endtheorem is
+// \endtrivlist. A \usepackage{amsthm} after it must not put in its place the
+// closer of a theorem that opened a group: the document's own group would end.
+func TestTheoremUnderAmsartAndAmsthmEndsNoGroupOfTheDocument(t *testing.T) {
+	// Two digits for the catcode, 11 or 12: the page number follows it.
+	probe := regexp.MustCompile(`G[0-9]C1[0-9]`)
+	tag := regexp.MustCompile(`<[^>]*>|\s`)
+	for _, class := range []string{"amsart", "article"} {
+		t.Run(class, func(t *testing.T) {
+			src := "\\documentclass{" + class + "}\\usepackage{amsthm}\\newtheorem{step}{Step}\n" +
+				"\\begin{document}\n\\begin{step}First.\\end{step}\n" +
+				"\\par G\\the\\currentgrouplevel C\\the\\catcode`\\@\\par\n\\end{document}\n"
+			pages, err := CompileToSVGPages([]byte(src), Options{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			var all []string
+			for _, p := range pages {
+				all = append(all, string(p))
+			}
+			if got := probe.FindString(tag.ReplaceAllString(strings.Join(all, ""), "")); got != "G1C12" {
+				t.Errorf("after the theorem: %q, want G1C12", got)
+			}
+		})
+	}
+}
+
 // A closer that finds only trivlists open closes the innermost frame: there is
 // no group to hand what it saved to.
 func TestEndGroupOverTrivlistsAlone(t *testing.T) {

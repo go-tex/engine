@@ -1142,11 +1142,14 @@ const MiniLaTeXKernel = `
   \if@nobreak\gotex@nbitem\else
     \if@noparlist\else\addpenalty\@beginparpenalty\fi
     \addvspace\@topsepadd\addvspace{-\parskip}\fi}
+% ⛔ A class that carries amsthm's theorems (amsart: \deferred@thm@head) keeps
+% its own \@endtheorem, \endtrivlist: its \@thm opens no group, so the \endgroup
+% below would end the group around the theorem.
 \def\gotex@amsthmstubs{%
   \def\gotex@thmopen{\@topsepadd\topsep\gotex@amsthm@open}%
   \def\gotex@thmopenremark{\@topsepadd\topsep\divide\@topsepadd\tw@\gotex@amsthm@open}%
-  \def\@endtheorem{\par\endgroup
-    \if@noparlist\else\addpenalty\@endparpenalty\fi\addvspace\@topsepadd}}
+  \@ifundefined{deferred@thm@head}{\def\@endtheorem{\par\endgroup
+    \if@noparlist\else\addpenalty\@endparpenalty\fi\addvspace\@topsepadd}}{}}
 % latex.ltx's \@endtheorem is \endtrivlist, whose \@endparenv lays
 % \@endparpenalty and leaves the next line flush; amsthm.sty's adds \@endpefalse,
 % so the stubs above take \@endpetrue away.
