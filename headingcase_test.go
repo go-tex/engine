@@ -164,3 +164,57 @@ Text one.\\ Text two.\\ Text three.
 		}
 	}
 }
+
+// \uppercase changes every character token of the group it takes, and a counter
+// or section name spelled there is one. The title sits behind \@gxttl so that the
+// name in it survives: spelled out, titlesec's before-code was looked up as
+// @tsbc@SECTION and dropped.
+func TestAnUppercaseTitleformatKeepsItsBeforeCode(t *testing.T) {
+	for name, tc := range map[string]struct{ setup, heading string }{
+		"numbered":   {"", `\section{Title}`},
+		"unnumbered": {`\setcounter{secnumdepth}{0}`, `\section{Title}`},
+		"starred":    {"", `\section*{Title}`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got := strings.Join(pageWords(t, `\documentclass{article}\usepackage{titlesec}
+\def\wrap#1{Pre #1 Post}
+\titleformat{\section}{\normalfont\uppercase}{\thesection}{1em}{\wrap}
+`+tc.setup+`\begin{document}
+`+tc.heading+`
+Body.
+\end{document}
+`), " ")
+			for _, want := range []string{"Pre", "TITLE", "Post"} {
+				if !strings.Contains(got, want) {
+					t.Errorf("%q is missing from %q", want, got)
+				}
+			}
+		})
+	}
+}
+
+// Without a {group} there is nothing to change the case of, and the primitive
+// takes no more than the token it looked at.
+func TestACaseChangeWithoutAGroupLeavesWhatFollows(t *testing.T) {
+	got := strings.Join(pageWords(t, `\documentclass{article}\makeatletter\begin{document}
+{\gotex@textuppercase x tail} after
+\end{document}
+`), " ")
+	if !strings.Contains(got, "tail") || !strings.Contains(got, "after") {
+		t.Errorf("the text after the primitive changed: %q", got)
+	}
+}
+
+// \MakeTextUppercase is textcase.sty's, and the package may be the one loaded.
+func TestTheTextcasePackageLeavesAHeadingsKeysAlone(t *testing.T) {
+	got := strings.Join(pageWords(t, `\documentclass{article}\usepackage{textcase}\makeatletter
+\renewcommand\section{\@startsection{section}{1}{\z@}{12pt}{6pt}{\normalfont\MakeTextUppercase}}
+\makeatother\begin{document}
+\section{Intro $x+y$\label{sec:In}}
+See \ref{sec:In}.
+\end{document}
+`), " ")
+	if strings.Contains(got, "?") || !strings.Contains(got, "INTRO") || strings.Contains(got, "X") {
+		t.Errorf("got %q", got)
+	}
+}
