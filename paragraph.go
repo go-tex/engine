@@ -876,10 +876,9 @@ func toItems(list []node) []Item {
 //
 // §17312 prunes a kern only when `subtype(q)<>explicit` is false — an IMPLICIT kern
 // stops the pruning, because a font kern belongs to the pair of glyphs around it and
-// dropping it at a line start would change the word's shape. kernNode carries no such
-// distinction (stomach.go: width and `space`), so there is no way to prune the right
-// ones; pruning all of them would corrupt kerning, and that is worse than leaving a
-// small space at a margin.
+// dropping it at a line start would change the word's shape. kernNode records the
+// distinction (stomach.go: `font`), but this function does not use it yet: explicit
+// kerns are still kept at a line start.
 //
 // §17313's math_node is TeX's `$` boundary, a discardable marker. Ours is a math BOX
 // with a width, a height and a depth — toItems maps it to Box — so pruning it would

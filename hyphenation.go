@@ -192,18 +192,23 @@ const maxHyphenatableLength = 63
 // precededByGlue reports whether the character at i begins a word TeX would
 // consider for hyphenation: one reached from a glue node.
 //
-// ⚠ IT STEPS OVER KERNS AND WHATSITS, which is what §896-§899 do on the way
+// ⚠ IT STEPS OVER FONT KERNS AND WHATSITS, which is what §896 does on the way
 // from the glue to the first letter — a font kern or a \write between the space
-// and the word does not make the word unhyphenatable. It does NOT step over a
+// and the word does not make the word unhyphenatable. An explicit kern does: it
+// is one of the "othercases goto done1" (tex.web:17578-17583). It does NOT step over a
 // box, maths or a discretionary: those are exactly the cases §891:17476 names
 // as ending the scan, and stepping over them would reintroduce the defect this
 // exists to remove.
 func precededByGlue(list []node, i int) bool {
 	for k := i - 1; k >= 0; k-- {
-		switch list[k].(type) {
+		switch n := list[k].(type) {
 		case glueNode:
 			return true
-		case kernNode, specialNode:
+		case kernNode:
+			if !n.font {
+				return false
+			}
+		case specialNode:
 			continue // transparent on the way from the glue to the letter
 		default:
 			return false
@@ -284,7 +289,9 @@ func (e *Engine) uchyphAllows(letters []rune) bool {
 }
 
 // gatherWord collects the word that starts at list[i]: its characters, plus the
-// interior kerns that sit between two of them, and returns the index one past it.
+// interior font kerns that sit between two of them, and returns the index one
+// past it. An explicit kern ends the word (tex.web:17608-17612), so the letters
+// on either side of \, are not one word.
 //
 // ⛔ A CHARACTER WHOSE \lccode IS ZERO IS NOT A LETTER AND ENDS THE WORD
 // (tex.web:17601, `if lc_code(c)=0 then goto done3`). That is what keeps the
@@ -305,7 +312,7 @@ func (e *Engine) gatherWord(list []node, i int) (wordNodes []node, letters []run
 			j++
 			continue
 		}
-		if _, ok := list[j].(kernNode); ok && j+1 < len(list) {
+		if k, ok := list[j].(kernNode); ok && k.font && j+1 < len(list) {
 			if _, ok2 := list[j+1].(charNode); ok2 {
 				wordNodes = append(wordNodes, list[j])
 				j++
