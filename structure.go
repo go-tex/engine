@@ -131,8 +131,7 @@ func (e *Engine) emitStructure(ev StructureEvent) {
 // the events is still there to raise more.
 func (e *Engine) tripStructureCapacity() {
 	e.runaway = true
-	e.lists = nil
-	e.noBase = true
+	e.haltInput()
 	e.structureEvents = nil
 	e.fail(fmt.Sprintf("capacity exceeded: the structure export grew past %d bytes "+
 		"(a loop of citations or headings)", maxStructureBytes))

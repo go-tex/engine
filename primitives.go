@@ -1794,8 +1794,7 @@ func (e *Engine) expandList(ts []tok) []tok {
 	// formulas carry class internals: 78% of its glyphs left the page without this.
 	base := len(e.lists)
 	e.push(append(append([]tok(nil), ts...), sentinel))
-	saved := e.noBase
-	e.noBase = true
+	saved := e.fenceBase()
 	e.expandDepth++
 	var out []tok
 	for {
@@ -1825,11 +1824,14 @@ func (e *Engine) expandList(ts []tok) []tok {
 		}
 	}
 	e.expandDepth--
-	e.noBase = saved
+	e.unfenceBase(saved)
 	return out
 }
 
-func (e *Engine) pushString(s string) {
+func (e *Engine) pushString(s string) { e.push(otherToks(s)) }
+
+// otherToks is s as "other" characters and space tokens, as \string writes them.
+func otherToks(s string) []tok {
 	ts := make([]tok, 0, len(s))
 	for _, r := range s {
 		c := catOther
@@ -1838,7 +1840,7 @@ func (e *Engine) pushString(s string) {
 		}
 		ts = append(ts, chTok(r, c))
 	}
-	e.push(ts)
+	return ts
 }
 
 func roman(n int) string {
@@ -2102,6 +2104,8 @@ func (e *Engine) loadMore() {
 	e.prim("label", func(e *Engine) { e.doLabel() })
 	e.prim("ref", func(e *Engine) { e.doRef() })
 	e.prim("pageref", func(e *Engine) { e.doPageref() })
+	e.prim("gotex@notepage", func(e *Engine) { e.doNotePage() })
+	e.prim("gotex@bindlabel", func(e *Engine) { e.doBindLabel() })
 	e.prim("eqref", func(e *Engine) { e.doEqref() })
 	e.prim("cite", func(e *Engine) { e.doCite() })
 	e.prim("@tocentry", func(e *Engine) { e.doTOCEntry() })
@@ -2714,6 +2718,7 @@ func (e *Engine) loadStomach() {
 	// (lastbox.go); scanBox reaches the same function for \setbox0\lastbox.
 	e.prim("lastbox", func(e *Engine) { e.place(e.takeLastBox()) })
 	e.prim("kern", func(e *Engine) { e.place(kernNode{width: e.scanDimen()}) })
+	e.prim("gotexspacekern", (*Engine).markSpaceKern)
 	e.prim("/", (*Engine).appendItalicCorrection)
 	// \lastpenalty is read, never run: an internal integer (see lastPenalty).
 	e.prim("lastpenalty", func(e *Engine) {})
@@ -3138,6 +3143,21 @@ func (e *Engine) deleteLast(want func(node) bool) {
 	list := e.currentList()
 	if n := len(*list); n > 0 && want((*list)[n-1]) {
 		*list = (*list)[:n-1]
+	}
+}
+
+// markSpaceKern is \gotexspacekern: a kern at the tail of the current list is
+// one a reader reads as a space (\thinspace, \enspace…), so the selectable text
+// layer writes one there. It changes nothing on the page.
+func (e *Engine) markSpaceKern() {
+	list := e.currentList()
+	n := len(*list)
+	if n == 0 {
+		return
+	}
+	if k, ok := (*list)[n-1].(kernNode); ok {
+		k.space = true
+		(*list)[n-1] = k
 	}
 }
 

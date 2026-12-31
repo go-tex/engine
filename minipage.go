@@ -98,6 +98,17 @@ func (e *Engine) inMeasureGroup(fn func()) {
 	}
 }
 
+// inBoxGroup runs fn inside a group that stands for a box's braces: what fn leaves
+// open ends with it, and a stray } or \endgroup read in it closes nothing outside.
+func (e *Engine) inBoxGroup(fn func()) {
+	saved := e.groupFence
+	e.inMeasureGroup(func() {
+		e.groupFence = len(e.groups)
+		fn()
+		e.groupFence = saved
+	})
+}
+
 // honourColClose takes the \end{minipage} off the front of \beamer@colclose and
 // leaves the REST of it in place. The closer beamer builds is
 //

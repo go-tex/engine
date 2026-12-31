@@ -74,6 +74,40 @@ func (e *Engine) doPageref() {
 	e.pushString("??")
 }
 
+// doNotePage is \gotex@notepage: it leaves in \gotex@notedpage what \thepage
+// would print here, for a \message to expand — the engine's \thepage is not
+// expandable.
+func (e *Engine) doNotePage() {
+	s := formatPageNumber(e.pageOrdinal(), e.pageNumStyle)
+	e.define("gotex@notedpage", &meaning{kind: mMacro, body: stringToToks(s)}, true)
+}
+
+// doBindLabel is \gotex@bindlabel{key}: it gives \r@<key> the value and page the
+// engine's own \label recorded, which latex.ltx would have read back from the
+// .aux. Without it a class's \ref built on \@setref (birkjour.cls) finds nothing.
+// An \r@<key> a \newlabel already defined is left alone.
+func (e *Engine) doBindLabel() {
+	key := e.readBraceName()
+	val, ok := e.labels[key]
+	if !ok || val == "" {
+		return
+	}
+	if m := e.eq["r@"+key]; m != nil && m.kind == mMacro {
+		return
+	}
+	page := "??"
+	if p := e.labelPages[key]; p > 0 {
+		page = strconv.Itoa(p)
+	}
+	var body []tok
+	for _, s := range []string{val, page} {
+		body = append(body, chTok('{', catBegin))
+		body = append(body, stringToToks(s)...)
+		body = append(body, chTok('}', catEnd))
+	}
+	e.define("r@"+key, &meaning{kind: mMacro, body: body}, false)
+}
+
 // finalizePages resolves every marker this run recorded — table of contents,
 // index and \label — into the page it fell on, now that the document has been
 // broken into pages.
@@ -199,13 +233,13 @@ func (e *Engine) doRef() {
 	// pool write \ref* (go-tex/engine#636).
 	e.peekStar()
 	key := e.readBraceName()
-	e.pushString(e.refText(key))
+	e.pushStored(e.refText(key))
 }
 
 // doEqref is \eqref: like \ref but parenthesised, for equation numbers.
 func (e *Engine) doEqref() {
 	key := e.readBraceName()
-	e.pushString("(" + e.refText(key) + ")")
+	e.pushStored("(" + e.refText(key) + ")")
 }
 
 // refText returns the stored reference text for key, or "??" when unresolved.
@@ -257,7 +291,7 @@ func (e *Engine) doCite() {
 		b.WriteString(", " + post)
 	}
 	b.WriteString("]")
-	e.pushString(b.String())
+	e.pushStored(b.String())
 }
 
 // citeThroughMacro hands the finished key list to \@cite when the format or the class
@@ -288,9 +322,9 @@ func (e *Engine) citeThroughMacro(list, post string) bool {
 		toks[0] = csTok("@tempswatrue")
 	}
 	toks = append(toks, csTok("@cite"), chTok('{', catBegin))
-	toks = append(toks, stringToToks(list)...)
+	toks = append(toks, storedSpacing(stringToToks(list))...)
 	toks = append(toks, chTok('}', catEnd), chTok('{', catBegin))
-	toks = append(toks, stringToToks(post)...)
+	toks = append(toks, storedSpacing(stringToToks(post))...)
 	toks = append(toks, chTok('}', catEnd))
 	e.push(toks)
 	return true

@@ -5,6 +5,7 @@ package engine
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"io"
 )
@@ -101,6 +102,25 @@ type Options struct {
 	// only, in document order, before they return; an engine built with
 	// NewDocument delivers each as it is raised. nil (the default) exports nothing.
 	Structure StructureSink
+
+	// Context bounds macro expansion in wall-clock time. When it is done,
+	// expansion stops at the next poll — every 4096 tokens read back from macro
+	// bodies — and the compile returns an error that wraps ctx.Err():
+	// errors.Is(err, context.DeadlineExceeded) holds. It is polled during
+	// expansion only: line breaking, font and image loading and rendering run to
+	// their end once begun, and a stop is not a runaway (Diagnostics.Runaway
+	// stays false).
+	//
+	// ⛔ It stops a LENIENT compile too. The expansion ceilings bound WORK, and a
+	// lenient render that trips one still renders what it built; a deadline is
+	// the caller asking for the compile to end, so it ends with an error. A host
+	// that compiles untrusted documents should set one: the work ceilings are
+	// sized for real documents, and at StepLimitHeavy a hostile one may still
+	// take tens of seconds before any of them fires.
+	//
+	// It is polled, never watched: no goroutine is started, so nothing outlives
+	// the compile. nil (the default) means no deadline.
+	Context context.Context
 }
 
 func (o Options) size() int {
@@ -139,6 +159,7 @@ func buildEngine(opt Options, latex bool) (*Engine, error) {
 	e.resolve = opt.Resolve
 	e.jobName = opt.JobName
 	e.structure = opt.Structure
+	e.ctx = opt.Context // before the macro layers: loading LaTeX is work a deadline covers
 	if opt.NoProgressLimit > 0 {
 		e.tightLimit = opt.NoProgressLimit
 	}
