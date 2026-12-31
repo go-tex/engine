@@ -354,7 +354,9 @@ const LaTeX2eClassLead = `
 % heading runs in beside its text and the reference takes the else branch
 % instead, which sets \@nobreakfalse — there is no vertical break to forbid
 % because there is no vertical space.
-    \noindent{#1{#2\@@par}}\nobreak\vskip\@tempskipa
+% The \par AFTER the group is latex.ltx's: a style that boxes the title runs the
+% inner \par inside its box, and \nobreak would land in an open paragraph.
+    \noindent{#1{#2\@@par}}\@@par\nobreak\vskip\@tempskipa
     \@afterheading
   \fi}
 % \@sect and \@ssect: LaTeX's own sectioning continuations, which \@startsection

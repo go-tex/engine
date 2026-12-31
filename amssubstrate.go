@@ -549,7 +549,7 @@ const AMSClassSubstrate = `
 % times into the runaway guard and rendered ONE page of 22KB. Going through the primitive
 % keeps the two names independent, exactly as textcase and the kernel are.
 \def\MakeTextUppercase#1{\protected@edef\@gotexuctmp{#1}%
-  \expandafter\uppercase\expandafter{\@gotexuctmp}}
+  \expandafter\gotex@textuppercase\expandafter{\@gotexuctmp}}
 % \textup, \textmd, \textnormal: the class kernel's \DeclareTextFontCommand
 % (classkernel.go), with the shape switch and the italic correction. They were
 % identities here, so \textup{…} inside italic text stayed italic. amsart's

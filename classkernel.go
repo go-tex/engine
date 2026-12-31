@@ -834,8 +834,9 @@ const LaTeX2eClassKernel = `
 % not expandable, so an unprotected \MakeUppercase inside an \edef/\xdef breaks
 % the expansion. \ps@headings puts one in a mark — \markright{\MakeUppercase{…}} —
 % and \markright stores it with \protected@xdef, which is exactly that case.
-\protected\def\MakeUppercase#1{\edef\@MakeCase@a{#1}\uppercase\expandafter{\@MakeCase@a}}
-\protected\def\MakeLowercase#1{\edef\@MakeCase@a{#1}\lowercase\expandafter{\@MakeCase@a}}
+% Maths and the keys of \label, \ref and \cite keep their case (textcase.go).
+\protected\def\MakeUppercase#1{\edef\@MakeCase@a{#1}\gotex@textuppercase\expandafter{\@MakeCase@a}}
+\protected\def\MakeLowercase#1{\edef\@MakeCase@a{#1}\gotex@textlowercase\expandafter{\@MakeCase@a}}
 % ── running heads / marks ───────────────────────────────────────────────────
 % \markboth{left}{right} and \markright{right} record the running marks, which a
 % page style reads back as \leftmark / \rightmark (latex.ltx:13340-13362). They
@@ -885,7 +886,9 @@ const LaTeX2eClassKernel = `
 % last one wins everywhere. The kernel keeps the pair in \@themark too, and emits
 % the \mark beside it (ltpage.dtx:239-244, 265-267) — the pair is for the class to
 % read back, the mark is for the page builder.
-\def\markboth#1#2{\protected@xdef\@themark{{#1}{#2}}\mark{\@themark}}
+% Both are robust in latex.ltx: a heading title carrying \@mkboth, as the
+% contents heading does, must not expand them when the title is case-changed.
+\protected\def\markboth#1#2{\protected@xdef\@themark{{#1}{#2}}\mark{\@themark}}
 % \markright keeps the LEFT mark and replaces only the right, which is why the
 % kernel routes it through \@markright rather than assigning both
 % (ltpage.dtx:356-357):
@@ -898,7 +901,7 @@ const LaTeX2eClassKernel = `
 % every section would wipe the left half of the head.
 \def\@markright#1#2#3{\@temptokena{#1}%
   \protected@xdef\@themark{{\the\@temptokena}{#3}}}
-\def\markright#1{\expandafter\@markright\@themark{#1}\mark{\@themark}}
+\protected\def\markright#1{\expandafter\@markright\@themark{#1}\mark{\@themark}}
 % \@mkboth stays inert, as latex.ltx leaves it (\let\@mkboth\@gobbletwo at
 % :13335): it is the hook a PAGE STYLE enables, article.cls's \ps@headings doing
 % \let\@mkboth\markboth. A document whose style never asks for marks must not get
