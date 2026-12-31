@@ -114,6 +114,41 @@ func TestTheoremUnderAmsartAndAmsthmEndsNoGroupOfTheDocument(t *testing.T) {
 	}
 }
 
+// latex.ltx's \@endtheorem is \endtrivlist: it ends what \@begintheorem opened
+// and no TeX group. The group \newtheorem's environment opens is ended by
+// \end<env>. A theorem must leave the level and the document's definitions as
+// they were, whoever writes its head and its closer.
+func TestTheoremEndsNoGroupOfTheDocument(t *testing.T) {
+	probe := regexp.MustCompile(`G[0-9]M[a-z]*?X`)
+	tag := regexp.MustCompile(`<[^>]*>|\s`)
+	for _, c := range []struct{ name, preamble, env string }{
+		{"the kernel's theorem", `\newtheorem{st}{Step}`, "st"},
+		{"a class's own theorem on \\@endtheorem", `\newenvironment{st}{\trivlist\item[S]}{\@endtheorem}`, "st"},
+		{"a class's \\@begintheorem with a trivlist", `\def\@begintheorem#1#2[#3]{\trivlist\item[#1]}\newtheorem{st}{Step}`, "st"},
+		{"a class's \\@endtheorem", `\def\@endtheorem{\endtrivlist}\newtheorem{st}{Step}`, "st"},
+		{"the unnumbered form", `\def\@endtheorem{\endtrivlist}\newtheorem*{st}{Step}`, "st"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			src := "\\documentclass{article}\\makeatletter" + c.preamble + "\\makeatother\n" +
+				"\\begin{document}\n\\def\\kept{kept}\n" +
+				"\\begin{" + c.env + "}First.\\end{" + c.env + "}\n" +
+				"\\begin{" + c.env + "}Second.\\end{" + c.env + "}\n" +
+				"\\par G\\the\\currentgrouplevel M\\kept X\\par\n\\end{document}\n"
+			pages, err := CompileToSVGPages([]byte(src), Options{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			var all []string
+			for _, p := range pages {
+				all = append(all, string(p))
+			}
+			if got := probe.FindString(tag.ReplaceAllString(strings.Join(all, ""), "")); got != "G1MkeptX" {
+				t.Errorf("after two theorems: %q, want G1MkeptX", got)
+			}
+		})
+	}
+}
+
 // A closer that finds only trivlists open closes the innermost frame: there is
 // no group to hand what it saved to.
 func TestEndGroupOverTrivlistsAlone(t *testing.T) {

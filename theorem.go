@@ -165,8 +165,15 @@ func (e *Engine) doNewtheorem() {
 	body = append(body, chTok('}', catEnd), chTok('[', catOther), chTok(']', catOther))
 	e.define(env, &meaning{kind: mMacro, body: body}, true)
 
-	// \end<env>: the fixed closing macro (end paragraph, close group, vertical space).
-	e.define("end"+env, &meaning{kind: mMacro, body: []tok{csTok("@endtheorem")}}, true)
+	e.define("end"+env, thmEndMeaning(), true)
+}
+
+// thmEndMeaning is \end<env> of a theorem: the fixed closing macro (end
+// paragraph, vertical space), then the end of the group the environment opened.
+// The group is not \@endtheorem's to end: a class writes its own theorems on
+// that macro, over a \trivlist and no group (latex.ltx's is \endtrivlist).
+func thmEndMeaning() *meaning {
+	return &meaning{kind: mMacro, body: []tok{csTok("@endtheorem"), csTok("gotex@endthmgroup")}}
 }
 
 // defineUnnumberedTheorem defines the \newtheorem* form: the same heading and the
@@ -183,7 +190,7 @@ func (e *Engine) defineUnnumberedTheorem(env string, head []tok) {
 	body = append(body, head...)
 	body = append(body, chTok('}', catEnd))
 	e.define(env, &meaning{kind: mMacro, body: body}, true)
-	e.define("end"+env, &meaning{kind: mMacro, body: []tok{csTok("@endtheorem")}}, true)
+	e.define("end"+env, thmEndMeaning(), true)
 }
 
 // thmOpenTok is the macro a theorem environment declared now opens with. The
