@@ -835,8 +835,25 @@ const LaTeX2eClassKernel = `
 % the expansion. \ps@headings puts one in a mark — \markright{\MakeUppercase{…}} —
 % and \markright stores it with \protected@xdef, which is exactly that case.
 % Maths and the keys of \label, \ref and \cite keep their case (textcase.go).
-\protected\def\MakeUppercase#1{\edef\@MakeCase@a{#1}\gotex@textuppercase\expandafter{\@MakeCase@a}}
-\protected\def\MakeLowercase#1{\edef\@MakeCase@a{#1}\gotex@textlowercase\expandafter{\@MakeCase@a}}
+% A robust citation command (natbib's \cite, \citep, \citet) must not run inside
+% the expansion, or the rest of the argument is lost: its \cs<space> is \relax
+% for the length of the \xdef, so the call stays whole. Not \protected@edef,
+% which would keep EVERY robust command whole and so leave the text of a
+% \DeclareRobustCommand macro unshifted, where latex.ltx expands it.
+\def\gotex@keepkey#1{\expandafter\let\csname#1 \endcsname\relax}
+\def\gotex@caseexpand#1{\begingroup
+  \gotex@keepkey{cite}\gotex@keepkey{citep}\gotex@keepkey{citet}%
+  \gotex@keepkey{citealp}\gotex@keepkey{citealt}\gotex@keepkey{citenum}%
+  \gotex@keepkey{citeauthor}\gotex@keepkey{citefullauthor}%
+  \gotex@keepkey{citeyear}\gotex@keepkey{citeyearpar}%
+  \gotex@keepkey{Citet}\gotex@keepkey{Citep}\gotex@keepkey{Citealt}%
+  \gotex@keepkey{Citealp}\gotex@keepkey{Citeauthor}%
+  \gotex@keepkey{ref}\gotex@keepkey{eqref}\gotex@keepkey{pageref}%
+  \gotex@keepkey{autoref}\gotex@keepkey{cref}\gotex@keepkey{Cref}%
+  \gotex@keepkey{nameref}\gotex@keepkey{vref}%
+  \xdef\gotex@casetext{#1}\endgroup}
+\protected\def\MakeUppercase#1{\gotex@caseexpand{#1}\gotex@textuppercase\expandafter{\gotex@casetext}}
+\protected\def\MakeLowercase#1{\gotex@caseexpand{#1}\gotex@textlowercase\expandafter{\gotex@casetext}}
 % ── running heads / marks ───────────────────────────────────────────────────
 % \markboth{left}{right} and \markright{right} record the running marks, which a
 % page style reads back as \leftmark / \rightmark (latex.ltx:13340-13362). They

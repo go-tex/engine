@@ -3,6 +3,8 @@
 
 package engine
 
+import "strings"
+
 // \MakeUppercase and \MakeLowercase are latex.ltx's \text_uppercase:n and
 // \text_lowercase:n: they change the words and leave maths and the arguments of
 // \label, \ref and \cite as written (expl3 \l_text_case_exclude_arg_tl and
@@ -22,9 +24,7 @@ func (e *Engine) doTextCase(up bool) {
 	math := false
 	for i := 0; i < len(g); i++ {
 		switch x := g[i]; {
-		// \label is a macro here (classkernel.go), so the edef before this
-		// leaves its \gotex@rawlabel{key}.
-		case x.cs_ && (mathRefArity[x.cs] || x.cs == "gotex@rawlabel" || x.cs == "ensuremath"):
+		case x.cs_ && keepsCase(x.cs):
 			i = skipArguments(g, i+1) - 1
 		case x.cs_ && x.cs == "(":
 			math = true
@@ -38,6 +38,23 @@ func (e *Engine) doTextCase(up bool) {
 		}
 	}
 	e.push(g)
+}
+
+// keepsCase reports whether the argument of the command named cs is left as
+// written: a key or a formula. A robust command reaches here as \cs<space>
+// (\gotex@caseexpand, classkernel.go). \label is a macro here, so the expansion
+// leaves its \gotex@rawlabel{key}.
+func keepsCase(cs string) bool {
+	cs = strings.TrimSuffix(cs, " ")
+	if mathRefArity[cs] {
+		return true
+	}
+	switch cs {
+	case "gotex@rawlabel", "ensuremath",
+		"citenum", "citeyearpar", "citefullauthor", "Citealt", "Citealp", "Citeauthor":
+		return true
+	}
+	return false
 }
 
 // skipArguments returns the index past the arguments that start at g[i]: an
