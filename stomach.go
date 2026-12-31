@@ -23,9 +23,15 @@ type node interface{ isNode() }
 // geometric guess, a verbatim space fell just under the quarter-em threshold and
 // vanished from the text layer: a reader copying a code listing out of the output
 // got "//Findthedatapointsinthesamebucket".
+//
+// font is TeX's subtype normal: a kern the font's kern program put between two
+// characters. Every other kern (\kern, \/, a spacing command, the engine's own
+// padding) is TeX's explicit one and is the zero value. Only a font kern is part
+// of a word to the hyphenation pass.
 type kernNode struct {
 	width int
 	space bool
+	font  bool
 }
 type glueNode struct { // \hskip/\vskip and the fil glues
 	spec   glueSpec

@@ -56,15 +56,29 @@ const Plain = `
 \def\enskip{\hskip.5em\relax}
 \def\quad{\hskip1em\relax}
 \def\qquad{\hskip2em\relax}
-% \enspace is a KERN in the reference (ltspace.dtx:1469, and l.1489 for the
-% pre-2018 form): \DeclareRobustCommand\enspace{\leavevmode@ifvmode\kern.5em}.
-% A kern cannot be broken at and cannot stretch; the \hskip here could do both.
-% Left as glue for now with the divergence named, because every list item in this
-% format goes through \llap{#2\enspace} and changing its breakability is a corpus
-% question, not a one-line one.
-\def\enspace{\hskip.5em}
-\def\thinspace{\hskip.16667em}
-\def\negthinspace{\hskip-.16667em}
+% \enspace and the four spacing commands below are KERNS in the reference, each
+% behind \leavevmode@ifvmode (latex.ltx:8995 and 14049-14061, 2024-11-01):
+%
+%	\DeclareRobustCommand\enspace{\leavevmode@ifvmode\kern.5em }
+%	\DeclareRobustCommand\tmspace[3]{%
+%	  \ifmmode\mskip#1#2\else\leavevmode@ifvmode\kern#1#3\fi\relax}
+%	\DeclareRobustCommand\,{\tmspace+\thinmuskip{.16667em}}
+%
+% They were \hskip with nothing after the unit, so TeX's scan took the optional
+% space the DOCUMENT wrote next: "a\, b" set as "a\,b", and "\, plus" was read as
+% stretch. The space after "em" ends the scan. \gotexleavevmode is \leavevmode@ifvmode,
+% there because a \kern in vertical mode is a vertical one; it is a NAME, not the
+% test written out, so that the maths layer can drop it.
+% \gotexspacekern tells the selectable text layer that the kern just set is a
+% space to a reader, which is what the glue told it: without it "1.1.\enspace A"
+% copies out as "1.1.A".
+\def\gotexleavevmode{\ifvmode\leavevmode\fi}
+% They are \protected, as the reference's are robust: an \edef, a \label or a
+% contents title keeps the command, not the kern it stands for. Expanded there,
+% \ref printed the source of the kern on the page.
+\protected\def\enspace{\gotexleavevmode\kern.5em \gotexspacekern}
+\protected\def\thinspace{\gotexleavevmode\kern.16667em \gotexspacekern}
+\protected\def\negthinspace{\gotexleavevmode\kern-.16667em }
 % TeX's four spacing commands, named by punctuation. They are measured in math
 % units, where 18mu is 1em: \, is 3mu, \: is 4mu, \; is 5mu and \! is −3mu. The
 % engine sets them as ordinary horizontal space of the same width, which is what
@@ -73,8 +87,8 @@ const Plain = `
 % were undefined.
 \let\,\thinspace
 \let\!\negthinspace
-\def\:{\hskip.22222em}
-\def\;{\hskip.27778em}
+\protected\def\:{\gotexleavevmode\kern.22222em \gotexspacekern}
+\protected\def\;{\gotexleavevmode\kern.27778em \gotexspacekern}
 \def\raggedright{\rightskip=0pt plus 1fil\leftskip=0pt\parindent=0pt\relax}
 \def\justified{\rightskip=0pt\relax}
 % \vfill is a PRIMITIVE here (primitives.go), bound to fill_glue = 0pt plus 1fill as
