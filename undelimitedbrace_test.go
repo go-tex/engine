@@ -63,3 +63,17 @@ func TestUndelimitedArgumentAtEndOfInputIsEmpty(t *testing.T) {
 		t.Errorf("argument at the end of input = %q, want []", got)
 	}
 }
+
+// Inside the band too: at the end of the input nothing is looked at, so nothing
+// is put back for the next reader.
+func TestNoTokenIsPutBackAtEndOfInputInTheBand(t *testing.T) {
+	e := New()
+	e.inBoxGroup(func() {
+		if e.extraBraceEndsCall() {
+			t.Error("a call at the end of the input was abandoned")
+		}
+		if next, ok := e.getNext(); ok {
+			t.Errorf("next token = %+v, want none", next)
+		}
+	})
+}
