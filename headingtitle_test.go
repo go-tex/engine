@@ -52,3 +52,39 @@ Lastword.
 		})
 	}
 }
+
+// A style ending in \uppercase takes the whole title, number included
+// (ieeeaccess.cls): the characters change, the number stays.
+func TestAnUppercaseHeadingStyleKeepsTheNumber(t *testing.T) {
+	const pre = `\documentclass{article}\makeatletter
+\renewcommand\section{\@startsection{section}{1}{\z@}{12pt}{6pt}{\normalfont\uppercase}}
+\renewcommand\paragraph{\@startsection{paragraph}{4}{\z@}{6pt}{-3pt}{\normalfont\uppercase}}
+\makeatother\setcounter{secnumdepth}{4}
+\renewcommand\thesection{\Roman{section}}
+\renewcommand\theparagraph{\thesection.\arabic{paragraph}}
+\begin{document}
+`
+	tspan := regexp.MustCompile(`>([^<>]*)</tspan>`)
+	for name, c := range map[string]struct{ body, want string }{
+		"display":             {`\section{Alpha Omega}`, "I ALPHA OMEGA"},
+		"display short title": {`\section[Short]{Alpha Omega}`, "I ALPHA OMEGA"},
+		"display starred":     {`\section*{Alpha Omega}`, "ALPHA OMEGA"},
+		"run-in":              {`\paragraph{Alpha Omega}`, ".1 ALPHA OMEGA"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			pages, err := CompileToSVGPages([]byte(pre+c.body+` Body words follow.
+\end{document}
+`), Options{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			var words []string
+			for _, m := range tspan.FindAllStringSubmatch(strings.Join(pages, ""), -1) {
+				words = append(words, strings.TrimSpace(m[1]))
+			}
+			if got := strings.Join(words, " "); !strings.Contains(got, c.want) {
+				t.Errorf("the page has no %q: %q", c.want, got)
+			}
+		})
+	}
+}

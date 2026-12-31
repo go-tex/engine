@@ -235,7 +235,12 @@ const LaTeX2eClassLead = `
 % \@schapter (nameref.sty:150-211), so EVERY heading sets it, starred or not and
 % numbered or not; a heading that did not would leave the previous one's.
 \long\def\@gxname#1{\begingroup\def\label##1{}\def\@mkboth##1##2{}\protected@xdef\@currentlabelname{#1}\endgroup}
-\long\def\@gxstar#1#2#3#4#5#6{\@gxname{#6}\@gxhead{\@tsstyle{#1}{#3}}{\@tstitle{#1}{#6}}{\@tsafter{#1}{#4}}}
+% ⛔ THE NUMBER AND THE TITLE'S KEY SIT BEHIND MACROS (\@svsec, as latex.ltx
+% \@sect has it, and \@gxttl). The style may end in \uppercase, which takes the
+% whole brace group \@gxhead hands it and changes every character token there:
+% spelled out, the counter name in \csname the#1\endcsname became "theSECTION"
+% and the number was lost (ieeeaccess.cls).
+\long\def\@gxstar#1#2#3#4#5#6{\@gxname{#6}\def\@gxttl{\@tstitle{#1}}\@gxhead{\@tsstyle{#1}{#3}}{\@gxttl{#6}}{\@tsafter{#1}{#4}}}
 % A sectioning command sets the running MARK, which is how a head shows the
 % section it is on: \@sect runs \csname #1mark\endcsname{#7} (latex.ltx:12796 and
 % :12806, both the display and the run-in heading). An unnumbered-but-not-starred
@@ -247,7 +252,7 @@ const LaTeX2eClassLead = `
 % The marks default to \@gobble (latex.ltx:12870-12872), so this costs nothing
 % until a page style redefines them; \ps@headings does
 % \def\sectionmark##1{\markright{\MakeUppercase{…##1}}}.
-\long\def\@gxnum#1#2#3#4#5#6{\@gxname{#5}\ifnum#2>\c@secnumdepth\csname #1mark\endcsname{#5}\@gxhead{\@tsstyle{#1}{#3}}{\@tstitle{#1}{#6}}{\@tsafter{#1}{#4}}\else\refstepcounter{#1}\csname #1mark\endcsname{#5}\@tocentry{toc}{#2}{\csname the#1\endcsname}{#5}\@gxhead{\@tsstyle{#1}{#3}}{\@tslabel{#1}\@tstitle{#1}{#6}}{\@tsafter{#1}{#4}}\fi}
+\long\def\@gxnum#1#2#3#4#5#6{\@gxname{#5}\def\@svsec{\@tslabel{#1}}\def\@gxttl{\@tstitle{#1}}\ifnum#2>\c@secnumdepth\csname #1mark\endcsname{#5}\@gxhead{\@tsstyle{#1}{#3}}{\@gxttl{#6}}{\@tsafter{#1}{#4}}\else\refstepcounter{#1}\csname #1mark\endcsname{#5}\@tocentry{toc}{#2}{\csname the#1\endcsname}{#5}\@gxhead{\@tsstyle{#1}{#3}}{\@svsec\@gxttl{#6}}{\@tsafter{#1}{#4}}\fi}
 % titlesec hooks (\titleformat / \titlespacing store per-name macros, see
 % classkernel.go). With nothing stored they expand to the class's own argument, so
 % a document without titlesec sets exactly what it did before.
