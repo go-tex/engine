@@ -381,8 +381,8 @@ func (e *Engine) renderMathResolvingMacros(r *texmath.Renderer, src string, disp
 		// A maths SPACE the layer does not know, at the width of one it does: \> is
 		// plain TeX's \:, \thinspace is \,, and so on. Here for the same reason as
 		// the symbols above — \thinspace and \negthinspace are DEFINED macros here
-		// (format.go:45-46, text-mode \hskip), so consulting the macro table first
-		// expands one into an \hskip that stripMathGlue then turns into a plain space.
+		// (format.go, text-mode \kern), so consulting the macro table first
+		// expands one into a \kern that stripMathGlue then turns into a plain space.
 		// Measured: $a\thinspace b$ came out exactly as wide as $a b$.
 		if sy, syok := e.resolveMathSpaceSynonym(src, name); syok {
 			src = sy
@@ -955,6 +955,10 @@ var mathNoise = map[string]struct {
 	// \newcommand{\foo}[1]{\mbox{#1}} → \leavevmode\hbox{…}, and the layer printed the
 	// name as text. In maths mode it is a no-op (tex.web §1090 acts in vertical mode only).
 	"leavevmode": {0, ``},
+	// format.go's spelling of latex.ltx's \leavevmode@ifvmode, which \enspace
+	// carries into a formula through its body, with the text layer's kern mark.
+	"gotexleavevmode": {0, ``},
+	"gotexspacekern":  {0, ``},
 	// \tag{n} is the equation's NUMBER, not part of the formula. The equation
 	// environment reads it (equation.go) but \[ … \tag{1}\] does not go through that
 	// path, so the tag reached the maths layer and dropped the whole display: one
@@ -1044,15 +1048,15 @@ var mathAlphabet = map[string]bool{
 }
 
 // mathSpace are TeX's maths spacing commands, and they lose the same way for the same
-// reason. format.go:47-56 defines them as ordinary horizontal space —
-// \let\,\thinspace, \def\;{\hskip.27778em}, \def\quad{\hskip1em} — under a comment
+// reason. format.go defines them as ordinary horizontal space —
+// \let\,\thinspace, \def\;{… \kern.27778em …}, \def\quad{\hskip1em\relax} — under a comment
 // that says so: "what a real LaTeX produces in text". In a formula the maths layer
 // measures them in MATH UNITS and renders them itself (\, is 3mu, \: 4mu, \; 5mu,
 // \! −3mu, \quad 18mu, \qquad 36mu), so flattening a macro body turned
 //
 //	\newcommand{\w}[1]{a\;#1}   then   $\w{b}$
 //
-// into "a b" — the \hskip stripped and a plain space left behind. \quad and \qquad
+// into "a b" — the skip stripped and a plain space left behind. \quad and \qquad
 // vanished outright.
 //
 // \! is the one that is not merely lost: it is a NEGATIVE thin space, −3mu, and it came

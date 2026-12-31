@@ -674,7 +674,7 @@ func (e *Engine) doCitet() {
 	if post != "" {
 		s += ", " + post
 	}
-	e.pushString(s)
+	e.pushStored(s)
 }
 
 // readNatbibArgs reads the STAR and the one or two optional notes every natbib
@@ -724,7 +724,7 @@ func (e *Engine) doCiteauthor() {
 	}
 	// Every key unresolved: say nothing rather than emit a stray separator. The
 	// reference prints its own placeholder here, which we have no equivalent of.
-	e.pushString(joinComma(parts))
+	e.pushStored(joinComma(parts))
 }
 
 // doCitenum implements natbib's \citenum{k}: the number alone, unbracketed, which
@@ -737,7 +737,7 @@ func (e *Engine) doCitenum() {
 	for _, k := range keys {
 		parts = append(parts, e.refText(k))
 	}
-	e.pushString(joinComma(parts))
+	e.pushStored(joinComma(parts))
 }
 
 // readJobBBL reads \jobname.bbl, the formatted bibliography BibTeX writes and
