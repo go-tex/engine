@@ -21,8 +21,7 @@ import "strings"
 // — an OPTIONAL [options] then a MANDATORY {language}; the body is read verbatim to
 // \end{minted}. The inline forms are \mintinline[options]{language}<delim>code<delim>
 // and \mint[options]{language}<delim>code<delim>, and \inputminted[options]{language}{file}
-// sets a file's contents (that file is not read here — its two arguments are consumed
-// so nothing leaks, and it is left as a follow-up).
+// sets a file's contents (see doInputminted).
 
 // doMinted typesets \begin{minted}[options]{language} … \end{minted} as a verbatim
 // code block. The options are honoured for line numbers (minted's linenos) and a
@@ -67,6 +66,10 @@ func (e *Engine) doNewminted() {
 // command is \<language>inline unless the optional name says otherwise. It is the
 // inline sibling of \newminted, and \newmint's \<language> command is the same
 // shape.
+//
+// The derived command already holds its language, so it reads [options] and the
+// code only (minted.sty 1915-1930 for \newmintinline, 1872-1887 for \newmint):
+// the same shape as \lstinline.
 func (e *Engine) doNewmintinline(suffix string) {
 	name, ok := e.scanRawOptBracket()
 	lang := e.scanRawBraceArg()
@@ -78,7 +81,7 @@ func (e *Engine) doNewmintinline(suffix string) {
 	if name == "" {
 		return
 	}
-	e.prim(name, func(e *Engine) { e.doMintinline() })
+	e.prim(name, func(e *Engine) { e.doLstinline() })
 }
 
 // defineVerbatimEnv registers name as a verbatim code environment carrying opts,
@@ -101,13 +104,36 @@ func (e *Engine) doMintinline() {
 	e.setInlineVerbatim()
 }
 
-// doInputminted consumes \inputminted[options]{language}{file}. The referenced file
-// is not read here (a follow-up), but both mandatory arguments are consumed so the
-// language and file name never leak into the text.
+// doInputminted consumes \inputminted[options]{language}{file} (minted.sty
+// 1797-1843) and typesets the file. Nothing is highlighted, so the language is
+// only consumed. The file is read through readInput, as for \lstinputlisting,
+// and so is held to the same read policy.
 func (e *Engine) doInputminted() {
-	e.scanRawOptBracket() // optional [options]
-	e.scanRawBraceArg()   // {language}
-	e.scanRawBraceArg()   // {file}
+	var opts, file string
+	if len(e.lists) > 0 {
+		// Captured as tokens (a float, a macro body): see doLstinputlisting.
+		ts, _ := e.scanOptBracketToksNoExpand()
+		opts = e.toksToString(ts)
+		e.scanFileName() // {language}
+		file = strings.TrimSpace(e.scanFileName())
+	} else {
+		opts, _ = e.scanRawOptBracket()
+		e.scanRawBraceArg() // {language}
+		file = strings.TrimSpace(e.scanRawBraceArg())
+	}
+	if file == "" {
+		return
+	}
+	data, err := e.readInput(file)
+	if err != nil {
+		if e.tolerant() {
+			e.recordMissingFile("inputminted")
+			return
+		}
+		e.fail("listing file not found: " + file)
+		return
+	}
+	e.typesetListing(data, mintedOptions(opts)) // \lstset's defaults are not minted's
 }
 
 // scanRawBraceArg reads a required "{…}" argument straight from the raw base input
