@@ -618,8 +618,21 @@ const MiniLaTeXKernel = `
 \def\bibitem{\ifx\@gotexitem\gotex@listitem
     \expandafter\@ifnextbracket\expandafter\gotex@lbibitem\expandafter\gotex@bibitem
   \else\expandafter\@ifnextbracket\expandafter\@bibitemopt\expandafter\@bibitemnoopt\fi}
-\def\gotex@lbibitem[#1]#2{\item[\@biblabel{#1}\hfill]\def\@currentlabel{#1}\label{#2}\ignorespaces}
-\def\gotex@bibitem#1{\item\label{#1}\ignorespaces}
+% A list without \usecounter (openjournal.cls) steps no counter at \item, and
+% \label would record the last section number. The kernel writes
+% \the\value{\@listctr} there, which is no number either; natbib, which such a
+% class uses, numbers the entries 1, 2, 3 and steps for a labelled one too
+% (natbib.sty's \@lbibitem, \global\advance\c@NAT@ctr\@ne), and so does this.
+% The count is private: \c@bibitem belongs to the class-less bibliography below
+% and to any \newcounter{bibitem}. The advance is global, as \refstepcounter's
+% is, so a group left open inside an entry cannot take a number back. Nothing
+% restarts it: natbib zeroes its counter only inside its own thebibliography
+% (natbib.sty:1063-1068), which such a class has redefined, so a second
+% bibliography counts on.
+\newcount\gotex@bibcount
+\def\gotex@bibstep{\if@nmbrlist\else\global\advance\gotex@bibcount by1\relax\fi}
+\def\gotex@lbibitem[#1]#2{\item[\@biblabel{#1}\hfill]\gotex@bibstep\def\@currentlabel{#1}\label{#2}\ignorespaces}
+\def\gotex@bibitem#1{\item\gotex@bibstep\if@nmbrlist\else\edef\@currentlabel{\the\gotex@bibcount}\fi\label{#1}\ignorespaces}
 \def\@bibitemopt[#1]#2{\par\noindent\advance\c@bibitem by1\relax\edef\@currentlabel{\thebibitem}\label{#2}\llap{\@biblabel{\thebibitem}\enspace}}
 \def\@bibitemnoopt#1{\par\noindent\advance\c@bibitem by1\relax\edef\@currentlabel{\thebibitem}\label{#1}\llap{\@biblabel{\thebibitem}\enspace}}
 % xstring's \IfSubStr[<n>]{<string>}{<substring>}{<true>}{<false>} — four mandatory

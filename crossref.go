@@ -230,13 +230,13 @@ func (e *Engine) doRef() {
 	// pool write \ref* (go-tex/engine#636).
 	e.peekStar()
 	key := e.readBraceName()
-	e.pushString(e.refText(key))
+	e.pushStored(e.refText(key))
 }
 
 // doEqref is \eqref: like \ref but parenthesised, for equation numbers.
 func (e *Engine) doEqref() {
 	key := e.readBraceName()
-	e.pushString("(" + e.refText(key) + ")")
+	e.pushStored("(" + e.refText(key) + ")")
 }
 
 // refText returns the stored reference text for key, or "??" when unresolved.
@@ -288,7 +288,7 @@ func (e *Engine) doCite() {
 		b.WriteString(", " + post)
 	}
 	b.WriteString("]")
-	e.pushString(b.String())
+	e.pushStored(b.String())
 }
 
 // citeThroughMacro hands the finished key list to \@cite when the format or the class
@@ -319,9 +319,9 @@ func (e *Engine) citeThroughMacro(list, post string) bool {
 		toks[0] = csTok("@tempswatrue")
 	}
 	toks = append(toks, csTok("@cite"), chTok('{', catBegin))
-	toks = append(toks, stringToToks(list)...)
+	toks = append(toks, storedSpacing(stringToToks(list))...)
 	toks = append(toks, chTok('}', catEnd), chTok('{', catBegin))
-	toks = append(toks, stringToToks(post)...)
+	toks = append(toks, storedSpacing(stringToToks(post))...)
 	toks = append(toks, chTok('}', catEnd))
 	e.push(toks)
 	return true

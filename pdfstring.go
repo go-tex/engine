@@ -196,8 +196,8 @@ func (e *Engine) appendPlain(b *strings.Builder, toks []tok, depth int) {
 func (e *Engine) skipGlue(toks []tok, j int, mu bool) (end, width int) {
 	j, width = e.skipDimen(toks, j, mu, false)
 	for _, word := range []string{"plus", "minus"} {
-		// The keyword counts only with an amount after it: the engine's \enspace
-		// is \hskip.5em, and "plus ultra" behind it is text (LaTeX's is a \kern).
+		// The keyword counts only with an amount after it: after \hskip.5em,
+		// "plus ultra" is text.
 		if k, ok := matchWord(toks, j, word); ok && startsDimen(toks, k) {
 			j, _ = e.skipDimen(toks, k, mu, true)
 		}
