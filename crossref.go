@@ -72,6 +72,40 @@ func (e *Engine) doPageref() {
 	e.pushString("??")
 }
 
+// doNotePage is \gotex@notepage: it leaves in \gotex@notedpage what \thepage
+// would print here, for a \message to expand — the engine's \thepage is not
+// expandable.
+func (e *Engine) doNotePage() {
+	s := formatPageNumber(e.pageOrdinal(), e.pageNumStyle)
+	e.define("gotex@notedpage", &meaning{kind: mMacro, body: stringToToks(s)}, true)
+}
+
+// doBindLabel is \gotex@bindlabel{key}: it gives \r@<key> the value and page the
+// engine's own \label recorded, which latex.ltx would have read back from the
+// .aux. Without it a class's \ref built on \@setref (birkjour.cls) finds nothing.
+// An \r@<key> a \newlabel already defined is left alone.
+func (e *Engine) doBindLabel() {
+	key := e.readBraceName()
+	val, ok := e.labels[key]
+	if !ok || val == "" {
+		return
+	}
+	if m := e.eq["r@"+key]; m != nil && m.kind == mMacro {
+		return
+	}
+	page := "??"
+	if p := e.labelPages[key]; p > 0 {
+		page = strconv.Itoa(p)
+	}
+	var body []tok
+	for _, s := range []string{val, page} {
+		body = append(body, chTok('{', catBegin))
+		body = append(body, stringToToks(s)...)
+		body = append(body, chTok('}', catEnd))
+	}
+	e.define("r@"+key, &meaning{kind: mMacro, body: body}, false)
+}
+
 // finalizePages resolves every marker this run recorded — table of contents,
 // index and \label — into the page it fell on, now that the document has been
 // broken into pages.

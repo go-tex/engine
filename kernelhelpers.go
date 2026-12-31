@@ -476,6 +476,24 @@ const LaTeX2eKernelHelpers = `
 \def\@newl@bel#1#2#3{\global\@namedef{#1@#2}{#3}}
 \def\bibcite{\@newl@bel b}
 \def\newlabel{\@newl@bel r}
+% latex.ltx ltxref.dtx: what reads an \r@<key> back. \ref itself is a primitive
+% here, but classes build their own references on \@setref (svjour3:
+% \let\safe@setref\@setref, over the \r@<key> its \safelabel writes to the .aux).
+% Undefined, the \@firstoftwo it is handed ate the material that followed.
+\def\nfss@text#1{{\mbox{#1}}}
+\def\G@refundefinedtrue{%
+  \gdef\@refundefined{\@latex@warning@no@line{There were undefined references}}}
+\let\@refundefined\relax
+\def\@setref#1#2#3{%
+  \gotex@bindlabel{#3}%
+  \ifx#1\relax
+    \protect\G@refundefinedtrue
+    \nfss@text{\reset@font\bfseries ??}%
+    \gotex@notepage
+    \@latex@warning{Reference ` + "`" + `#3' on page \gotex@notedpage\space undefined}%
+  \else
+    \expandafter#2#1\@empty\@empty\@empty\null
+  \fi}
 % ⛔⛔ AND THE LINES THAT DO NOTHING MUST SAY SO. An .aux carries more than answers:
 % \citation{key}, \bibdata{file}, \bibstyle{style} are notes for BibTeX and
 % \@writefile{toc}{…} is a note for the contents file, and LaTeX gobbles all of them
@@ -554,6 +572,7 @@ const LaTeX2eKernelHelpers = `
   % reads it — it is carried across by carryCrossRefs, beside the label tables.
   \immediate\closeout\@auxout
   \gotex@rereadaux
+  \@refundefined
   \par\gotex@shipbands\gotex@begindvi\label{LastPage}\vfill\penalty-10000 }
 % ── the .aux read a second time, at the end ─────────────────────────────────
 % latex.ltx:10879-10886 closes the .aux and reads it straight back, in a group,
