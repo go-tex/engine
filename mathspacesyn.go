@@ -20,7 +20,7 @@ package engine
 // for \thinspace and single digits for the rest.
 //
 // A REWRITE and not a \def, because \thinspace and \negthinspace are text-mode
-// commands too (format.go:45-46 sets them as \hskip of the same width, which is right
+// commands too (format.go sets them as kerns of the same width, which is right
 // in text) and \, is \let to \thinspace there — redefining either would be circular.
 // Confining the translation to the maths source leaves text mode alone.
 //

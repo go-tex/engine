@@ -2456,7 +2456,7 @@ func (e *Engine) appendChar(list []node, ch rune) []node {
 func (e *Engine) rawAppendChar(list []node, ch rune) []node {
 	if prev, ok := lastChar(list); ok {
 		if k := e.curFont.kernSP(prev, ch); k != 0 {
-			list = append(list, kernNode{width: k})
+			list = append(list, kernNode{width: k, font: true})
 		}
 	}
 	w, h, d := e.curFont.charDimsSP(ch)

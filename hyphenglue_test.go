@@ -83,19 +83,28 @@ func TestAWordIsHyphenatedOnlyAfterGlue(t *testing.T) {
 			w, afterBox)
 	}
 
-	// ⚠ A KERN BETWEEN THE GLUE AND THE WORD IS TRANSPARENT. §896-§899 walk from
+	// ⚠ A FONT KERN BETWEEN THE GLUE AND THE WORD IS TRANSPARENT. §896 walks from
 	// the glue to the first letter; a font kern there does not make the word
-	// unhyphenatable, and treating it as a barrier would silently disable
-	// hyphenation after every space a kern follows.
+	// unhyphenatable.
 	afterGlueKern := discCount(t, func() []node {
+		return append([]node{
+			glueNode{spec: glueSpec{width: 3 * unity}},
+			kernNode{width: ptToSP(1), font: true},
+		}, word(w)...)
+	})
+	if afterGlueKern == 0 {
+		t.Errorf("%q after glue+font kern got no break points", w)
+	}
+
+	// An explicit kern is not: it is one of §896's "othercases goto done1".
+	afterGlueExplicit := discCount(t, func() []node {
 		return append([]node{
 			glueNode{spec: glueSpec{width: 3 * unity}},
 			kernNode{width: ptToSP(1)},
 		}, word(w)...)
 	})
-	if afterGlueKern == 0 {
-		t.Errorf("%q after glue+kern got no break points: the kern was treated as a "+
-			"barrier, which would disable hyphenation wherever a kern follows a space", w)
+	if afterGlueExplicit != 0 {
+		t.Errorf("%q after glue+explicit kern got %d break points, want 0", w, afterGlueExplicit)
 	}
 }
 
