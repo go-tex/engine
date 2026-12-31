@@ -77,6 +77,58 @@ Next paragraph.
 	}
 }
 
+// \IfSubStr reads its arguments through \@ifnextchar, so in a formula they are not
+// there yet when the call is expanded. The document used to stop at the first one.
+func TestTextAfterIfSubStrInAFormulaIsKept(t *testing.T) {
+	e, err := compile([]byte(`\documentclass{article}\usepackage{xstring}
+\newcommand{\wl}[1]{\ensuremath{\IfSubStr{#1}{,}{\lambda\lambda}{\lambda}#1}}
+\begin{document}
+First \wl{3726,3729} doublet, second \wl{1216} emission.
+
+Next paragraph.
+\end{document}`), Options{Lenient: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := strings.ReplaceAll(pageText(e), " ", "")
+	for _, want := range []string{"First", "doublet,second", "emission.", "Nextparagraph."} {
+		if !strings.Contains(got, want) {
+			t.Errorf("the page has lost %q: %.300q", want, got)
+		}
+	}
+	if strings.Contains(got, "#") {
+		t.Errorf("the page prints a parameter of the macro: %.300q", got)
+	}
+}
+
+// A macro without parameters is pushed as it is stored: its body is not copied.
+func TestAPlainMacroIsPushedWithoutACopy(t *testing.T) {
+	e, err := NewDocument(Options{Lenient: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	allocs := func(m *meaning, args ...tok) float64 {
+		run := func() {
+			n := len(e.lists)
+			if len(args) > 0 {
+				e.push(args)
+			}
+			e.expandMacro(m)
+			e.lists = e.lists[:n]
+		}
+		run() // the first call classifies the body and grows the input stack
+		return testing.AllocsPerRun(100, run)
+	}
+	plain := &meaning{kind: mMacro, body: []tok{letter('a'), letter('b'), letter('c')}}
+	if n := allocs(plain); n != 0 {
+		t.Errorf("a plain macro costs %v allocations per call, want 0", n)
+	}
+	one := &meaning{kind: mMacro, params: []tok{param('1')}, body: []tok{letter('a'), param('1')}}
+	if n := allocs(one, letter('x')); n == 0 {
+		t.Error("a macro with a parameter costs no allocation: the count above proves nothing")
+	}
+}
+
 // A list can end before the arguments of its last macro do. The end mark expandList
 // puts after the list is not one of them: with the parameter used twice, as
 // \mathpalette uses its second one four times, the copies ended the expansion early
