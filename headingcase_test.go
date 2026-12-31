@@ -218,3 +218,13 @@ See \ref{sec:In}.
 		t.Errorf("got %q", got)
 	}
 }
+
+// A control sequence is not a brace, whatever its category field holds: the rule
+// TestUnreadCountsOnlyRealBraces pins for alignments.
+func TestBraceStepCountsOnlyRealBraces(t *testing.T) {
+	for _, c := range []cat{catBegin, catEnd} {
+		if d := braceStep(tok{cs_: true, cs: "x", cat: c}); d != 0 {
+			t.Errorf("a control sequence of category %d moved the depth by %d", c, d)
+		}
+	}
+}
