@@ -114,6 +114,29 @@ func TestTheoremUnderAmsartAndAmsthmEndsNoGroupOfTheDocument(t *testing.T) {
 	}
 }
 
+// amsart already holds amsthm's theorems, so loading the package again changes
+// nothing on the page: the space after a theorem in particular stays, 17.9pt
+// from baseline to baseline here as pdfTeX sets it.
+func TestLoadingAmsthmUnderAmsartMovesNothing(t *testing.T) {
+	set := func(t *testing.T, packages string) string {
+		t.Helper()
+		src := "\\documentclass{amsart}" + packages + "\\newtheorem{step}{Step}\n" +
+			"\\begin{document}\nBefore.\n\\begin{step}First.\\end{step}\n\nAfter.\n\\end{document}\n"
+		pages, err := CompileToSVGPages([]byte(src), Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var all []string
+		for _, p := range pages {
+			all = append(all, string(p))
+		}
+		return strings.Join(all, "")
+	}
+	if set(t, `\usepackage{amsthm}`) != set(t, "") {
+		t.Error("the page differs once amsthm is loaded")
+	}
+}
+
 // latex.ltx's \@endtheorem is \endtrivlist: it ends what \@begintheorem opened
 // and no TeX group. The group \newtheorem's environment opens is ended by
 // \end<env>. A theorem must leave the level and the document's definitions as
