@@ -215,7 +215,7 @@ func paintHListSP(sb *strings.Builder, b *boxNode, x, baseline float64, font fon
 			// stamp: an attribute reading "0:0-0:0" is a position, and a
 			// consumer would act on it.
 			fmt.Fprintf(sb, `<g data-l="%d"%s transform="translate(%s,%s)">%s</g>`,
-				c.srcLine, mathRangeAttr(c), f(cx), f(baseline-spToPt(c.height)), c.svg)
+				c.srcLine, mathRangeAttr(c), f(cx), f(baseline-spToPt(c.height)), unclippedSVG(c.svg, c.width))
 			// What the formula SAYS, over the formula: its own outlines carry no
 			// characters either, and without this the sentence around it reads with
 			// a silent hole where the equation was.
@@ -458,7 +458,7 @@ func paintVListSP(sb *strings.Builder, b *boxNode, x, top float64, font fontFace
 			// carrying a confident comment, which is worse than an honest gap:
 			// whether this branch is dead or merely untested is its own
 			// question, and answering it by editing it would have hidden it.
-			fmt.Fprintf(sb, `<g transform="translate(%s,%s)">%s</g>`, f(x), f(cy), c.svg)
+			fmt.Fprintf(sb, `<g transform="translate(%s,%s)">%s</g>`, f(x), f(cy), unclippedSVG(c.svg, c.width))
 			tl.addPhrase(c.src, x, spToPt(c.width), cy+spToPt(c.height), mathLayerSize(c))
 			cy += spToPt(c.height + c.depth)
 		case specialNode: // a driver literal between two vertical items
@@ -467,6 +467,21 @@ func paintVListSP(sb *strings.Builder, b *boxNode, x, top float64, font fontFace
 			}
 		}
 	}
+}
+
+// unclippedSVG makes a formula's drawing safe to nest in a page. TeX does not clip a
+// formula to its box, and \! can leave ink outside it (&\!\!=\!\!& leaves a relation
+// 1.1pt of box). A nested <svg> does clip, and one of no or negative width is not drawn
+// at all ($\!\cdot\!$), so there the viewport is given up for a plain group.
+func unclippedSVG(svg string, width int) string {
+	rest, nested := strings.CutPrefix(svg, "<svg ")
+	if !nested {
+		return svg
+	}
+	if width <= 0 {
+		return "<g " + strings.TrimSuffix(rest, "</svg>") + "</g>"
+	}
+	return `<svg overflow="visible" ` + rest
 }
 
 // paintLeader draws a glue node's set width as a leader: leaderRule fills the

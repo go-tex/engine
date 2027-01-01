@@ -99,9 +99,19 @@ func (e *Engine) doAlignEnv(name string, numbered bool, colAlign alignColumn) {
 		built = append(built, br)
 	}
 
+	// latex.ltx's \eqnarray (:14136-14138) sets \hskip 2\arraycolsep before the middle
+	// column and before the right one. It is part of each column's width, whether or not
+	// a given row reaches that far.
+	eqnarray := strings.HasPrefix(name, "eqnarray")
+	arraycolsep, _ := e.namedDimen("arraycolsep")
+	colsep := 2 * arraycolsep
+
 	blockWidth := 0
-	for _, w := range colw {
+	for j, w := range colw {
 		blockWidth += w
+		if eqnarray && j%3 != 0 {
+			blockWidth += colsep
+		}
 	}
 	leftPad := (e.hsize - blockWidth) / 2
 	if leftPad < 0 {
@@ -196,6 +206,9 @@ func (e *Engine) doAlignEnv(name string, numbered bool, colAlign alignColumn) {
 				}
 				if exact && j > 0 && j%2 == 0 { // \tabskip\alignsep@ between pairs (:2345)
 					row = append(row, kernNode{width: alignsep})
+				}
+				if eqnarray && j%3 != 0 {
+					row = append(row, kernNode{width: colsep})
 				}
 				switch colAlign(j) {
 				case 'r':
