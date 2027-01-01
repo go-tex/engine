@@ -114,11 +114,12 @@ func (e *Engine) collectMathUntilEnd(name string) (src string, meta eqMeta) {
 		switch {
 		case e.runsCsname(t):
 			e.runCsname(t) // see runsCsname: \csname may build this environment's \end
-		case t.cs_ && t.cs != "end" && e.expandsToEnd(t):
-			// A user macro standing in for \end{...} (e.g. \newcommand\enq{\end{equation}}):
-			// its tokens are read raw here, so without expanding it the loop would never
-			// see \end and would swallow the rest of the document. Expand it in place and
-			// re-read; the real \end token surfaces on the next iteration.
+		case t.cs_ && t.cs != "end" && e.closesDisplay(t):
+			// A user macro standing in for \end{...} (e.g. \newcommand\enq{\end{equation}},
+			// or \def\eeq#1{\label{#1}\end{equation}}): its tokens are read raw here, so
+			// without expanding it the loop would never see \end and would swallow the rest
+			// of the document. Expand it in place and re-read; the real \end token surfaces
+			// on a later iteration, after any \label the macro puts before it.
 			e.expandMacro(e.meaningOf(t))
 		case t.cs_ && t.cs == "end":
 			endName := e.readBraceName()
@@ -228,6 +229,68 @@ func (e *Engine) expandsToCloseCS(t tok, close string) bool {
 		t = first
 	}
 	return false
+}
+
+// closesDisplay reports whether the control sequence t is a user macro that closes a
+// numbered display: its replacement text reaches \end after nothing but the commands
+// the display scanners take out of the formula themselves (\label, \tag, \nonumber,
+// \notag) and spaces. Physics papers pair
+//
+//	\def\beq{\begin{equation}}
+//	\def\eeq#1{\label{#1}\end{equation}}
+//
+// and close every display with \eeq{name}. Read raw, \eeq hid its \end{equation}, the
+// scan ran on to the next literal one, and all the text in between was lost.
+//
+// Unlike expandsToCloseCS it allows parameters, because expanding the macro reads
+// them as TeX would. It stays as narrow about the body: anything else before the \end
+// is content, and a content macro must stay verbatim in the formula's source. Only the
+// equation and alignment scanners may ask, since only they understand the commands it
+// steps over.
+func (e *Engine) closesDisplay(t tok) bool {
+	m := e.meaningOf(t)
+	if m == nil || m.kind != mMacro {
+		return false
+	}
+	for body := m.body; len(body) > 0; {
+		first := body[0]
+		body = body[1:]
+		switch {
+		case !first.cs_ && first.cat == catSpace:
+		case first.cs_ && (first.cs == "nonumber" || first.cs == "notag"):
+		case first.cs_ && first.cs == "label":
+			body = afterArgument(body)
+		case first.cs_ && first.cs == "tag":
+			if len(body) > 0 && !body[0].cs_ && body[0].ch == '*' {
+				body = body[1:]
+			}
+			body = afterArgument(body)
+		default:
+			return first.cs_ && (first.cs == "end" || e.expandsToEnd(first))
+		}
+	}
+	return false
+}
+
+// afterArgument returns what follows the first undelimited argument of body: a brace
+// group or a single token, after optional spaces.
+func afterArgument(body []tok) []tok {
+	depth := 0
+	for i, t := range body {
+		switch {
+		case t.cs_:
+		case t.cat == catBegin:
+			depth++
+		case t.cat == catEnd:
+			depth--
+		case t.cat == catSpace && depth == 0:
+			continue
+		}
+		if depth == 0 {
+			return body[i+1:]
+		}
+	}
+	return nil
 }
 
 // runsCsname reports whether t is the \csname primitive, which a body scanner that

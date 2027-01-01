@@ -384,12 +384,12 @@ func (e *Engine) collectAlignBody(name string) []alignRow {
 			envDepth--
 		case depth == 0 && envDepth == 0 && e.runsCsname(t):
 			e.runCsname(t) // see runsCsname: \csname may build this environment's \end
-		case depth == 0 && envDepth == 0 && t.cs_ && t.cs != "end" && e.expandsToEnd(t):
+		case depth == 0 && envDepth == 0 && t.cs_ && t.cs != "end" && e.closesDisplay(t):
 			// A user macro standing in for \end{...} (e.g. \newcommand\enq{\end{align}}):
 			// read raw here it would never be recognised and the align body would run
 			// to EOF, swallowing the rest of the document. Expand it in place so the
-			// real \end token surfaces on the next iteration. Narrow: only a
-			// parameterless macro whose body begins with \end (see expandsToEnd).
+			// real \end token surfaces on a later iteration. Narrow: only a macro with
+			// nothing but \label, \tag or \nonumber before its \end (see closesDisplay).
 			e.expandMacro(e.meaningOf(t))
 		case depth == 0 && t.cs_ && t.cs == "end":
 			if n := e.readBraceName(); n == name {
