@@ -129,6 +129,31 @@ func TestAPlainMacroIsPushedWithoutACopy(t *testing.T) {
 	}
 }
 
+// A name that stands for a character, a font or a register is neither a macro nor a
+// primitive. Nothing expands it, and the caller has to see it.
+func TestATokenThatDoesNotExpandIsReturned(t *testing.T) {
+	e := New()
+	for _, m := range []struct {
+		name string
+		kind mkind
+	}{
+		{"brace", mLetChar},
+		{"face", mFont},
+		{"char", mCharDef},
+		{"count", mCountRef},
+	} {
+		e.define(m.name, &meaning{kind: m.kind}, true)
+		e.push([]tok{csTok(m.name), letter('x')})
+		got, ok := e.getXToken()
+		if !ok || got != csTok(m.name) {
+			t.Errorf("getXToken = %q, %v, want %q", spellToks([]tok{got}), ok, `\`+m.name+" ")
+		}
+		if left := inputLeft(e); left != "x" {
+			t.Errorf("input after \\%s = %q, want %q", m.name, left, "x")
+		}
+	}
+}
+
 // A list can end before the arguments of its last macro do. The end mark expandList
 // puts after the list is not one of them: with the parameter used twice, as
 // \mathpalette uses its second one four times, the copies ended the expansion early
