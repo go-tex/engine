@@ -676,7 +676,9 @@ const LaTeX2eClassLead = `
 % \par those three stayed open past \end{itemize}, and every \end after them closed one
 % group too high.
 \def\endlist{\global\advance\@listdepth\m@ne \endtrivlist}
-% \trivlist opens a group so a real class's redefined \trivlist (amsart's
+% \trivlist opens a frame (\gotex@begintrivlist) that \endtrivlist closes, or that
+% ends with the group around it when \center or \flushleft is used as a
+% declaration. It is there so a real class's redefined \trivlist (amsart's
 % \maketitle author block: \trivlist … \item\relax … \endtrivlist, which calls
 % \@trivlist) contains its material and CLOSES cleanly at \endtrivlist instead of
 % leaving an undefined \@trivlist that swallows the rest of the document. \list is
@@ -684,7 +686,7 @@ const LaTeX2eClassLead = `
 % sensitive to \list's exact behavior); only the trivlist path is scoped.
 % \@trivlist clears \@itemlabel: a trivlist item (amsart's \maketitle author block
 % \item\relax, and a theorem's \trivlist) carries NO bullet — real \trivlist gives
-% a bare \item an empty label. Scoped by the \begingroup so \@itemlabel reverts to
+% a bare \item an empty label. Scoped by that frame so \@itemlabel reverts to
 % its bullet default (for a stray \item outside any real itemize) at \endtrivlist.
 % \@trivlist carries the vertical space, as latex.ltx does (l.11456): \@topsepadd
 % is \topsep, plus \partopsep when the list starts in VERTICAL mode — the test comes

@@ -54,6 +54,10 @@ func TestTrivlistDeclarationEndsWithTheEnclosingGroup(t *testing.T) {
 		`\begin{flushleft}\Large Env\end{flushleft}`,
 		`\begin{itemize}\item\flushleft One\end{itemize}`,
 		`{\begin{center}\flushleft Both\end{center}}`,
+		`\halign{\vbox{\hsize3cm #}\cr \center One\cr}`,
+		`\halign{\vbox{\hsize3cm #}\cr \center One\cr \center Two\cr \flushleft Three\cr}`,
+		`\halign{\vbox{\hsize3cm #}&#\cr \center One&\begingroup\Large Two\cr}`,
+		`\begin{quote}\halign{\vbox{\hsize3cm #}\cr \center One\cr}\end{quote}`,
 	} {
 		t.Run(body, func(t *testing.T) {
 			if got := read(t, body+"\n"+probe); got != want {

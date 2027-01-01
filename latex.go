@@ -1099,7 +1099,8 @@ const MiniLaTeXKernel = `
 % formatting to the fixed macros below. \@begintheorem sets the bold heading
 % "Heading N", then \@ifnextbracket picks the with-note or plain continuation —
 % both switch to italic for the body (amsthm's "plain" style). \@endtheorem ends
-% the paragraph, closes the environment group (reverting \it) and adds space.
+% the paragraph and adds space; \end<env> then closes the theorem's own group
+% (\gotex@endthmgroup), which reverts \it.
 \def\@begintheorem#1#2{\noindent{\bf #1\ #2}\@ifnextbracket{\@opargbegintheorem}{\@stdbegintheorem}}
 % \newtheorem*'s unnumbered head: the same heading with no number, so no space
 % before the period ("Theorem." rather than "Theorem .").
