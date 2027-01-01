@@ -1866,6 +1866,8 @@ func (e *Engine) loadMore() {
 	e.prim("uccode", func(e *Engine) { e.doCharCode(e.uccode) })
 	e.prim("uppercase", func(e *Engine) { e.doCase(true) })
 	e.prim("lowercase", func(e *Engine) { e.doCase(false) })
+	e.prim("gotex@textuppercase", func(e *Engine) { e.doTextCase(true) })
+	e.prim("gotex@textlowercase", func(e *Engine) { e.doTextCase(false) })
 	e.prim("ifcat", func(e *Engine) { e.doIf(e.scanCond(e.evalIfcat)) })
 	e.prim("meaning", func(e *Engine) { e.doMeaning() })
 	expandableSet["meaning"] = true

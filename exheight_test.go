@@ -151,12 +151,13 @@ func TestAParInsideAGroupTakesThatGroupsBaselineskip(t *testing.T) {
 // un espace, un `\hskip` d'indentation que \@startsection passe et que nous ne
 // lisons pas encore — leur est désormais indifférent.
 func TestGxheadEndsTheHeadingParagraphInsideTheGroup(t *testing.T) {
-	const inside = `#2\par}`
-	const outside = `#2}\par`
+	const inside = `#1{#2\@@par}}`
 	if !strings.Contains(LaTeX2eClassLead, inside) {
 		t.Errorf("\\@gxhead ne termine pas le paragraphe du titre DANS le groupe de style")
 	}
-	if strings.Contains(LaTeX2eClassLead, outside) {
-		t.Errorf("\\@gxhead termine le paragraphe HORS du groupe: 5,978pt par titre")
+	for _, outside := range []string{`#2}\par`, `#2}}\par`, `#2}\@@par`, `#2}}\@@par`} {
+		if strings.Contains(LaTeX2eClassLead, outside) {
+			t.Errorf("\\@gxhead termine le paragraphe HORS du groupe: 5,978pt par titre")
+		}
 	}
 }
