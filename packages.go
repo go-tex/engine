@@ -524,6 +524,15 @@ func (e *Engine) doDocumentClass() {
 		e.loadBeamer()
 		return
 	}
+	if !e.classFileResolvable(name) {
+		// A class the engine stands in for still owes \arraycolsep, which eqnarray
+		// columns stand apart by: 5pt in article and IEEEtran, 3pt in revtex.
+		sep := 5.0
+		if isRevtexClass(name) {
+			sep = 3
+		}
+		e.setNamedDimen("arraycolsep", ptToSP(sep))
+	}
 	if name == "amsart" {
 		// Give the page builder amsart's real text block (360pt × 584pt, or 632pt
 		// high on a4paper) as a PERSISTENT floor, in both paths. The emulation never

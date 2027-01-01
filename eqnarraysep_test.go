@@ -167,3 +167,30 @@ func TestEqnarrayNumberCountsTheSeparation(t *testing.T) {
 		t.Errorf("the number shares the row's line although block and number exceed it")
 	}
 }
+
+// A class the engine stands in for sets \arraycolsep as the real one does. It was left
+// at 0pt, so that under revtex the columns of an eqnarray still touched. The values are
+// \the\arraycolsep under pdflatex 2025; without a class TeX leaves it 0.
+func TestStandInClassesSetArraycolsep(t *testing.T) {
+	for _, c := range []struct {
+		class string
+		want  int
+	}{
+		{"", 0},
+		{"article", 5 * unity},
+		{"revtex4", 3 * unity},
+		{"revtex4-2", 3 * unity},
+		{"IEEEtran", 5 * unity},
+		{"nosuchclass", 5 * unity},
+		{"letter", 5 * unity},
+	} {
+		src := ""
+		if c.class != "" {
+			src = "\\documentclass{" + c.class + "}"
+		}
+		e := runAlign(t, src+"\n\\begin{document}\nx\n\\end{document}")
+		if got, _ := e.namedDimen("arraycolsep"); got != c.want {
+			t.Errorf("class %q: \\arraycolsep = %d sp, want %d", c.class, got, c.want)
+		}
+	}
+}
