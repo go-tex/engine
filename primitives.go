@@ -956,7 +956,13 @@ func (e *Engine) doExpandafter() {
 		e.back(t1)
 		return
 	}
+	m := e.meaningOf(t2)
+	e.argMissing = false
 	e.expandOnce(t2)
+	if e.argMissing && m != nil && m.kind == mMacro {
+		e.argMissing = false
+		e.back(t2) // an argument is missing: the call stays whole
+	}
 	e.back(t1)
 }
 
