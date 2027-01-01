@@ -443,11 +443,13 @@ func (e *Engine) liveCell(t colTemplate) (list []node, term tok, ok bool) {
 	e.push(u)
 	list = e.buildBoxList()
 	// A group the entry left open ends with it; TeX reports it, the tolerant
-	// engine closes it so the nesting below stays right.
-	for len(e.groups) > open {
+	// engine closes it so the nesting below stays right. The entry's own group is
+	// the last to go, in the same loop: a \center declaration ends with the group
+	// under it, in one endGroup, so closing down to open and then once more would
+	// take the group around the alignment too.
+	for len(e.groups) >= open {
 		e.endGroup()
 	}
-	e.endGroup()
 	e.align = c.outer
 	return list, c.term, c.done
 }

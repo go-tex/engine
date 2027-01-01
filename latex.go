@@ -1099,7 +1099,8 @@ const MiniLaTeXKernel = `
 % formatting to the fixed macros below. \@begintheorem sets the bold heading
 % "Heading N", then \@ifnextbracket picks the with-note or plain continuation —
 % both switch to italic for the body (amsthm's "plain" style). \@endtheorem ends
-% the paragraph, closes the environment group (reverting \it) and adds space.
+% the paragraph and adds space; \end<env> then closes the theorem's own group
+% (\gotex@endthmgroup), which reverts \it.
 \def\@begintheorem#1#2{\noindent{\bf #1\ #2}\@ifnextbracket{\@opargbegintheorem}{\@stdbegintheorem}}
 % \newtheorem*'s unnumbered head: the same heading with no number, so no space
 % before the period ("Theorem." rather than "Theorem .").
@@ -1142,16 +1143,21 @@ const MiniLaTeXKernel = `
   \if@nobreak\gotex@nbitem\else
     \if@noparlist\else\addpenalty\@beginparpenalty\fi
     \addvspace\@topsepadd\addvspace{-\parskip}\fi}
+% A class that carries amsthm's theorems (amsart: \deferred@thm@head) keeps its
+% own \@endtheorem.
 \def\gotex@amsthmstubs{%
   \def\gotex@thmopen{\@topsepadd\topsep\gotex@amsthm@open}%
   \def\gotex@thmopenremark{\@topsepadd\topsep\divide\@topsepadd\tw@\gotex@amsthm@open}%
-  \def\@endtheorem{\par\endgroup
-    \if@noparlist\else\addpenalty\@endparpenalty\fi\addvspace\@topsepadd}}
+  \@ifundefined{deferred@thm@head}{\def\@endtheorem{\par
+    \if@noparlist\else\addpenalty\@endparpenalty\fi\addvspace\@topsepadd}}{}}
 % latex.ltx's \@endtheorem is \endtrivlist, whose \@endparenv lays
 % \@endparpenalty and leaves the next line flush; amsthm.sty's adds \@endpefalse,
-% so the stubs above take \@endpetrue away.
-\def\@endtheorem{\par\endgroup
+% so the stubs above take \@endpetrue away. Like \endtrivlist it ends no group:
+% \newtheorem's \end<env> runs \gotex@endthmgroup after it, for the one its
+% environment opened, and \if@endpe (local) has to survive that.
+\def\@endtheorem{\par
   \if@noparlist\else\addpenalty\@endparpenalty\fi\addvspace\@topsepadd\@endpetrue}
+\def\gotex@endthmgroup{\if@endpe\endgroup\@endpetrue\else\endgroup\fi}
 % proof: an italic "Proof." head (overridable via \begin{proof}[Proof of …]), a
 % roman body, and a QED box flushed to the right margin at \end{proof}.
 \def\qedsymbol{\rule{6pt}{6pt}}
