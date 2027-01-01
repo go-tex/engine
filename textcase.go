@@ -26,6 +26,8 @@ func (e *Engine) doTextCase(up bool) {
 		switch x := g[i]; {
 		case x.cs_ && x.cs == "begin":
 			i = skipBegin(g, i+1) - 1
+		case x.cs_ && x.cs == "end": // the name only: what follows is text
+			i = skipArguments(g, i+1) - 1
 		case x.cs_ && keepsCase(x.cs):
 			i = skipArguments(g, i+1) - 1
 		case x.cs_ && x.cs == "(":
@@ -53,7 +55,7 @@ func keepsCase(cs string) bool {
 		return true
 	}
 	switch cs {
-	case "end", "gotex@rawlabel", "ensuremath",
+	case "gotex@rawlabel", "ensuremath",
 		"citenum", "citeyearpar", "citefullauthor", "Citealt", "Citealp", "Citeauthor":
 		return true
 	}
